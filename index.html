@@ -1714,5 +1714,176 @@ return (
 </div>
 );
   }
-
+function SquadChatBox({ activeCode, squadData, saveSquad, myKey, myName, myRole, custSettings, groupMuted, lang }) {
+const { showAlert, showConfirm, toast } = useTwixUI();
+const [msgs, setMsgs] = useState([]); const [text, setText] = useState(''); const [imgPath, setImgPath] = useState(null);
+const [replyTo, setReplyTo] = useState(null); const [editTarget, setEditTarget] = useState(null); const [secretMode, setSecretMode] = useState(0);
+const [viewOnceOpen, setViewOnceOpen] = useState(null); const [voLeft, setVoLeft] = useState(0); const [blurred, setBlurred] = useState(false);
+const [showPoll, setShowPoll] = useState(false); const [pQ, setPQ] = useState(''); const [pOpts, setPOpts] = useState(['', '', '']);
+const [searchQ, setSearchQ] = useState(''); const [showMedia, setShowMedia] = useState(false); const [seenInfo, setSeenInfo] = useState(null);
+const [busy, setBusy] = useState(false); const endRef = useRef(null); const lastSentRef = useRef(0); const seenPrevRef = useRef(0);
+const hideSeen = !!custSettings.hideSeen, disHours = Number(squadData.disappear_hours ?? squadData.disappearHours ?? 0);
+const protectContent = !!(squadData.protect_content ?? squadData.protectContent);
+const closeSecretModal = (m) => { if (m && sb && !(m.opened_by || []).includes(myKey)) sb.from('squad_messages').update({ opened_by: [...(m.opened_by || []), myKey] }).eq('id', m.id).catch(() => {}); setViewOnceOpen(null); setBlurred(false); };
+const openSecretMsg = async (m) => {
+const curOpened = m.opened_by || [];
+if (m.sender_key !== myKey && curOpened.includes(myKey)) return toast(L('تم فتح هذه الرسالة وإغلاقها للأبد.', 'Message already viewed & locked.', lang), 'err');
+if (m.sender_key !== myKey && sb && !curOpened.includes(myKey)) await sb.from('squad_messages').update({ opened_by: [...curOpened, myKey] }).eq('id', m.id).catch(() => {});
+setViewOnceOpen({ ...m, opened_by: [...curOpened, myKey] });
+};
+useEffect(() => {
+const onBlur = () => { if (viewOnceOpen) setBlurred(true); }, onFocus = () => setBlurred(false), onVis = () => { if (document.hidden && viewOnceOpen) setBlurred(true); };
+window.addEventListener('blur', onBlur); window.addEventListener('focus', onFocus); document.addEventListener('visibilitychange', onVis);
+return () => { window.removeEventListener('blur', onBlur); window.removeEventListener('focus', onFocus); document.removeEventListener('visibilitychange', onVis); };
+}, [viewOnceOpen]);
+useEffect(() => {
+if (!viewOnceOpen || !viewOnceOpen.timer_sec) return;
+setVoLeft(viewOnceOpen.timer_sec);
+const t = setInterval(() => setVoLeft(p => { if (p <= 1) { clearInterval(t); closeSecretModal(viewOnceOpen); return 0; } return p - 1; }), 1000);
+return () => clearInterval(t);
+}, [viewOnceOpen?.id]);
+useEffect(() => {
+if (!activeCode || !sb) return;
+const load = async () => {
+const { data } = await sb.from('squad_messages').select('*').eq('squad_code', activeCode).order('created_at_ms', { ascending: true });
+const nowMs = Date.now(), disMs = disHours * 3600000, arr = [];
+for (const o of (data || [])) {
+if (disMs > 0 && (nowMs - Number(o.created_at_ms || 0)) > disMs) { sb.from('squad_messages').delete().eq('id', o.id).catch(() => {}); continue; }
+arr.push({ ...o, plainText: await squadDecrypt(o.text, activeCode, squadData.pin) });
+if (!hideSeen && o.sender_key !== myKey && !(o.seen_by || []).some(x => x.key === myKey)) {
+sb.from('squad_messages').update({ seen_by: [...(o.seen_by || []), { key: myKey, name: myName, at: getCairoTimeStr(new Date(), lang) }] }).eq('id', o.id).catch(() => {});
+}
+}
+if (seenPrevRef.current && arr.length > seenPrevRef.current && !groupMuted) {
+const lastM = arr[arr.length - 1];
+if (lastM.sender_key !== myKey && (lastM.plainText || '').includes('@' + myName.split(' ')[0])) { playNotificationSound('cash'); toast("📣 " + lastM.sender_name + ": @Mention!"); }
+}
+seenPrevRef.current = arr.length; setMsgs(arr);
+};
+load();
+const ch = sb.channel('sq-msgs-' + activeCode).on('postgres_changes', { event: '*', schema: 'public', table: 'squad_messages', filter: 'squad_code=eq.' + activeCode }, () => load()).subscribe();
+return () => { sb.removeChannel(ch); };
+}, [activeCode, squadData.pin, disHours, hideSeen, groupMuted]);
+useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [msgs.length]);
+const sendMsg = async ({ audioPath = null, durationSec = 0 } = {}) => {
+if (!sb) return;
+if ((squadData.admin_only_chat ?? squadData.adminOnlyChat) && myRole === 'member') return showAlert(L('الشات للمشرفين فقط الآن.', 'Admins-only mode enabled.', lang));
+if ((squadData.muted_keys || squadData.mutedKeys || []).includes(myKey)) return showAlert(L('أنت مكتوم حالياً في الشلة.', 'You are muted in this squad.', lang));
+const slow = Number(squadData.slow_mode_sec ?? squadData.slowModeSec ?? 0);
+if (myRole === 'member' && slow > 0 && (Date.now() - lastSentRef.current) < slow * 1000) return showAlert(L("انتظر " + slow + "ث (الوضع البطيء).", "Slow mode: wait " + slow + "s.", lang));
+const clean = text.trim(); if ((!clean && !imgPath && !audioPath) || busy) return;
+setBusy(true); const curImg = imgPath; setImgPath(null); setText('');
+try {
+if (editTarget) { const enc = await squadEncrypt(clean, activeCode, squadData.pin); await sb.from('squad_messages').update({ text: enc, edited: true }).eq('id', editTarget.id); setEditTarget(null); setBusy(false); return; }
+const id = "sm-" + Date.now() + "-" + Math.random().toString(36).slice(2, 5), enc = await squadEncrypt(clean, activeCode, squadData.pin);
+await sb.from('squad_messages').insert({ id, squad_code: activeCode, sender_key: myKey, sender_name: myName, text: enc, image_path: curImg || null, audio_path: audioPath || null, duration_sec: Number(durationSec || 0), view_once: secretMode === 1, timer_sec: secretMode > 1 ? secretMode : 0, opened_by: [], seen_by: [], reactions: {}, reply_to: replyTo ? { senderName: replyTo.sender_name, snippet: (replyTo.plainText || '🎤/📸').slice(0, 45) } : null, time: getCairoTimeStr(new Date(), lang), created_at_ms: Date.now() });
+lastSentRef.current = Date.now(); setReplyTo(null); setSecretMode(0);
+saveSquad({ msg_count: Number(squadData.msg_count || 0) + 1, last_msg_at: Date.now(), last_msg_sender: myKey });
+playNotificationSound('click');
+} catch { toast(L('فشل الإرسال.', 'Failed to send.', lang), 'err'); } finally { setBusy(false); }
+};
+const sendPoll = async (e) => {
+e.preventDefault(); if (!sb) return; const opts = pOpts.map(o => o.trim()).filter(Boolean);
+if (!pQ.trim() || opts.length < 2) return showAlert(L('اكتب سؤالاً وخيارين على الأقل.', 'Question & 2+ options required.', lang));
+const id = "sm-" + Date.now();
+await sb.from('squad_messages').insert({ id, squad_code: activeCode, sender_key: myKey, sender_name: myName, text: await squadEncrypt("📊 " + pQ.trim(), activeCode, squadData.pin), poll: { q: pQ.trim(), options: opts, votes: {} }, seen_by: [], reactions: {}, time: getCairoTimeStr(new Date(), lang), created_at_ms: Date.now() });
+setPQ(''); setPOpts(['', '', '']); setShowPoll(false);
+};
+const shown = msgs.filter(m => !searchQ.trim() || (m.plainText || '').toLowerCase().includes(searchQ.toLowerCase()));
+const totalBill = Number(squadData.total_bill ?? squadData.totalBill ?? 0), splitLen = (squadData.split_players || squadData.splitPlayers || []).length || 1;
+return (
+<div className={"bg-neutral-900 border border-neutral-800 rounded-3xl p-4 space-y-2.5 text-xs " + (protectContent ? 'select-none' : '')} onContextMenu={e => { if (protectContent) e.preventDefault(); }}>
+<div className="flex flex-wrap justify-between items-center gap-1.5 border-b border-neutral-800 pb-2"><div className="flex gap-1.5"><input value={searchQ} onChange={e => setSearchQ(e.target.value)} placeholder={L('🔍 بحث...', '🔍 Search...', lang)} className="w-24 bg-neutral-950 border border-neutral-800 rounded-lg px-2 py-1 text-[10px] text-white" /><button type="button" onClick={() => setShowMedia(!showMedia)} className="px-2 py-1 bg-neutral-800 text-cyan-300 rounded-lg text-[10px]">🖼️ {msgs.filter(m => m.image_path && !m.view_once && !m.timer_sec).length}</button><button type="button" onClick={() => setShowPoll(!showPoll)} className="px-2 py-1 bg-neutral-800 text-purple-300 rounded-lg text-[10px]">📊</button></div><button type="button" onClick={() => setText(L("💵 فاتورة الشلة: الإجمالي " + totalBill + "ج ÷ " + splitLen + " لاعبين", "💵 Squad Bill: Total " + totalBill + " EGP / " + splitLen + " players", lang))} className="px-2 py-1 bg-amber-500/20 text-amber-300 rounded-lg text-[10px] font-bold">💵 {L('إرسال الفاتورة', 'Share Bill', lang)}</button></div>
+{(squadData.pinned_msg || squadData.pinnedMsg) && <div className="p-2 bg-amber-500/15 border border-amber-500/40 rounded-xl flex justify-between items-center text-[10px]"><span className="text-amber-200 truncate">📌 {squadData.pinned_msg || squadData.pinnedMsg}</span>{myRole !== 'member' && <button onClick={() => saveSquad({ pinned_msg: '' })} className="text-neutral-400">✕</button>}</div>}
+{showPoll && <form onSubmit={sendPoll} className="p-2.5 bg-neutral-950 rounded-2xl border border-purple-500/40 space-y-1.5"><input value={pQ} onChange={e => setPQ(e.target.value)} placeholder={L('سؤال التصويت...', 'Poll question...', lang)} className="w-full bg-neutral-900 p-1.5 rounded-lg text-white font-bold" />{pOpts.map((o, idx) => <input key={idx} value={o} onChange={e => setPOpts(pOpts.map((x, i) => i === idx ? e.target.value : x))} placeholder={L('خيار ', 'Option ', lang) + (idx + 1)} className="w-full bg-neutral-900 p-1.5 rounded-lg text-white text-[10px]" />)}<button className="w-full py-1.5 bg-purple-600 text-white font-black rounded-lg">{L('نشر التصويت 📊', 'Post Poll 📊', lang)}</button></form>}
+{showMedia ? <div className="grid grid-cols-3 gap-2 max-h-56 overflow-y-auto p-2 bg-neutral-950 rounded-2xl">{msgs.filter(m => m.image_path && !m.view_once && !m.timer_sec).map(m => <PrivateImg key={m.id} src={m.image_path} phone={myKey} className="w-full h-20 object-cover rounded-xl" />)}</div> : <div className="h-60 overflow-y-auto space-y-2 p-2.5 bg-neutral-950 rounded-2xl border border-neutral-800 no-scrollbar">{shown.length === 0 ? <p className="text-center text-neutral-500 py-20">{L('ابدأ أول رسالة في الشلة!', 'Say hi to your squad!', lang)}</p> : shown.map(m => { const mine = m.sender_key === myKey, isSecret = m.view_once || m.timer_sec > 0, opened = (m.opened_by || []).includes(myKey), canDel = mine || myRole !== 'member', readers = (m.seen_by || []).filter(s => s.key !== m.sender_key); return (<div key={m.id} className={"p-2.5 rounded-2xl max-w-[85%] space-y-1 " + (mine ? 'bg-amber-500 text-black mr-auto' : 'bg-neutral-900 border border-neutral-800 text-white ml-auto')}>{m.reply_to && <div className={"p-1 rounded-lg text-[9px] border-r-2 " + (mine ? 'bg-black/15 border-black' : 'bg-neutral-950 border-amber-500')}><strong>{m.reply_to.senderName}:</strong> {m.reply_to.snippet}</div>}<div className="flex justify-between gap-2 text-[9px] opacity-80"><strong>{m.sender_name}</strong><span className="font-mono">{m.time}{m.edited ? L(' (مُعدّلة)', ' (edited)', lang) : ''}</span></div>{isSecret ? (opened && !mine ? <div className="p-2 rounded-xl bg-black/25 text-[10px] italic">🔒 {L('تم الفتح والإغلاق', 'Opened & Locked', lang)}</div> : <button type="button" onClick={() => openSecretMsg(m)} className="w-full py-2 px-3 rounded-xl bg-black/30 border border-white/20 font-black text-[10px]">{m.view_once ? L('1️⃣ اضغط للفتح (مرة واحدة)', '1️⃣ Open View-Once', lang) : ("⏱️ " + L('فتح بمؤقت ', 'Open Timed ', lang) + m.timer_sec + L('ث', 's', lang))}</button>) : <>{m.image_path && <PrivateImg src={m.image_path} phone={myKey} className="max-h-40 rounded-xl" />}{m.audio_path && <AudioPlayerBubble audioPath={m.audio_path} durationSec={m.duration_sec} dark={!mine} customerPhone={myKey} />}{m.plainText && <p className="whitespace-pre-line">{m.plainText}</p>}</>}{m.poll && <div className="space-y-1 pt-1">{m.poll.options.map((op, oi) => { const votes = m.poll.votes || {}, cnt = Object.values(votes).filter(v => v === oi).length, tot = Object.keys(votes).length || 1, pct = Object.keys(votes).length ? Math.round((cnt / tot) * 100) : 0; return <button key={oi} type="button" onClick={() => sb.from('squad_messages').update({ poll: { ...m.poll, votes: { ...votes, [myKey]: oi } } }).eq('id', m.id)} className="w-full p-1.5 rounded-lg bg-black/25 text-right flex justify-between text-[10px]"><span>{op} {votes[myKey] === oi ? '✓' : ''}</span><span className="font-mono font-bold">{pct}% ({cnt})</span></button>; })}</div>}{Object.keys(m.reactions || {}).length > 0 && <div className="flex flex-wrap gap-1">{Object.values(m.reactions).map((e, i) => <span key={i} className="text-[11px] bg-black/20 px-1.5 rounded-full">{e}</span>)}</div>}<div className="flex flex-wrap justify-between items-center gap-2 text-[9px] opacity-85"><div className="flex gap-1.5"><button type="button" onClick={() => setReplyTo(m)} className="underline">{L('رد', 'Reply', lang)}</button>{['❤️', '🔥', '😂'].map(em => <button key={em} type="button" onClick={() => sb.from('squad_messages').update({ reactions: { ...(m.reactions || {}), [myKey]: em } }).eq('id', m.id)}>{em}</button>)}{mine && !isSecret && !m.poll && m.plainText && (Date.now() - Number(m.created_at_ms || 0)) <= 300000 && <button type="button" onClick={() => { setEditTarget(m); setText(m.plainText); }} className="underline">{L('تعديل', 'Edit', lang)}</button>}{myRole !== 'member' && m.plainText && <button type="button" onClick={() => saveSquad({ pinned_msg: m.plainText.slice(0, 80) })} className="underline">📌</button>}{canDel && <button type="button" onClick={async () => { if (await showConfirm(L('حذف الرسالة نهائياً للجميع؟', 'Delete for everyone?', lang), '', true)) sb.from('squad_messages').delete().eq('id', m.id); }} className="text-rose-700 font-black underline">{L('حذف', 'Del', lang)}</button>}</div>{mine && <button type="button" onClick={() => setSeenInfo(readers)} className="font-bold">{hideSeen ? '✓' : (readers.length > 0 ? ("👁️ " + readers.length) : '✓✓')}</button>}</div></div>); })}<div ref={endRef} /></div>}
+<div className="flex gap-1 overflow-x-auto no-scrollbar items-center text-[10px]">{[[0, L('عادي', 'Normal', lang)], [1, L('1️⃣ مرة واحدة', '1️⃣ View Once', lang)], [5, '⏱️ 5s'], [10, '⏱️ 10s'], [30, '⏱️ 30s']].map(([v, l]) => <button key={v} type="button" onClick={() => setSecretMode(v)} className={"px-2 py-0.5 rounded-lg border shrink-0 font-bold " + (secretMode === v ? 'bg-purple-600 text-white border-purple-400' : 'bg-neutral-950 border-neutral-800 text-neutral-400')}>{l}</button>)}{(squadData.members || []).slice(0, 5).map((m, i) => { const nm = typeof m === 'string' ? m : m.name; return <button key={i} type="button" onClick={() => setText(p => p + "@" + nm.split(' ')[0] + " ")} className="px-1.5 py-0.5 bg-neutral-950 text-cyan-300 rounded border border-neutral-800 shrink-0">@{nm.split(' ')[0]}</button>; })}</div>
+{(replyTo || editTarget) && <div className="p-2 bg-neutral-950 rounded-xl border border-amber-500/40 flex justify-between text-[10px]"><span>{editTarget ? L('✏️ تعديل', '✏️ Edit', lang) : ("↩️ " + replyTo.snippet)}</span><button onClick={() => { setReplyTo(null); setEditTarget(null); setText(''); }}>✕</button></div>}
+{imgPath && <div className="relative w-fit"><img src={imgPath} className="max-h-14 rounded-lg" /><button onClick={() => setImgPath(null)} className="absolute -top-1 -right-1 bg-rose-600 text-white rounded-full w-4 h-4 text-[9px]">✕</button></div>}
+<form onSubmit={e => { e.preventDefault(); sendMsg(); }} className="flex gap-1.5 items-center"><input value={text} onChange={e => setText(e.target.value)} placeholder={L('رسالة مشفرة للشلة...', 'Encrypted squad message...', lang)} className="flex-1 bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-white" /><FilePickerButton onPick={setImgPath} bucket="twix-public" folder={"squads/" + activeCode} label="📷" className="px-2.5 py-2 bg-neutral-800 text-cyan-300 rounded-xl font-bold" /><VoiceMicButton lang={lang} disabled={busy} onSendAudio={a => sendMsg(a)} /><button disabled={busy} className="px-3 py-2 bg-amber-500 text-black font-black rounded-xl">{editTarget ? L('حفظ', 'Save', lang) : L('إرسال', 'Send', lang)}</button></form>
+{seenInfo && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"><div className="bg-neutral-900 border border-amber-500/40 rounded-3xl p-5 max-w-xs w-full space-y-2"><div className="flex justify-between"><strong className="text-amber-400">👁️ {L('من شاهد الرسالة:', 'Seen by:', lang)}</strong><button onClick={() => setSeenInfo(null)}>✕</button></div>{hideSeen ? <p className="text-neutral-300">{L('أوقفت إشعارات القراءة (Seen) من الإعدادات، لذلك لا يظهر لك من شاهد رسائلك.', 'Hidden because you disabled Read Receipts.', lang)}</p> : (seenInfo.length === 0 ? <p className="text-neutral-400">{L('لم يقرأها أحد بعد.', 'Nobody yet.', lang)}</p> : seenInfo.map((s, i) => <div key={i} className="p-2 bg-neutral-950 rounded-xl flex justify-between"><span>{s.name}</span><span className="font-mono text-[10px] text-amber-300">{s.at}</span></div>))}</div></div>}
+{viewOnceOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/95 p-4 select-none"><div className="bg-neutral-900 border-2 border-purple-500 rounded-3xl p-5 max-w-sm w-full space-y-3 text-center"><div className="flex justify-between"><strong className="text-purple-300">{viewOnceOpen.view_once ? L('1️⃣ عرض لمرة واحدة', '1️⃣ View Once', lang) : ("⏱️ " + voLeft + L('ث', 's', lang))}</strong><button onClick={() => closeSecretModal(viewOnceOpen)}>✕</button></div><div className={blurred ? 'blur-xl' : ''}>{viewOnceOpen.image_path && <PrivateImg src={viewOnceOpen.image_path} phone={myKey} className="max-h-72 mx-auto rounded-2xl pointer-events-none" />}{viewOnceOpen.audio_path && <AudioPlayerBubble audioPath={viewOnceOpen.audio_path} durationSec={viewOnceOpen.duration_sec} customerPhone={myKey} />}{viewOnceOpen.plainText && <p className="text-white text-sm font-bold p-3 bg-neutral-950 rounded-2xl">{viewOnceOpen.plainText}</p>}</div><button onClick={() => closeSecretModal(viewOnceOpen)} className="w-full py-2 bg-purple-600 text-white font-black rounded-xl">{L('إغلاق وقفل للأبد', 'Close & Lock', lang)}</button></div></div>}
+</div>
+);
+          }
+ function SquadHubPage({ currentCustomer, snacksMenu, squadUnreadMap, setSquadUnreadMap, setMySquadsList, custSettings = {}, config = DEFAULT_CONFIG, lang = 'ar' }) {
+const { showAlert, showDoubleConfirm, toast } = useTwixUI();
+const normCode = (raw) => String(raw || '').trim().toUpperCase();
+const [hubTab, setHubTab] = useState('chat');
+const [activeCode, setActiveCode] = useState(() => normCode(localStorage.getItem('twix_active_squad') || ''));
+const [codeInput, setCodeInput] = useState(''); const [pinInput, setPinInput] = useState(''); const [showMembers, setShowMembers] = useState(false);
+const [mySquads, setMySquads] = useState(() => [...new Set(safeJSONParse('twix_my_squads_list', []).map(normCode).filter(Boolean))]);
+const [mutedSquads, setMutedSquads] = useState(() => safeJSONParse('twix_muted_squads', {}));
+const [squadData, setSquadData] = useState({ members: [], total_bill: 0, split_players: [], pin: '', owner_key: '' });
+const [pinVerified, setPinVerified] = useState(false); const lastWinnerRef = useRef('');
+const { fp } = getDeviceFingerprint(), myKey = currentCustomer?.phone || fp, myName = currentCustomer?.name || L('عضو الشلة', 'Squad Member', lang);
+const saveSquad = (patch) => sb && activeCode ? sb.from('squads').update(patch).eq('code', activeCode) : Promise.resolve();
+useEffect(() => {
+if (!activeCode || !sb) { setPinVerified(false); return; }
+const syncSquad = async (d) => {
+if (!d) {
+const init = { code: activeCode, squad_name: activeCode, owner_key: myKey, members: [{ key: myKey, phone: currentCustomer?.phone || '', name: myName, role: 'owner' }], total_bill: 0, split_players: [{ id: 1, name: myName, snacks: {} }], pin: '', streak_days: 1, last_streak_date: getCairoDateStr() };
+await sb.from('squads').upsert(init); setSquadData(init); setPinVerified(true); return;
+}
+setSquadData(d);
+if ((d.banned_keys || []).includes(myKey)) { showAlert(L('🚫 تم طردك وحظرك من هذه الشلة.', '🚫 You were removed from this squad.', lang)); try { localStorage.removeItem('twix_active_squad'); } catch {} setActiveCode(''); return; }
+const okPin = !d.pin || safeJSONParse('twix_squad_pins', {})[activeCode] === d.pin; setPinVerified(okPin);
+const mems = (d.members || []).map((m, i) => typeof m === 'string' ? { key: m, name: m, role: i === 0 ? 'owner' : 'member' } : m);
+const alreadyIn = mems.some(m => m.key === myKey || m.name === myName);
+if (okPin && !alreadyIn) {
+if (d.require_approval) {
+if (!(d.pending_requests || []).some(r => r.key === myKey)) sb.from('squads').update({ pending_requests: [...(d.pending_requests || []), { key: myKey, phone: currentCustomer?.phone || '', name: myName }] }).eq('code', activeCode).catch(() => {});
+} else {
+sb.from('squads').update({ members: [...mems, { key: myKey, phone: currentCustomer?.phone || '', name: myName, role: mems.length === 0 ? 'owner' : 'member' }] }).eq('code', activeCode).catch(() => {});
+}
+}
+const today = getCairoDateStr(), prev = d.last_streak_date ? getPrevDateStr(today) : '', upd = {};
+if (d.last_streak_date !== today) { upd.last_streak_date = today; upd.streak_days = d.last_streak_date === prev ? (Number(d.streak_days || 1) + 1) : (d.streak_days || 1); }
+if (!custSettings.hideOnline) upd.online_map = { ...(d.online_map || {}), [myKey]: Date.now() };
+if (Object.keys(upd).length) sb.from('squads').update(upd).eq('code', activeCode).catch(() => {});
+setSquadUnreadMap(p => ({ ...p, [activeCode]: 0 }));
+};
+sb.from('squads').select('*').eq('code', activeCode).single().then(r => syncSquad(r.data));
+const ch = sb.channel('sq-room-' + activeCode).on('postgres_changes', { event: '*', schema: 'public', table: 'squads', filter: 'code=eq.' + activeCode }, payload => { if (payload.new) syncSquad(payload.new); }).subscribe();
+return () => { sb.removeChannel(ch); };
+}, [activeCode, custSettings.hideOnline]);
+const handleJoin = (raw) => {
+const c = normCode(raw); if (!c) return showAlert(L('اكتب كود الشلة!', 'Enter squad code!', lang));
+if (!mySquads.includes(c)) { const u = [...mySquads, c]; setMySquads(u); setMySquadsList(u); safeSetStorage('twix_my_squads_list', u); }
+safeSetStorage('twix_active_squad', c); setActiveCode(c); setCodeInput('');
+};
+const removeFromMyList = async (code) => {
+const c = normCode(code);
+if (!(await showDoubleConfirm(L("إزالة شلة [" + c + "] من قائمتك ومغادرتها؟", "Leave & remove squad [" + c + "] from your list?", lang)))) return;
+const nxt = mySquads.filter(x => x !== c); setMySquads(nxt); setMySquadsList(nxt); safeSetStorage('twix_my_squads_list', nxt);
+if (activeCode === c) { try { localStorage.removeItem('twix_active_squad'); } catch {} setActiveCode(''); }
+};
+const otherUnread = Object.entries(squadUnreadMap || {}).filter(([k]) => normCode(k) !== activeCode).reduce((s, [, v]) => s + Number(v || 0), 0);
+if (!activeCode) return (
+<div className="max-w-md mx-auto py-10 space-y-4 text-xs text-center">
+<h1 className="text-2xl font-black text-white">👥 {L('جروب الشلة السري والستوري وحاسبة الفاتورة', 'Private Squad Hub, Stories & Bill Splitter', lang)}</h1>
+<div className="bg-neutral-900 border border-neutral-800 p-5 rounded-3xl space-y-3"><input value={codeInput} onChange={e => setCodeInput(normCode(e.target.value))} placeholder={L('كود الشلة (مثال: SHILLA2026)', 'Squad Code...', lang)} className="w-full bg-neutral-950 border border-neutral-800 rounded-xl p-3 text-center text-amber-400 font-mono font-black uppercase" /><button onClick={() => handleJoin(codeInput)} className="w-full py-2.5 bg-amber-500 text-black font-black rounded-xl">{L('دخول / إنشاء الشلة ➔', 'Join / Create Squad →', lang)}</button><button onClick={() => handleJoin("TX-" + Math.random().toString(36).slice(2, 8).toUpperCase())} className="w-full py-2 bg-neutral-800 text-amber-300 rounded-xl font-bold">🎲 {L('توليد كود شلة سري جديد', 'Generate Secret Code', lang)}</button></div>
+{mySquads.length > 0 && <div className="p-4 bg-neutral-900 rounded-3xl border border-neutral-800 text-right space-y-2"><strong className="block">{L('شللي السابقة:', 'My Squads:', lang)}</strong><div className="flex flex-wrap gap-2">{mySquads.map(c => <div key={c} className="flex items-center bg-neutral-950 border border-amber-500/40 rounded-xl overflow-hidden"><button onClick={() => handleJoin(c)} className="px-3 py-1.5 text-amber-400 font-mono font-bold">{c}{(squadUnreadMap[c] || 0) > 0 && <span className="ml-1.5 bg-rose-600 text-white px-1.5 rounded-full text-[9px]">{squadUnreadMap[c]}</span>}</button><button onClick={() => removeFromMyList(c)} className="px-2 py-1.5 text-rose-400 border-r border-neutral-800 text-[10px]">✕</button></div>)}</div></div>}
+</div>
+);
+if (!pinVerified && squadData.pin) return (<div className="max-w-xs mx-auto py-12 text-center space-y-3 text-xs"><h2 className="text-lg font-black text-amber-400">🔒 {L('الشلة محمية بـ PIN', 'Squad PIN Protected', lang)} ({activeCode})</h2><input type="password" inputMode="numeric" value={pinInput} onChange={e => setPinInput(e.target.value)} placeholder={L('الرقم السري', 'Enter PIN', lang)} className="w-full bg-neutral-900 border border-neutral-800 p-3 rounded-xl text-center text-white font-mono" /><button onClick={() => { if (pinInput.trim() === squadData.pin) { const sp = safeJSONParse('twix_squad_pins', {}); sp[activeCode] = squadData.pin; safeSetStorage('twix_squad_pins', sp); setPinVerified(true); setPinInput(''); } else showAlert(L('PIN غير صحيح!', 'Wrong PIN!', lang)); }} className="w-full py-2.5 bg-amber-500 text-black font-black rounded-xl">{L('دخول', 'Enter', lang)}</button><button onClick={() => { try { localStorage.removeItem('twix_active_squad'); } catch {} setActiveCode(''); }} className="text-neutral-400 underline">{L('رجوع', 'Back', lang)}</button></div>);
+const normMems = (squadData.members || []).map((m, i) => typeof m === 'string' ? { key: m, name: m, role: i === 0 ? 'owner' : 'member' } : m);
+const myMem = normMems.find(m => m.key === myKey), myRole = (squadData.owner_key || squadData.ownerKey) === myKey ? 'owner' : (myMem?.role || 'member');
+if ((squadData.require_approval ?? squadData.requireApproval) && myRole === 'member' && !myMem) return <div className="max-w-sm mx-auto py-12 text-center space-y-3 text-xs bg-neutral-900 p-6 rounded-3xl border border-amber-500/40"><div className="text-4xl">⏳</div><strong className="text-amber-300 block">{L('بانتظار موافقة مشرفي الشلة على دخولك!', 'Waiting for Squad Admin approval!', lang)}</strong><button onClick={() => { try { localStorage.removeItem('twix_active_squad'); } catch {} setActiveCode(''); }} className="px-4 py-2 bg-neutral-800 rounded-xl">{L('رجوع', 'Back', lang)}</button></div>;
+const groupMuted = !!mutedSquads[activeCode], sqPhoto = squadData.squad_photo || squadData.squadPhoto, sqName = squadData.squad_name || squadData.squadName || activeCode;
+return (
+<div className="max-w-3xl mx-auto py-6 space-y-4 text-xs">
+<div className="flex flex-wrap justify-between items-center bg-neutral-900 p-4 rounded-3xl border border-neutral-800 gap-2">
+<div className="flex items-center gap-3">{sqPhoto ? <img src={sqPhoto} className="w-11 h-11 rounded-2xl object-cover border border-amber-500" /> : <div className="w-11 h-11 rounded-2xl bg-amber-500/20 flex items-center justify-center text-xl">👥</div>}<div><h1 className="text-base font-black text-white">{sqName} <span className="text-amber-400 font-mono text-xs">({activeCode})</span></h1><span className="text-[10px] text-orange-400 font-bold">🔥 {squadData.streak_days || squadData.streakDays || 1} {L('يوم متواصل', 'Day Streak', lang)} • {normMems.length} {L('أعضاء', 'Members', lang)}</span></div></div>
+<div className="flex flex-wrap gap-1.5"><button onClick={() => setShowMembers(true)} className="px-2.5 py-1.5 bg-purple-600 text-white rounded-xl font-black">👥 {L('الأعضاء والإدارة', 'Members & Roles', lang)}</button><button onClick={() => { const nxt = { ...mutedSquads, [activeCode]: !groupMuted }; setMutedSquads(nxt); safeSetStorage('twix_muted_squads', nxt); }} className="px-2.5 py-1.5 bg-neutral-800 text-cyan-300 rounded-xl font-bold">{groupMuted ? '🔕' : '🔔'}</button><button onClick={() => { navigator.clipboard.writeText(activeCode); toast('📋'); }} className="px-2.5 py-1.5 bg-neutral-800 text-white rounded-xl font-bold">📋</button><button onClick={() => { try { localStorage.removeItem('twix_active_squad'); } catch {} setActiveCode(''); }} className="px-2.5 py-1.5 bg-neutral-800 text-rose-300 rounded-xl font-bold">{L('تغيير', 'Switch', lang)}{otherUnread > 0 ? (" 🔔" + otherUnread) : ''}</button></div>
+</div>
+<SquadStoriesSection activeCode={activeCode} squadData={squadData} myKey={myKey} myName={myName} myRole={myRole} hideSeen={!!custSettings.hideSeen} onReplyToChat={async txt => { if (!sb) return; await sb.from('squad_messages').insert({ id: "sm-" + Date.now(), squad_code: activeCode, sender_key: myKey, sender_name: myName, text: await squadEncrypt(txt, activeCode, squadData.pin), seen_by: [], reactions: {}, time: getCairoTimeStr(new Date(), lang), created_at_ms: Date.now() }); setHubTab('chat'); }} lang={lang} />
+<SquadCallRoom activeCode={activeCode} squadData={squadData} myKey={myKey} myName={myName} myRole={myRole} groupMuted={groupMuted} turnConfig={config.turnConfig} lang={lang} />
+<div className="flex gap-2 bg-neutral-900 p-1.5 rounded-2xl border border-neutral-800">{[['chat', L('💬 شات الشلة', '💬 Squad Chat', lang)], ['splitter', L('💵 حاسبة الفاتورة', '💵 Bill Splitter', lang)], ['wheel', L('🎯 قرعة المشاريب', '🎯 Drink Raffle', lang)]].map(([id, l]) => <button key={id} onClick={() => setHubTab(id)} className={"flex-1 py-2 rounded-xl font-black " + (hubTab === id ? 'bg-amber-500 text-black' : 'text-neutral-400')}>{l}</button>)}</div>
+{hubTab === 'chat' ? <SquadChatBox activeCode={activeCode} squadData={squadData} saveSquad={saveSquad} myKey={myKey} myName={myName} myRole={myRole} custSettings={custSettings} groupMuted={groupMuted} lang={lang} /> : <SquadBillAndRaffle hubTab={hubTab} squadData={squadData} saveSquad={saveSquad} snacksMenu={snacksMenu} lastWinnerRef={lastWinnerRef} lang={lang} />}
+{showMembers && <SquadMembersModal activeCode={activeCode} squadData={squadData} saveSquad={saveSquad} myKey={myKey} myName={myName} myRole={myRole} onClose={() => setShowMembers(false)} onDeleteSquad={async () => { if (await showDoubleConfirm(L("حذف الشلة [" + activeCode + "] نهائياً؟", "Delete squad [" + activeCode + "] forever?", lang))) { await sb.from('squads').delete().eq('code', activeCode); setShowMembers(false); removeFromMyList(activeCode); } }} lang={lang} />}
+</div>
+);
+  }
+  
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 }
