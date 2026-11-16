@@ -230,3 +230,513 @@ finally { setBusy(false); }
 };
 return (<><input ref={ref} type="file" accept="image/*" className="hidden" onChange={handleFile} /><button type="button" disabled={disabled || busy} onClick={() => { if (ref.current) { ref.current.value = ''; ref.current.click(); } }} className={className || 'w-full py-2.5 px-3 bg-neutral-950 border border-dashed border-amber-500/50 text-amber-300 font-bold rounded-xl text-[11px]'}>{busy ? '⏳...' : label}</button></>);
 }
+function getDeviceFingerprint() {
+const sig = screen.width + "x" + screen.height + "-" + screen.colorDepth + "-" + (navigator.platform || '') + "-" + (navigator.hardwareConcurrency || 2) + "-" + (Intl.DateTimeFormat().resolvedOptions().timeZone || '');
+let h = 0; for (let i = 0; i < sig.length; i++) h = ((h << 5) - h + sig.charCodeAt(i)) | 0;
+const hw = 'hw-' + Math.abs(h).toString(36);
+let fp = null; try { fp = localStorage.getItem('twix_device_uuid'); } catch {}
+if (!fp || !fp.startsWith(hw)) { fp = hw + '-' + Math.random().toString(36).slice(2, 7); safeSetStorage('twix_device_uuid', fp); }
+return { fp, hw };
+}
+
+async function submitGiftRequest({ customerPhone, customerName, sourceType, title, titleEn = '', rewardType = 'wallet', amount = 0, uniqueKey, aiVerified = false }) {
+if (!customerPhone || !sb) return { ok: false };
+const id = uniqueKey || ("gift-" + Date.now() + "-" + Math.random().toString(36).slice(2, 5));
+const { data, error } = await sb.from('gifts').insert({
+id, customer_phone: customerPhone, customer_name: customerName || 'لاعب',
+source_type: sourceType, title, title_en: titleEn, reward_type: rewardType,
+amount: Number(amount || 0), ai_verified: aiVerified, status: 'pending_admin',
+scheduled_date: '', scheduled_time: '', expires_at: null
+}).select().single();
+if (!error) logSystemEvent(customerName || customerPhone, 'GIFT_REQUEST', title);
+return { ok: !error, id, duplicate: !!(error && error.code === '23505') };
+}
+
+async function pushCustomerMeta(phone, { walletDelta = 0, reason = '', notifTitle = '', notifBody = '', spentAdd = 0 } = {}) {
+if (!phone || !sb) return;
+await sb.rpc('push_customer_meta', {
+p_phone: phone, p_wal_delta: Number(walletDelta || 0), p_reason: reason || '',
+p_notif_title: notifTitle || '', p_notif_body: notifBody || '',
+p_spent_add: Number(spentAdd || 0), p_date: getCairoDateStr(), p_time: getCairoTimeStr()
+});
+}
+
+async function atomicAdjustSnackStock(deltaMap) {
+if (!sb || !deltaMap || !Object.keys(deltaMap).length) return { ok: true };
+const { error } = await sb.rpc('adjust_snack_stock', { p_deltas: deltaMap });
+if (error) throw new Error(error.message || 'فشل تحديث مخزون الكافتيريا');
+return { ok: true };
+}
+
+async function updatePublicRankXP(phone, name, xpAdd) {
+if (!phone || !xpAdd || !sb) return;
+await sb.rpc('update_public_rank_xp', {
+p_phone: phone, p_name: name || 'لاعب', p_xp: Number(xpAdd || 0), p_mkey: getCairoMonthKey()
+});
+}
+
+const WEBSITE_GUIDE_FOR_AI = "Website Sections: 1) Book (#booking): pick date/12h slot, PS5/PS4 single/multi, cafeteria snacks, promo codes. 2) Payment (#payment): E-wallet transfer (Vodafone/Instapay/etc), In-app Wallet, Hybrid (partial wallet + remaining e-wallet), or 4th Method Monthly Prepaid Hours. 3) Bundles & Monthly Packs (#bundles): 8 bundles + 30-day PS5/PS4 hour packs. 4) Parties (#parties): rent full lounge up to max guests. 5) Arena (#challenges): Top 3, Boss, tournaments, open challenges. 6) Predictions (#predictions): guess match scores. 7) Lucky Wheel (#wheel): 1 free spin/24h. 8) Squad Hub (#squad_hub): private bill splitter, group chat with unsend/seen/reactions/reply/pin, random drink raffle. 9) In-Lounge Table (#in_lounge): QR table requests & snacks. 10) Account (#account): wallet, direct Manager chat, infinite 1->Infinity achievements verified by AI, cancellation rules.";
+
+const DEFAULT_CONFIG = {
+loungeName: "TWIX Gaming Lounge", logoUrl: "", phone: "01289333316", whatsappNumber: "201289333316",
+wallets: { vodafone: "01289333316", instapay: "", orange: "", etisalat: "", wepay: "" },
+mapsUrl: "https://maps.app.goo.gl/fez6KsPssgaakSK67", cityLocation: "مدينة الشروق - القاهرة", cityLocationEn: "El Shorouk City - Cairo",
+openingHours: "يومياً من 12:00 ظهراً حتى 12:00 منتصف الليل", openingHoursEn: "Daily 12:00 PM - 12:00 AM",
+openHour: 12, closeHour: 24, graceMinutes: 5, maxPartyAttendees: 15, autoCancelMinutes: 60,
+socialLinks: { facebook: "https://facebook.com", instagram: "https://instagram.com", tiktok: "https://tiktok.com" },
+partyTax: 200, closingSlogan: "احجز معنا وأنت مطمئن 🎮", closingSloganEn: "Book with total confidence 🎮",
+promoCodes: [{ code: 'TWIX5', percent: 5, active: true }],
+happyHour: { active: false, discountPercent: 15, startHour: 12, endHour: 16 },
+rewardsConfig: { birthday: 25, milestone24h: 35, prediction: 35, referral: 5, achievementPerTier: 3 },
+maintenanceClosed: { active: false, message: "الصالة في صيانة مؤقتة وسنعود قريباً 🎮", messageEn: "Lounge under temporary maintenance, back soon 🎮" },
+whitelistedDevices: [], customQRs: [],
+termsText: "1. الحفاظ على أذرع التحكم والأجهزة مسؤولية العميل المشتركة. أي تلف متعمد يُلزم العميل بدفع قيمته كاملة وحظر الحساب.\n2. المبالغ المحولة عبر محافظ الكاش غير قابلة للاسترداد التلقائي وتخضع لمراجعة الإدارة؛ وحجوزات الرصيد الداخلي تُلغى تلقائياً قبل الميعاد بوقت كافٍ.\n3. يمكنك التنسيق مع الإدارة عبر الشات أو الواتساب في أي وقت.",
+termsTextEn: "1. Customers share responsibility for controllers and equipment; intentional damage requires full compensation.\n2. External e-wallet transfers require Admin verification on cancellation; in-app wallet refunds automatically if cancelled ahead of cutoff.\n3. Contact Management anytime via Direct Chat or WhatsApp."
+};
+  const DEFAULT_DEVICES = [
+{ id: 'd1', sortOrder: 1, name: 'PlayStation 5 - صالة VIP 1', nameEn: 'PlayStation 5 - VIP 1', type: 'PS5', zone: 'VIP Lounge (4K 120Hz 65")', status: 'available', controllerNote: '4 أذرع سليمة', controllers: [{ id: 'c1', label: '#1', status: 'ok' }, { id: 'c2', label: '#2', status: 'ok' }, { id: 'c3', label: '#3', status: 'ok' }, { id: 'c4', label: '#4', status: 'ok' }], games: ['EA FC 25', 'eFootball', 'Mortal Kombat 1', 'GTA V'], customPricing: { enabled: false, single30: 50, single60: 100, multi30: 60, multi60: 120 } },
+{ id: 'd2', sortOrder: 2, name: 'PlayStation 5 - صالة VIP 2', nameEn: 'PlayStation 5 - VIP 2', type: 'PS5', zone: 'VIP Lounge (4K 120Hz 65")', status: 'available', controllerNote: '4 أذرع سليمة', controllers: [{ id: 'c1', label: '#1', status: 'ok' }, { id: 'c2', label: '#2', status: 'ok' }, { id: 'c3', label: '#3', status: 'ok' }, { id: 'c4', label: '#4', status: 'ok' }], games: ['EA FC 25', 'Tekken 8', 'Spider-Man 2'], customPricing: { enabled: false, single30: 50, single60: 100, multi30: 60, multi60: 120 } },
+{ id: 'd3', sortOrder: 3, name: 'PlayStation 4 Pro - محطة 1', nameEn: 'PlayStation 4 Pro - Station 1', type: 'PS4', zone: 'Standard Zone (HDR 50")', status: 'available', controllerNote: '4 أذرع سليمة', controllers: [{ id: 'c1', label: '#1', status: 'ok' }, { id: 'c2', label: '#2', status: 'ok' }, { id: 'c3', label: '#3', status: 'ok' }, { id: 'c4', label: '#4', status: 'ok' }], games: ['FIFA 24', 'PES 2021', 'GTA V'], customPricing: { enabled: false, single30: 35, single60: 70, multi30: 45, multi60: 90 } },
+{ id: 'd4', sortOrder: 4, name: 'PlayStation 4 Pro - محطة 2', nameEn: 'PlayStation 4 Pro - Station 2', type: 'PS4', zone: 'Standard Zone (HDR 50")', status: 'available', controllerNote: '4 أذرع سليمة', controllers: [{ id: 'c1', label: '#1', status: 'ok' }, { id: 'c2', label: '#2', status: 'ok' }, { id: 'c3', label: '#3', status: 'ok' }, { id: 'c4', label: '#4', status: 'ok' }], games: ['FIFA 24', 'PES 2021', 'Blur'], customPricing: { enabled: false, single30: 35, single60: 70, multi30: 45, multi60: 90 } }
+];
+
+const DEFAULT_PRICING = { PS4: { single: { per30: 35, perHour: 70 }, multi: { per30: 45, perHour: 90 } }, PS5: { single: { per30: 50, perHour: 100 }, multi: { per30: 60, perHour: 120 } } };
+
+const DURATION_OPTIONS = [
+{ mins: 30, label: "نصف ساعة (30د)", labelEn: "30 Mins" }, { mins: 60, label: "ساعة واحدة (60د)", labelEn: "1 Hour" },
+{ mins: 90, label: "ساعة ونصف (90د)", labelEn: "1.5 Hours" }, { mins: 120, label: "ساعتان (120د)", labelEn: "2 Hours" },
+{ mins: 180, label: "3 ساعات", labelEn: "3 Hours" }, { mins: 240, label: "4 ساعات", labelEn: "4 Hours" },
+{ mins: 300, label: "5 ساعات", labelEn: "5 Hours" }, { mins: 360, label: "6 ساعات", labelEn: "6 Hours" },
+{ mins: 420, label: "7 ساعات", labelEn: "7 Hours" }, { mins: 480, label: "8 ساعات", labelEn: "8 Hours" },
+{ mins: 540, label: "9 ساعات", labelEn: "9 Hours" }, { mins: 600, label: "10 ساعات", labelEn: "10 Hours" },
+{ mins: 660, label: "11 ساعة", labelEn: "11 Hours" }, { mins: 720, label: "12 ساعة", labelEn: "12 Hours" }
+];
+
+const DEFAULT_SNACKS = [
+{ id: 'indomie_beef', name: 'إندومي باللحمة', nameEn: 'Beef Indomie', price: 25, costPrice: 15, icon: '🥩', stock: 20, available: true },
+{ id: 'indomie_chicken', name: 'إندومي بالفراخ', nameEn: 'Chicken Indomie', price: 25, costPrice: 15, icon: '🍗', stock: 20, available: true },
+{ id: 'indomie_veg', name: 'إندومي بالخضار', nameEn: 'Veggie Indomie', price: 25, costPrice: 15, icon: '🥦', stock: 20, available: true },
+{ id: 'chips_med', name: 'كيس شيبسي وسط', nameEn: 'Chips Medium', price: 15, costPrice: 10, icon: '🥔', stock: 20, available: true },
+{ id: 'chips_large', name: 'كيس شيبسي عائلي', nameEn: 'Chips Large', price: 25, costPrice: 17, icon: '🥔', stock: 20, available: true },
+{ id: 'tea', name: 'شاي فاخر', nameEn: 'Premium Tea', price: 20, costPrice: 5, icon: '☕', hasSugarOption: true, stock: 50, available: true },
+{ id: 'coffee_water', name: 'قهوة تركي', nameEn: 'Turkish Coffee', price: 30, costPrice: 10, icon: '☕', hasSugarOption: true, stock: 50, available: true },
+{ id: 'coffee_milk', name: 'قهوة فرنساوي', nameEn: 'French Coffee', price: 45, costPrice: 16, icon: '☕', hasSugarOption: true, stock: 30, available: true },
+{ id: 'soda_can', name: 'كانز مياه غازية', nameEn: 'Chilled Soda Can', price: 25, costPrice: 16, icon: '🥤', stock: 30, available: true },
+{ id: 'water', name: 'مياه معدنية', nameEn: 'Mineral Water', price: 10, costPrice: 5, icon: '💧', stock: 40, available: true }
+];
+
+const SUGAR_OPTIONS = [
+{ id: 'plain', label: 'سادة خالص', labelEn: 'Plain (No Sugar)' },
+{ id: 'one', label: 'معلقة واحدة', labelEn: '1 Spoon' },
+{ id: 'medium', label: 'مضبوط / وسط', labelEn: 'Medium' },
+{ id: 'extra', label: 'سكر زيادة', labelEn: 'Extra Sugar' }
+];
+
+const DEFAULT_BUNDLES = [
+{ id: 'b1', name: 'باقة الروقان', nameEn: 'Solo Chill', hours: 2, mode: 'single', discountPercent: 5, cafeteriaCondition: 'تطبق عند طلب شاي أو قهوة', cafeteriaConditionEn: 'Requires Tea or Coffee', desc: 'ساعتان لعب فردي بخصم 5%', descEn: '2h Solo play with 5% off', active: true },
+{ id: 'b2', name: 'باقة التحدي والماتشات', nameEn: 'Duo Match', hours: 3, mode: 'single', discountPercent: 7, cafeteriaCondition: 'تطبق عند طلب 2 كانز', cafeteriaConditionEn: 'Requires 2 Soda Cans', desc: '3 ساعات فيفا بخصم 7%', descEn: '3h FIFA matches 7% off', active: true },
+{ id: 'b3', name: 'باقة الجيمر الجوعان', nameEn: 'Indomie Feast', hours: 2, mode: 'single', discountPercent: 5, cafeteriaCondition: '1 إندومي + 1 كانز', cafeteriaConditionEn: '1 Indomie + 1 Soda', desc: 'ساعتان لعب بخصم 5% مع وجبة', descEn: '2h Solo 5% off with meal', active: true },
+{ id: 'b4', name: 'باقة التوفير السريعة', nameEn: 'Quick Saver', hours: 1, mode: 'single', discountPercent: 5, cafeteriaCondition: 'شاي فاخر أو مياه', cafeteriaConditionEn: 'Tea or Water', desc: 'ساعة لعب بخصم 5%', descEn: '1h Solo 5% off', active: true },
+{ id: 'b5', name: 'باقة لمة الشلة', nameEn: 'Squad 4-Players', hours: 3, mode: 'multi', discountPercent: 10, cafeteriaCondition: '4 مشروبات للشلة', cafeteriaConditionEn: '4 Drinks for Squad', desc: '3 ساعات 4 دراعات بخصم 10%', descEn: '3h Multi 10% off', active: true },
+{ id: 'b6', name: 'باقة سهرة الروقان', nameEn: 'Night Owl', hours: 4, mode: 'single', discountPercent: 10, cafeteriaCondition: '2 مشروب + شيبسي كبير', cafeteriaConditionEn: '2 Drinks + Large Chips', desc: '4 ساعات سهرة بخصم 10%', descEn: '4h Solo 10% off', active: true },
+{ id: 'b7', name: 'باقة صالة الـ VIP', nameEn: 'VIP Lounge Pack', hours: 3, mode: 'multi', discountPercent: 8, cafeteriaCondition: 'قهوة باللبن + إندومي + كانز', cafeteriaConditionEn: 'French Coffee + Indomie + Soda', desc: '3 ساعات VIP بخصم 8%', descEn: '3h VIP 8% off', active: true },
+{ id: 'b8', name: 'باقة الماراثون', nameEn: 'Pro Marathon', hours: 6, mode: 'single', discountPercent: 12, cafeteriaCondition: 'إندومي وشيبسي و2 مشروب', cafeteriaConditionEn: 'Indomie + Chips + 2 Drinks', desc: '6 ساعات بخصم 12%', descEn: '6h Solo 12% off', active: true }
+];
+
+const DEFAULT_MONTHLY_PACKS = [
+{ id: 'mp1', name: '🥉 باقة الروقان (PS4)', nameEn: '🥉 Starter Pack (PS4)', deviceType: 'PS4', hours: 5, price: 300, validDays: 30, desc: 'صالحة 30 يوم — الساعة بـ 60ج', descEn: '30 days valid — 60 EGP/hr', active: true },
+{ id: 'mp2', name: '🥈 باقة المحترفين (PS4)', nameEn: '🥈 Pro Pack (PS4)', deviceType: 'PS4', hours: 12, price: 680, validDays: 30, desc: 'صالحة 30 يوم — الساعة بـ 56.5ج', descEn: '30 days valid — 56.5 EGP/hr', active: true },
+{ id: 'mp3', name: '🥇 باقة الـ VIP (PS5)', nameEn: '🥇 VIP Pack (PS5)', deviceType: 'PS5', hours: 5, price: 430, validDays: 30, desc: 'صالحة 30 يوم — الساعة بـ 86ج', descEn: '30 days valid — 86 EGP/hr', active: true },
+{ id: 'mp4', name: '👑 باقة الأساطير (PS5)', nameEn: '👑 Legends Pack (PS5)', deviceType: 'PS5', hours: 12, price: 960, validDays: 30, desc: 'صالحة 30 يوم — الساعة بـ 80ج', descEn: '30 days valid — 80 EGP/hr', active: true }
+];
+
+const DEFAULT_WHEEL_SEGMENTS = [
+{ id: 'w1', label: 'حظ أوفر المرة القادمة 😅', labelEn: 'Better luck next time 😅', prob: 70, type: 'none', rewardVal: 0 },
+{ id: 'w2', label: 'خصم 5ج على شيبسي 🥔', labelEn: '5 EGP off Chips 🥔', prob: 15, type: 'discount', rewardVal: 5 },
+{ id: 'w3', label: 'كانز بنصف السعر 🥤', labelEn: 'Half-Price Soda 🥤', prob: 5, type: 'half_price_can', rewardVal: 12.5 },
+{ id: 'w4', label: '15 دقيقة مجانية PS4 ⚡', labelEn: '15 Free Mins PS4 ⚡', prob: 5, type: 'free_time_ps4', rewardVal: 15 },
+{ id: 'w5', label: 'كوب شاي مجاناً ☕', labelEn: 'Free Premium Tea ☕', prob: 3, type: 'free_tea', rewardVal: 20 },
+{ id: 'w6', label: 'نصف ساعة مجانية PS5 🏆', labelEn: '30 Free Mins PS5 🏆', prob: 2, type: 'free_time_ps5', rewardVal: 50 }
+];
+  const DEFAULT_MISSIONS = [
+{ id: 'ms_inf_ps5', title: '🎮 محترف PS5 (مستمر 1←∞)', titleEn: '🎮 PS5 Master (1→∞)', desc: 'العب ساعات فعلية مكتملة على أجهزة PS5', descEn: 'Play completed hours on PS5', metric: 'hours_ps5', step: 1, xpReward: 50, giftAmount: 3, active: true },
+{ id: 'ms_inf_ps4', title: '⚡ نجم PS4 Pro (مستمر 1←∞)', titleEn: '⚡ PS4 Pro Star (1→∞)', desc: 'العب ساعات فعلية مكتملة على أجهزة PS4', descEn: 'Play completed hours on PS4', metric: 'hours_ps4', step: 1, xpReward: 40, giftAmount: 2, active: true },
+{ id: 'ms_inf_multi', title: '👥 لمة الشلة ملتي (مستمر 1←∞)', titleEn: '👥 Multi Squad (1→∞)', desc: 'أتمم جلسات ملتي 4 أذرع مكتملة', descEn: 'Complete Multi 4-player sessions', metric: 'multi_total', step: 2, xpReward: 75, giftAmount: 4, active: true },
+{ id: 'ms_inf_snk', title: '🥤 مزاج الكافتيريا (مستمر 1←∞)', titleEn: '🥤 Lounge Snacks (1→∞)', desc: 'اطلب طلبات كافتيريا مكتملة مع جلساتك', descEn: 'Order snacks with completed sessions', metric: 'snacks_total', step: 3, xpReward: 45, giftAmount: 2, active: true },
+{ id: 'ms_inf_lvl', title: '🚀 صعود الرتبة (كل 5 ليفلات 1←∞)', titleEn: '🚀 Rank Climb (Every 5 Lvls)', desc: 'ارفع مستواك كل 5 مستويات لمكافأة مستمرة', descEn: 'Reach every 5 levels continuously', metric: 'level_step', step: 5, xpReward: 100, giftAmount: 5, active: true }
+];
+
+const CONTROLLER_GUIDES = {
+fifa: { title: '⚽ فيفا (EA FC 25)', titleEn: '⚽ EA FC 25 / FIFA', buttons: [{ btn: '✕', desc: 'باص أرضي / ضغط دفاعي.', descEn: 'Short pass / Contain.' }, { btn: '◯', desc: 'شوت / تاكلينج.', descEn: 'Shoot / Standing tackle.' }, { btn: '▢', desc: 'عرضية / سلايد.', descEn: 'Cross / Slide tackle.' }, { btn: '△', desc: 'بيني / خروج الحارس.', descEn: 'Through ball / Rush GK.' }, { btn: 'R2 / R1+◯', desc: 'R2 جري سريع — R1+◯ تسديدة مركونة.', descEn: 'R2 Sprint — R1+◯ Finesse shot.' }, { btn: 'L1 / L2', desc: 'L1 تغيير اللاعب — L2 تحضين.', descEn: 'L1 Switch — L2 Shield.' }] },
+pes: { title: '⚽ بيس (eFootball)', titleEn: '⚽ eFootball / PES', buttons: [{ btn: '✕', desc: 'باص قصير / ضغط.', descEn: 'Low pass / Press.' }, { btn: '▢', desc: 'شوت / ضغط الزميل.', descEn: 'Shoot / Teammate press.' }, { btn: '◯', desc: 'عرضية / تاكلينج.', descEn: 'Lofted pass / Slide.' }, { btn: '△', desc: 'بيني / حارس.', descEn: 'Through pass / GK.' }, { btn: 'R2 / L2', desc: 'R2 سرعة — L2 قطع باصات.', descEn: 'R2 Dash — L2 Match-up.' }] },
+fight: { title: '🥊 قتال (MK1 / Tekken)', titleEn: '🥊 Fighting (MK1 / Tekken)', buttons: [{ btn: '▢ / △', desc: 'لكمة خفيفة / قوية.', descEn: 'Light / Heavy punch.' }, { btn: '✕ / ◯', desc: 'ركلة خفيفة / قوية.', descEn: 'Light / Heavy kick.' }, { btn: 'R2 / L1', desc: 'R2 صد — L1 مسكة.', descEn: 'R2 Block — L1 Throw.' }, { btn: 'L2+R2', desc: 'الضربة القاضية.', descEn: 'Fatal Blow / Rage Art.' }] },
+race: { title: '🏎️ سباق', titleEn: '🏎️ Racing', buttons: [{ btn: 'R2 / L2', desc: 'بنزين / فرامل.', descEn: 'Throttle / Brake.' }, { btn: '✕ / R1', desc: 'درفت / تيربو.', descEn: 'Drift / Nitro.' }] },
+gta: { title: '🔫 GTA V', titleEn: '🔫 GTA V', buttons: [{ btn: 'R2 / L2', desc: 'إطلاق نار / تصويب.', descEn: 'Shoot / Aim.' }, { btn: '△ / ◯', desc: 'ركوب عربية / تعمير.', descEn: 'Enter vehicle / Reload.' }, { btn: 'L1 / R1', desc: 'الأسلحة / التغطية.', descEn: 'Weapons / Cover.' }] }
+};
+
+const isHappyHourAt = (cfg, hr = getCairoHour()) => !!(cfg?.happyHour?.active && hr >= Number(cfg.happyHour.startHour ?? 12) && hr < Number(cfg.happyHour.endHour ?? 16));
+
+function calcDevicePrice(pricingData, type, mode, minutes, graceMins = 0, customPricing = null) {
+if (!minutes || minutes <= 0) return 0;
+const eff = graceMins > 0 && minutes > 30 ? Math.max(30, minutes - graceMins) : minutes;
+const rates = pricingData || DEFAULT_PRICING, dev = customPricing?.enabled ? { single: { per30: Number(customPricing.single30 || 50), perHour: Number(customPricing.single60 || 100) }, multi: { per30: Number(customPricing.multi30 || 60), perHour: Number(customPricing.multi60 || 120) } } : (rates[type] || rates.PS4 || DEFAULT_PRICING.PS4);
+const per30 = (mode === 'multi' ? dev.multi : dev.single).per30 || 35;
+if (eff % 30 > 0 && eff % 30 <= 15) return Math.round(((Math.floor(eff / 30) * 2) + 1) * (per30 / 2));
+return Math.max(1, Math.ceil(eff / 30)) * per30;
+}
+
+function getBookingTotalDeviceHours(bk) {
+if (Array.isArray(bk?.bookedDevices || bk?.booked_devices) && (bk.bookedDevices || bk.booked_devices).length) return Number((bk.bookedDevices || bk.booked_devices).reduce((s, d) => s + (Number(d.duration || 30) / 60), 0).toFixed(2));
+return Number((Number(bk?.duration || 30) / 60).toFixed(2));
+}
+
+function calculateInfiniteLevel(xp = 0, totalHoursPlayed = 0, lang = 'ar') {
+const level = Math.floor(Math.sqrt(Math.max(0, xp) / 25)) + 1;
+let title = L("مبتدئ (Rookie)", "Rookie Gamer", lang), badge = "🥉", color = "text-neutral-400";
+if (level >= 100) { title = L("أسطورة TWIX المطلقة", "TWIX Ultimate Legend", lang); badge = "👑"; color = "text-amber-400"; }
+else if (level >= 50) { title = L("بطل ما وراء الطبيعة", "Mythic Champion", lang); badge = "💎"; color = "text-cyan-400"; }
+else if (level >= 25) { title = L("محترف الصالة", "Lounge Pro", lang); badge = "🥇"; color = "text-amber-300"; }
+else if (level >= 10) { title = L("مقاتل فضي", "Silver Fighter", lang); badge = "🥈"; color = "text-slate-300"; }
+return { level, title, badge, color, nextLvlXP: Math.pow(level, 2) * 25, eligibleFor24hReward: totalHoursPlayed >= 24 };
+}
+
+function computeTrustScore(cust, custBookings = [], nowMs = Date.now()) {
+let score = 85; const bks = custBookings || [];
+let attended = 0, noShows = 0, late = 0, rejected = 0, emerg = 0, onWay = 0;
+bks.forEach(b => {
+if (b.checkedIn || b.checked_in || (b.timer_status || b.timerStatus) === 'finished') { score += 3; attended++; }
+if (b.onTheWayEta || b.on_the_way_eta) { score += 2; onWay++; }
+const ns = getBookingNoShowState(b, nowMs);
+if (ns === 'expired_forfeited' || b.no_show_marked || b.noShowMarked) { score -= 15; noShows++; }
+else if (ns === 'late_arrival' || ns === 'same_day_makeup') { score -= 6; late++; }
+if (b.status === 'rejected') { score -= 15; rejected++; }
+if (b.status === 'cancelled_emergency') { score -= 5; emerg++; }
+});
+const inc = (cust?.incidents || []).length, manualAdj = (cust?.trustAdjustments || cust?.trust_adjustments || []).reduce((s, a) => s + Number(a.delta || 0), 0);
+score -= inc * 15; score += manualAdj;
+const finalScore = Math.max(5, Math.min(100, Math.round(score)));
+const label = finalScore >= 90 ? 'ملتزم جداً ⭐' : (finalScore >= 75 ? 'جيد 👍' : (finalScore >= 55 ? 'متذبذب ⚠️' : 'عالي المخاطر 🚨'));
+const labelEn = finalScore >= 90 ? 'VIP Reliable ⭐' : (finalScore >= 75 ? 'Good 👍' : (finalScore >= 55 ? 'Mixed ⚠️' : 'High Risk 🚨'));
+return { score: finalScore, label, labelEn, attended, noShows, late, rejected, emerg, onWay, inc };
+}
+
+function formatOfferCountdown(expiresAtMs, nowMs, lang = 'ar') {
+if (!expiresAtMs) return null;
+const diff = expiresAtMs - nowMs; if (diff <= 0) return { expired: true, text: L('انتهى العرض ⌛', 'Offer Expired ⌛', lang) };
+const s = Math.floor(diff / 1000), d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+return { expired: false, text: lang === 'en' ? ((d > 0 ? d + "d " : "") + String(h).padStart(2, '0') + "h:" + String(m).padStart(2, '0') + "m:" + String(sec).padStart(2, '0') + "s") : ((d > 0 ? d + "ي " : "") + String(h).padStart(2, '0') + "س:" + String(m).padStart(2, '0') + "د:" + String(sec).padStart(2, '0') + "ث") };
+}
+  function getBookingTimerInfo(b, nowMs) {
+if (!b || b.status !== 'confirmed') return { state: 'inactive', remainingSec: 0, overtimeSec: 0 };
+const st = b.timer_status || b.timerStatus || 'scheduled', totalSec = Number(b.duration || 30) * 60;
+if (st === 'finished') return { state: 'finished', remainingSec: 0, overtimeSec: 0 };
+if (st === 'paused') return { state: 'paused', remainingSec: Math.max(0, Number(b.remaining_sec_on_pause ?? b.remainingSecOnPause ?? totalSec)), overtimeSec: 0 };
+if (st === 'running' && (b.timer_anchor_ms || b.timerAnchorMs)) {
+const anchor = b.timer_anchor_ms || b.timerAnchorMs, remAnchor = Number(b.remaining_sec_at_anchor ?? b.remainingSecAtAnchor ?? totalSec);
+const diff = remAnchor - Math.floor((nowMs - anchor) / 1000);
+return { state: diff > 0 ? 'running' : 'ended', remainingSec: Math.max(0, diff), overtimeSec: diff < 0 ? Math.abs(diff) : 0 };
+}
+if (!b.date || !b.time) return { state: 'scheduled', remainingSec: totalSec, overtimeSec: 0 };
+const startMs = parseCairoSlotMs(b.date, b.time), endMs = startMs + totalSec * 1000;
+if (nowMs < startMs) return { state: 'scheduled', remainingSec: totalSec, overtimeSec: 0 };
+const diff = Math.floor((endMs - nowMs) / 1000);
+return { state: diff > 0 ? 'running' : 'ended', remainingSec: Math.max(0, diff), overtimeSec: diff < 0 ? Math.abs(diff) : 0 };
+}
+
+function getBookingNoShowState(b, nowMs) {
+if (!b || b.status !== 'confirmed' || b.is_pack_order || b.isPackOrder) return 'normal';
+if (b.no_show_marked || b.noShowMarked) return 'expired_forfeited';
+if (b.checked_in || b.checkedIn || ['running', 'paused', 'finished'].includes(b.timer_status || b.timerStatus) || b.compensated_today || b.compensatedToday) return 'normal';
+const startMs = parseCairoSlotMs(b.date, b.time), endMs = startMs + Number(b.duration || 30) * 60000, today = getCairoDateStr(new Date(nowMs));
+if (today > b.date) return 'expired_forfeited';
+if (nowMs > endMs && today === b.date) return 'same_day_makeup';
+if (nowMs > startMs + 10 * 60000 && nowMs <= endMs) return 'late_arrival';
+return 'normal';
+}
+
+async function findAvailableDevicesForSlot(date, time, requestedDevices, allDevices, excludeBookingId = null, preferredIds = null) {
+if (!sb) return { ok: true, assignedIds: [], freeByType: { PS5: 2, PS4: 2 } };
+const startMs = parseCairoSlotMs(date, time), prevDate = getPrevDateStr(date), today = getCairoDateStr();
+const [bRes1, bRes2, sRes] = await Promise.all([sb.from('bookings').select('*').eq('date', date), sb.from('bookings').select('*').eq('date', prevDate), sb.from('sessions').select('*')]);
+const bks1 = bRes1.data || [], bks2 = bRes2.data || [], sess = sRes.data || [];
+const occupiedIds = new Set(), sortedDevs = [...allDevices].sort((a, b) => Number(a.sort_order ?? a.sortOrder ?? 99) - Number(b.sort_order ?? b.sortOrder ?? 99));
+sortedDevs.forEach(d => { if (d.status === 'maintenance') occupiedIds.add(d.id); });
+const reqMaxEnd = startMs + Math.max(...(requestedDevices.length ? requestedDevices : [{ duration: 30 }]).map(x => Number(x.duration || 30))) * 60000;
+const checkDoc = (o) => {
+if (o.id === excludeBookingId || o.is_pack_order || o.isPackOrder || !['confirmed', 'awaiting_admin_approval'].includes(o.status) || (o.timer_status || o.timerStatus) === 'finished') return;
+if (o.status === 'confirmed' && getBookingNoShowState(o, Date.now()) !== 'normal') return;
+const os = o.actual_start_ms || o.actualStartMs || parseCairoSlotMs(o.date, o.time);
+const oe = (o.timer_status || o.timerStatus) === 'paused' ? Date.now() + Number(o.remaining_sec_on_pause || o.remainingSecOnPause || 1800) * 1000 : os + Number(o.duration || 30) * 60000;
+if (os < reqMaxEnd && oe > startMs) {
+if (o.is_party || o.isParty || (o.devices_summary || o.devicesSummary || '').includes('الصالة بالكامل')) sortedDevs.forEach(d => occupiedIds.add(d.id));
+else if (Array.isArray(o.assigned_device_ids || o.assignedDeviceIds) && (o.assigned_device_ids || o.assignedDeviceIds).length) (o.assigned_device_ids || o.assignedDeviceIds).forEach(id => occupiedIds.add(id));
+else {
+const devList = o.booked_devices || o.bookedDevices || [];
+const p5 = devList.filter(x => x.type === 'PS5').length || ((o.devices_summary || '').includes('PS5') ? 1 : 0);
+const p4 = devList.filter(x => x.type === 'PS4').length || ((o.devices_summary || '').includes('PS4') ? 1 : 0);
+sortedDevs.filter(d => d.type === 'PS5' && !occupiedIds.has(d.id)).slice(0, p5).forEach(d => occupiedIds.add(d.id));
+sortedDevs.filter(d => d.type === 'PS4' && !occupiedIds.has(d.id)).slice(0, p4).forEach(d => occupiedIds.add(d.id));
+}
+}
+};
+bks1.forEach(checkDoc); bks2.forEach(checkDoc);
+if (date === today && startMs <= Date.now() + 240 * 60000) sess.forEach(s => { const sEnd = s.target_mins ? (new Date(s.start_time).getTime() + s.target_mins * 60000) : (Date.now() + 180 * 60000); if (s.device_id && sEnd > startMs) occupiedIds.add(s.device_id); });
+const freeByType = { PS5: sortedDevs.filter(d => d.type === 'PS5' && !occupiedIds.has(d.id)).length, PS4: sortedDevs.filter(d => d.type === 'PS4' && !occupiedIds.has(d.id)).length }, assignedIds = [];
+if (Array.isArray(preferredIds) && preferredIds.length) {
+for (const pid of preferredIds) { const dev = sortedDevs.find(d => d.id === pid && !occupiedIds.has(d.id)); if (!dev) return { ok: false, freeByType, error: "الشاشة (" + (sortedDevs.find(d => d.id === pid)?.name || pid) + ") مشغولة أو محجوزة!" }; occupiedIds.add(dev.id); assignedIds.push(dev.id); }
+return { ok: true, assignedIds, freeByType };
+}
+for (const req of requestedDevices) { const free = (req.preferredDeviceId && sortedDevs.find(d => d.id === req.preferredDeviceId && !occupiedIds.has(d.id))) || sortedDevs.find(d => d.type === req.type && !occupiedIds.has(d.id)); if (!free) return { ok: false, freeByType, error: "جميع أجهزة " + req.type + " محجوزة في هذا التوقيت." }; occupiedIds.add(free.id); assignedIds.push(free.id); }
+return { ok: true, assignedIds, freeByType };
+                                                }
+  function getWhatsAppUrl(targetPhone, type, data = {}, lang = 'ar') {
+const num = formatWhatsAppNum(targetPhone);
+let msg = "";
+if (type === 'general') {
+msg = lang === 'en' ? "Hello! I am contacting you regarding an inquiry about TWIX Gaming Lounge 🎮" : "السلام عليكم، بتواصل مع حضراتكم بخصوص استفسار عن صالة TWIX Gaming Lounge 🎮";
+} else if (type === 'booking') {
+msg = lang === 'en' ? `Hello! I submitted a booking at TWIX (Ref: ${data.ref || ''}) for ${data.date || ''} (${data.time || ''}). Total: ${data.totalCost || ''} EGP. Please review! 🎮` : `السلام عليكم، قمت بعمل حجز جديد في صالة TWIX برقم: ${data.ref || ''} ليوم ${data.date || ''} الساعة ${data.time || ''} بإجمالي ${data.totalCost || ''} ج. برجاء المراجعة والتأكيد! 🎮`;
+} else if (type === 'refund') {
+msg = lang === 'en' ? `Hello Management, regarding booking #${data.ref || ''}, following up on external refund (${data.amount || 0} EGP). Thank you!` : `مرحباً إدارة TWIX، بخصوص الحجز ${data.ref || ''}، أتابع استرداد المبلغ المتبقي (${data.amount || 0} ج) من التحويل الخارجي. شكراً لكم!`;
+} else if (type === 'forgot_pass') {
+msg = lang === 'en' ? `Hello TWIX Admin, I forgot my password for account: ${data.phone || ''}. Please help me reset it 🔑` : `السلام عليكم إدارة TWIX، نسيت الرقم السري لحسابي المسجل برقم: ${data.phone || ''}. أرجو المساعدة في استعادته 🔑`;
+} else if (type === 'challenge') {
+msg = lang === 'en' ? `Hey ${data.name || ''}, I accept your challenge in ${data.game || 'FIFA'} at TWIX Lounge! Ready to play? ⚔️` : `أهلاً يا ${data.name || ''}، قبلت تحديك في لعبة ${data.game || 'FIFA'} في صالة TWIX! جاهز نلعب؟ ⚔️`;
+} else if (type === 'share_rank') {
+msg = lang === 'en' ? `🏆 I'm Level ${data.level || 1} (${data.title || 'Gamer'}) at TWIX Lounge! Challenge me using my referral code: ${data.code || ''} ${data.url || ''} 🎮` : `🏆 أنا واصل للمستوى ${data.level || 1} (${data.title || 'لاعب'}) في صالة TWIX Gaming Lounge! بتحداك تيجي تلعب معايا، سجل بكود الإحالة بتاعي: ${data.code || ''} ${data.url || ''} 🎮`;
+} else if (type === 'birthday') {
+msg = lang === 'en' ? `Happy Birthday ${data.name || ''} from TWIX Gaming Lounge! 🎂 We have a special gift waiting for you! 🎁` : `كل سنة وأنت طيب يا ${data.name || ''} من صالة TWIX Gaming Lounge بمناسبة عيد ميلادك! 🎂 هديتك مستنياك تنورنا! 🎁`;
+} else if (type === 'waitlist') {
+msg = lang === 'en' ? `Hey ${data.name || ''}, a gaming screen is now free at TWIX Lounge! We are ready for you 🎮` : `أهلاً يا ${data.name || ''}، فضيت شاشة دلوقتي في صالة TWIX ومستعدين لاستقبالك حالاً! 🎮`;
+} else {
+msg = data.text || (lang === 'en' ? "Hello TWIX Lounge!" : "السلام عليكم صالة TWIX!");
+}
+return "https://wa.me/" + num + "?text=" + encodeURIComponent(msg);
+}
+
+function generateQRDataUrl(text) {
+try {
+if (window.qrcode) {
+const qr = window.qrcode(0, 'M'); qr.addData(String(text || 'TWIX')); qr.make();
+return qr.createDataURL(6, 3);
+}
+} catch {}
+return "https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=" + encodeURIComponent(String(text || 'TWIX'));
+}
+
+function QRImg({ text, size = 140, className = '' }) {
+return <img src={generateQRDataUrl(text)} width={size} height={size} alt="QR" className={"bg-white p-2 rounded-2xl mx-auto border-2 border-amber-500/40 " + className} />;
+}
+
+function renderQRCardCanvas({ qrUrl, title, subtitle, config }) {
+return new Promise((resolve) => {
+const c = document.createElement('canvas'); c.width = 600; c.height = 800; const ctx = c.getContext('2d');
+ctx.fillStyle = '#0a0a0a'; ctx.fillRect(0, 0, 600, 800); ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 10; ctx.strokeRect(18, 18, 564, 764);
+ctx.fillStyle = '#f59e0b'; ctx.font = '900 30px Cairo, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(config.loungeName || 'TWIX Gaming Lounge', 300, 105);
+ctx.fillStyle = '#a3a3a3'; ctx.font = 'bold 18px Cairo, sans-serif'; ctx.fillText(config.cityLocation || 'مدينة الشروق', 300, 138);
+ctx.fillStyle = '#ffffff'; ctx.fillRect(115, 170, 370, 370);
+ctx.fillStyle = '#ffffff'; ctx.font = '900 26px Cairo, sans-serif'; ctx.fillText(title, 300, 605);
+ctx.fillStyle = '#fbbf24'; ctx.font = 'bold 19px Cairo, sans-serif'; ctx.fillText(subtitle, 300, 650);
+ctx.fillStyle = '#737373'; ctx.font = 'bold 15px Cairo, sans-serif'; ctx.fillText('امسح الكود بكاميرا الموبايل للطلب والحجز 📱', 300, 730);
+const qi = new Image(); qi.crossOrigin = 'anonymous';
+qi.onload = () => {
+ctx.drawImage(qi, 135, 190, 330, 330);
+if (config.logoUrl) {
+const li = new Image(); if (!config.logoUrl.startsWith('data:')) li.crossOrigin = 'anonymous';
+li.onload = () => { ctx.drawImage(li, 272, 26, 56, 56); resolve(c); };
+li.onerror = () => resolve(c); li.src = config.logoUrl;
+} else resolve(c);
+};
+qi.onerror = () => resolve(c); qi.src = qrUrl;
+});
+  }
+  const TwixUIContext = createContext({ toast: () => {}, showAlert: async () => {}, showConfirm: async () => false, showDoubleConfirm: async () => false, showPrompt: async () => null });
+const useTwixUI = () => useContext(TwixUIContext);
+
+function TwixUIProvider({ lang = 'ar', children }) {
+const [toasts, setToasts] = useState([]); const [dlg, setDlg] = useState(null); const [step2, setStep2] = useState(false); const [pVal, setPVal] = useState('');
+const toast = (msg, kind = 'ok') => { const id = Date.now() + Math.random(); setToasts(p => [...p.slice(-2), { id, msg, kind }]); setTimeout(() => setToasts(p => p.filter(t => t.id !== id)), 3500); };
+const openDlg = (spec) => new Promise(resolve => { setStep2(false); setPVal(spec.defVal || ''); setDlg({ ...spec, resolve }); });
+const showAlert = (msg, title = '') => openDlg({ mode: 'alert', msg, title: title || L('تنبيه', 'Notice', lang) });
+const showConfirm = (msg, title = '', danger = false) => openDlg({ mode: 'confirm', msg, title: title || L('تأكيد الإجراء', 'Confirm', lang), danger });
+const showDoubleConfirm = (msg, msg2 = '', title = '') => openDlg({ mode: 'double', msg, msg2: msg2 || L('هل أنت متأكد تماماً؟ لا يمكن التراجع بعد التنفيذ.', 'Are you completely sure? This cannot be undone.', lang), title: title || L('تأكيد مزدوج للأمان ⚠️', 'Double Confirmation ⚠️', lang) });
+const showPrompt = (msg, defVal = '', title = '') => openDlg({ mode: 'prompt', msg, defVal, title: title || L('إدخال بيانات', 'Input Required', lang) });
+useEffect(() => { window.__twixAlert = (m) => showAlert(m); }, [lang]);
+const close = (val) => { const r = dlg?.resolve; setDlg(null); setStep2(false); r && r(val); };
+return (
+<TwixUIContext.Provider value={{ toast, showAlert, showConfirm, showDoubleConfirm, showPrompt }}>
+{children}
+<div className="fixed top-4 left-1/2 -translate-x-1/2 z-[80] flex flex-col gap-2 w-[90%] max-w-sm pointer-events-none">{toasts.map(t => <div key={t.id} className={"px-4 py-2.5 rounded-2xl border shadow-2xl text-xs font-black text-center backdrop-blur pointer-events-auto " + (t.kind === 'err' ? 'bg-rose-950/95 border-rose-500 text-rose-200' : 'bg-neutral-900/95 border-amber-500 text-amber-300')}>{t.msg}</div>)}</div>
+{dlg && <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/85 p-4 text-xs"><div className="bg-neutral-900 border-2 border-amber-500/60 rounded-3xl p-5 max-w-sm w-full space-y-3 shadow-2xl"><strong className="text-amber-400 text-sm block">{dlg.title}</strong><p className="text-neutral-200 whitespace-pre-line leading-relaxed">{step2 ? dlg.msg2 : dlg.msg}</p>{dlg.mode === 'prompt' && <input autoFocus value={pVal} onChange={e => setPVal(e.target.value)} className="w-full bg-neutral-950 border border-neutral-800 rounded-xl p-2.5 text-white" />}<div className="flex gap-2 pt-1">{dlg.mode === 'alert' ? <button onClick={() => close(true)} className="flex-1 py-2.5 bg-amber-500 text-black font-black rounded-xl">{L('حسناً', 'OK', lang)}</button> : <><button onClick={() => close(dlg.mode === 'prompt' ? null : false)} className="flex-1 py-2.5 bg-neutral-800 text-neutral-300 font-bold rounded-xl">{L('إلغاء', 'Cancel', lang)}</button>{dlg.mode === 'double' && !step2 ? <button onClick={() => setStep2(true)} className="flex-1 py-2.5 bg-amber-500 text-black font-black rounded-xl">{L('متابعة الحذف ←', 'Continue →', lang)}</button> : <button onClick={() => close(dlg.mode === 'prompt' ? pVal : true)} className={"flex-1 py-2.5 font-black rounded-xl " + (dlg.danger || dlg.mode === 'double' ? 'bg-rose-600 text-white' : 'bg-amber-500 text-black')}>{dlg.mode === 'double' ? L('نعم، احذف نهائياً ✓', 'Yes, Delete Permanently ✓', lang) : L('تأكيد ✓', 'Confirm ✓', lang)}</button>}</>}</div></div></div>}
+</TwixUIContext.Provider>
+);
+}
+
+class AppErrorBoundary extends React.Component {
+constructor(p) { super(p); this.state = { hasError: false, errMsg: '' }; }
+static getDerivedStateFromError(err) { return { hasError: true, errMsg: err?.message || 'خطأ غير متوقع' }; }
+render() { if (this.state.hasError) return <div className="min-h-screen flex items-center justify-center p-6 bg-[#080808] text-white text-center"><div className="max-w-md w-full bg-neutral-900 border border-rose-500/50 rounded-3xl p-6 space-y-4"><div className="text-4xl">⚠️</div><h2 className="text-lg font-black text-rose-400">حدث خطأ مؤقت</h2><p className="text-xs text-neutral-400 font-mono bg-neutral-950 p-3 rounded-xl">{this.state.errMsg}</p><button onClick={() => window.location.reload()} className="w-full py-2.5 bg-amber-500 text-black font-black rounded-xl text-xs">إعادة تحميل ↻</button></div></div>; return this.props.children; }
+}
+
+function VoiceMicButton({ onSendAudio, onRecordingChange, disabled, lang = 'ar' }) {
+const [rec, setRec] = useState(false); const [secs, setSecs] = useState(0);
+const mrRef = useRef(null); const streamRef = useRef(null); const timerRef = useRef(null);
+const cancelRef = useRef(false); const secRef = useRef(0); const cbRef = useRef(onSendAudio);
+const { showAlert } = useTwixUI();
+useEffect(() => { cbRef.current = onSendAudio; }, [onSendAudio]);
+useEffect(() => () => { clearInterval(timerRef.current); try { streamRef.current?.getTracks().forEach(t => t.stop()); } catch {} }, []);
+const stopAll = (cancelled = false) => {
+cancelRef.current = cancelled; clearInterval(timerRef.current); setRec(false); onRecordingChange && onRecordingChange(false);
+try { if (mrRef.current && mrRef.current.state === 'recording') mrRef.current.stop(); } catch {}
+};
+const startRec = async () => {
+if (disabled || rec) return;
+if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return showAlert(L('المتصفح لا يدعم تسجيل الصوت.', 'Browser does not support audio recording.', lang));
+try {
+const stream = await navigator.mediaDevices.getUserMedia({ audio: true }); streamRef.current = stream;
+const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'].find(m => MediaRecorder.isTypeSupported?.(m)) || '';
+const mr = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream), chunks = [];
+cancelRef.current = false; secRef.current = 0; setSecs(0);
+mr.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+mr.onstop = async () => {
+try { stream.getTracks().forEach(t => t.stop()); } catch {}
+if (cancelRef.current || !chunks.length) return;
+const blob = new Blob(chunks, { type: mr.mimeType || mime || 'audio/webm' });
+const up = await uploadToSupabaseStorage(blob, 'twix-private', 'audio');
+if (cbRef.current) cbRef.current({ audioPath: up.path, durationSec: Math.max(1, secRef.current) });
+};
+mrRef.current = mr; mr.start(1000); setRec(true); onRecordingChange && onRecordingChange(true);
+timerRef.current = setInterval(() => { secRef.current += 1; setSecs(secRef.current); if (secRef.current >= 45) stopAll(false); }, 1000);
+} catch { showAlert(L('اسمح للمتصفح بصلاحية الميكروفون أولاً.', 'Please allow microphone permission first.', lang)); }
+};
+if (rec) return (
+<div className="flex items-center gap-1 bg-rose-950/90 border border-rose-500 rounded-xl px-2 py-1">
+<span className="text-rose-300 font-mono text-[10px] font-black animate-pulse">● 0:{String(secs).padStart(2, '0')}</span>
+<button type="button" onClick={() => stopAll(true)} title={L('إلغاء التسجيل', 'Cancel', lang)} className="px-1.5 py-0.5 bg-neutral-800 text-rose-300 rounded-lg text-[10px] font-bold">🗑️</button>
+<button type="button" onClick={() => stopAll(false)} className="px-2 py-0.5 bg-emerald-500 text-black rounded-lg text-[10px] font-black">✓</button>
+</div>
+);
+return <button type="button" onClick={startRec} disabled={disabled} className="px-2.5 py-1.5 rounded-xl font-black text-xs bg-neutral-800 text-amber-300" title={L('تسجيل صوتي', 'Voice Note', lang)}>🎤</button>;
+}
+  function AudioPlayerBubble({ src, audioPath, durationSec = 0, dark = true, customerPhone = '' }) {
+const [playing, setPlaying] = useState(false); const [cur, setCur] = useState(0); const [dur, setDur] = useState(Number(durationSec || 0)); const [spd, setSpd] = useState(1);
+const [realSrc, setRealSrc] = useState(src || ''); const audRef = useRef(null);
+useEffect(() => {
+if (!realSrc && audioPath) {
+getPrivateMediaUrl(audioPath, customerPhone).then(u => { if (u) setRealSrc(u); });
+}
+}, [src, audioPath]);
+const fmt = (s) => { const n = Math.max(0, Math.round(Number(s) || 0)); return Math.floor(n / 60) + ":" + String(n % 60).padStart(2, '0'); };
+const toggle = () => { const a = audRef.current; if (!a) return; if (playing) { a.pause(); setPlaying(false); } else { a.playbackRate = spd; a.play().then(() => setPlaying(true)).catch(() => {}); } };
+const cycleSpd = () => { const nxt = spd === 1 ? 1.5 : (spd === 1.5 ? 2 : 1); setSpd(nxt); if (audRef.current) audRef.current.playbackRate = nxt; };
+const pct = dur > 0 ? Math.min(100, Math.round((cur / dur) * 100)) : 0;
+return (
+<div className={"flex items-center gap-2 px-2.5 py-1.5 rounded-xl min-w-[180px] " + (dark ? 'bg-black/40 border border-neutral-700 text-white' : 'bg-black/20 border border-black/20 text-black')}>
+<audio ref={audRef} src={realSrc} preload="metadata" onLoadedMetadata={e => { if (isFinite(e.target.duration) && e.target.duration > 0) setDur(Math.round(e.target.duration)); }} onTimeUpdate={e => setCur(e.target.currentTime || 0)} onEnded={() => { setPlaying(false); setCur(0); }} />
+<button type="button" onClick={toggle} className="w-7 h-7 rounded-full bg-amber-500 text-black font-black flex items-center justify-center shrink-0 text-xs">{playing ? '⏸' : '▶'}</button>
+<div className="flex-1 space-y-1"><div className="h-1.5 rounded-full bg-neutral-700/60 overflow-hidden"><div className="h-full bg-amber-400" style={{ width: pct + "%" }} /></div><div className="flex justify-between text-[9px] font-mono opacity-80"><span>{playing ? fmt(cur) : fmt(dur)}</span><span>🎤</span></div></div>
+<button type="button" onClick={cycleSpd} className="px-1.5 py-0.5 rounded bg-neutral-800 text-amber-300 font-mono text-[9px] font-black shrink-0">{spd}x</button>
+</div>
+);
+}
+
+function DirectChatBox({ phone, customerName = '', role = 'customer', lang = 'ar', initialDraft = '', onClearDraft, onReplyAdminNotify }) {
+const [msgs, setMsgs] = useState([]); const [meta, setMeta] = useState({}); const [text, setText] = useState(initialDraft || '');
+const [imgPath, setImgPath] = useState(null); const [replyTo, setReplyTo] = useState(null); const [editTarget, setEditTarget] = useState(null);
+const [searchQ, setSearchQ] = useState(''); const [showMedia, setShowMedia] = useState(false); const [busy, setBusy] = useState(false);
+const { showConfirm, toast } = useTwixUI(); const endRef = useRef(null); const typingThrottle = useRef(0);
+useEffect(() => { if (initialDraft) { setText(initialDraft); onClearDraft && onClearDraft(); } }, [initialDraft]);
+useEffect(() => {
+if (!phone || !sb) return;
+sb.from('direct_chats').select('*').eq('phone', phone).single().then(r => { if (r.data) setMeta(r.data); });
+const loadMsgs = () => {
+sb.from('direct_messages').select('*').eq('chat_phone', phone).order('created_at_ms', { ascending: true }).then(r => {
+const l = r.data || []; setMsgs(l);
+if (role === 'customer') {
+const unread = l.filter(m => m.sender_role === 'admin' && !m.seen_by_customer);
+if (unread.length) {
+const ts = getCairoTimeStr(new Date(), 'ar');
+sb.from('direct_messages').update({ seen_by_customer: true, seen_by_customer_at: ts }).eq('chat_phone', phone).eq('sender_role', 'admin').catch(() => {});
+sb.from('direct_chats').update({ unread_for_customer: 0 }).eq('phone', phone).catch(() => {});
+}
+} else {
+sb.from('direct_chats').update({ unread_for_admin: 0 }).eq('phone', phone).catch(() => {});
+}
+});
+};
+loadMsgs();
+const ch1 = sb.channel('dm-chat-' + phone)
+.on('postgres_changes', { event: '*', schema: 'public', table: 'direct_chats', filter: 'phone=eq.' + phone }, payload => { setMeta(payload.new || {}); })
+.on('postgres_changes', { event: '*', schema: 'public', table: 'direct_messages', filter: 'chat_phone=eq.' + phone }, () => loadMsgs())
+.subscribe();
+return () => { sb.removeChannel(ch1); };
+}, [phone, role]);
+useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [msgs.length]);
+const pingTyping = (recording = false) => {
+if (!phone || !sb || (Date.now() - typingThrottle.current < 2500 && !recording)) return;
+typingThrottle.current = Date.now();
+const field = role === 'admin' ? 'typing_admin_at' : 'typing_customer_at', recField = role === 'admin' ? 'rec_admin_at' : 'rec_customer_at';
+sb.from('direct_chats').update({ [field]: Date.now(), [recField]: recording ? Date.now() : 0 }).eq('phone', phone).catch(() => {});
+};
+  const sendMsg = async ({ audioPath = null, durationSec = 0 } = {}) => {
+const clean = text.trim(); if ((!clean && !imgPath && !audioPath) || busy || !phone || !sb) return;
+setBusy(true); const curImg = imgPath; setImgPath(null); setText('');
+try {
+if (editTarget) {
+await sb.from('direct_messages').update({ text: clean, edited: true }).eq('id', editTarget.id);
+setEditTarget(null); setBusy(false); return;
+}
+const id = "dm-" + Date.now() + "-" + Math.random().toString(36).slice(2, 5), ms = Date.now(), tStr = getCairoTimeStr(new Date(), lang);
+const preview = clean || (audioPath ? '🎤 رسالة صوتية' : '📸 صورة');
+await sb.from('direct_chats').upsert({
+phone, customer_name: customerName || meta.customer_name || phone,
+last_msg: preview.slice(0, 80), last_sender: role, last_time: tStr, updated_at_ms: ms,
+unread_for_customer: role === 'admin' ? (Number(meta.unread_for_customer || 0) + 1) : 0,
+unread_for_admin: role === 'customer' ? (Number(meta.unread_for_admin || 0) + 1) : 0
+});
+await sb.from('direct_messages').insert({
+id, chat_phone: phone, sender_role: role,
+sender_name: role === 'admin' ? L('إدارة الصالة', 'Management', lang) : (customerName || phone),
+text: clean, image_path: curImg || null, audio_path: audioPath || null, duration_sec: Number(durationSec || 0),
+reply_to: replyTo ? { id: replyTo.id, senderName: replyTo.sender_name, text: (replyTo.text || '📸/🎤').slice(0, 50) } : null,
+seen_by_customer: role === 'customer', seen_by_customer_at: '', seen_by_admin: role === 'admin',
+seen_by_admin_at: role === 'admin' ? tStr : '', time: tStr, created_at_ms: ms
+});
+if (role === 'admin') await pushCustomerMeta(phone, { notifTitle: L('💬 رسالة جديدة من إدارة الصالة', '💬 New Message from Management', lang), notifBody: preview.slice(0, 80) });
+else { logSystemEvent(customerName || phone, 'DIRECT_CHAT', preview.slice(0, 70)); onReplyAdminNotify && onReplyAdminNotify(preview); }
+setReplyTo(null); playNotificationSound('click');
+} catch { toast(L('تعذر إرسال الرسالة.', 'Failed to send.', lang), 'err'); } finally { setBusy(false); }
+};
+const otherTyping = role === 'customer' ? ((Date.now() - Number(meta.typing_admin_at || 0)) < 5000) : ((Date.now() - Number(meta.typing_customer_at || 0)) < 5000);
+const otherRec = role === 'customer' ? ((Date.now() - Number(meta.rec_admin_at || 0)) < 5000) : ((Date.now() - Number(meta.rec_customer_at || 0)) < 5000);
+const shown = msgs.filter(m => !searchQ.trim() || (m.text || '').toLowerCase().includes(searchQ.toLowerCase()));
+return (
+<div className="bg-neutral-900 border border-neutral-800 rounded-3xl p-4 space-y-2.5 text-xs">
+<div className="flex flex-wrap justify-between items-center gap-2 border-b border-neutral-800 pb-2"><div><strong className="text-amber-400">{role === 'admin' ? (L('💬 شات العميل: ', '💬 Chat: ', lang) + (customerName || phone)) : L('💬 شات مباشر مع المدير', '💬 Direct Chat with Manager', lang)}</strong>{(otherRec || otherTyping) && <span className="text-[10px] text-emerald-400 block animate-pulse">{otherRec ? L('🎤 يسجل رسالة صوتية...', '🎤 Recording audio...', lang) : L('✍️ يكتب الآن...', '✍️ Typing...', lang)}</span>}</div><div className="flex gap-1.5"><input value={searchQ} onChange={e => setSearchQ(e.target.value)} placeholder={L('بحث...', 'Search...', lang)} className="w-24 bg-neutral-950 border border-neutral-800 rounded-lg px-2 py-1 text-[10px] text-white" /><button type="button" onClick={() => setShowMedia(!showMedia)} className="px-2 py-1 bg-neutral-800 text-cyan-300 rounded-lg text-[10px] font-bold">🖼️ {msgs.filter(m => m.image_path).length}</button></div></div>
+{meta.pinned_msg && <div className="p-2 bg-amber-500/15 border border-amber-500/40 rounded-xl flex justify-between items-center text-[10px]"><span className="text-amber-200 truncate">📌 {meta.pinned_msg}</span><button type="button" onClick={() => sb.from('direct_chats').update({ pinned_msg: '' }).eq('phone', phone)} className="text-neutral-400 px-1">✕</button></div>}
+<div className="h-60 overflow-y-auto space-y-2 p-2.5 bg-neutral-950 rounded-2xl border border-neutral-800 no-scrollbar">{shown.length === 0 ? <p className="text-neutral-500 text-center py-20">{L('ابدأ المحادثة الآن...', 'Start chatting...', lang)}</p> : shown.map(m => {
+const mine = m.sender_role === role;
+return (<div key={m.id} className={"p-2.5 rounded-2xl max-w-[85%] space-y-1 " + (mine ? 'bg-amber-500 text-black mr-auto' : 'bg-neutral-900 border border-neutral-800 text-white ml-auto')}>{m.reply_to && <div className={"p-1.5 rounded-lg text-[10px] border-r-2 " + (mine ? 'bg-black/15 border-black' : 'bg-neutral-950 border-amber-500 text-neutral-300')}><strong>{m.reply_to.senderName}:</strong> {m.reply_to.text}</div>}<div className="flex justify-between items-center gap-2 text-[9px] opacity-80"><strong>{m.sender_name}</strong><span className="font-mono">{m.time}{m.edited ? L(' (مُعدّلة)', ' (edited)', lang) : ''}</span></div>{m.image_path && <img src={m.image_path} className="max-h-40 rounded-xl" />}{m.audio_path && <AudioPlayerBubble audioPath={m.audio_path} durationSec={m.duration_sec} dark={!mine} customerPhone={phone} />}{m.text && <p className="whitespace-pre-line">{m.text}</p>}<div className="flex flex-wrap justify-between items-center gap-2 pt-0.5 text-[9px]"><div className="flex gap-2 opacity-80"><button type="button" onClick={() => setReplyTo(m)} className="underline">{L('رد', 'Reply', lang)}</button><button type="button" onClick={() => sb.from('direct_chats').update({ pinned_msg: m.text || '📌 رسالة مثبتة' }).eq('phone', phone)} className="underline">{L('تثبيت', 'Pin', lang)}</button>{mine && m.text && (Date.now() - Number(m.created_at_ms || 0)) <= 300000 && <button type="button" onClick={() => { setEditTarget(m); setText(m.text); }} className="underline">{L('تعديل', 'Edit', lang)}</button>}{mine && <button type="button" onClick={async () => { if (await showConfirm(L('حذف هذه الرسالة؟', 'Delete this message?', lang), '', true)) sb.from('direct_messages').delete().eq('id', m.id); }} className="text-rose-700 font-bold underline">{L('حذف', 'Del', lang)}</button>}</div>{role === 'admin' && mine && <span className="font-bold text-black/80">{m.seen_by_customer ? ("✓✓ " + L('قرأه العميل ', 'Seen ', lang) + (m.seen_by_customer_at || '')) : ("✓ " + L('وصل', 'Sent', lang))}</span>}</div></div>);
+})}<div ref={endRef} /></div>
+{(replyTo || editTarget) && <div className="p-2 bg-neutral-950 rounded-xl border border-amber-500/40 flex justify-between items-center text-[10px]"><span>{editTarget ? L('✏️ تعديل الرسالة', '✏️ Editing message', lang) : ("↩️ " + (replyTo.text || '🎤/📸').slice(0, 40))}</span><button type="button" onClick={() => { setReplyTo(null); setEditTarget(null); setText(''); }}>✕</button></div>}
+<form onSubmit={e => { e.preventDefault(); sendMsg(); }} className="flex gap-1.5 items-center"><input value={text} onChange={e => { setText(e.target.value); pingTyping(false); }} placeholder={L('اكتب رسالتك...', 'Type a message...', lang)} className="flex-1 bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-white" /><FilePickerButton onPick={setImgPath} label="📷" bucket="twix-private" folder="chat" className="px-2.5 py-2 bg-neutral-800 text-cyan-300 rounded-xl font-bold" /><VoiceMicButton lang={lang} disabled={busy} onRecordingChange={r => pingTyping(r)} onSendAudio={a => sendMsg(a)} /><button disabled={busy} className="px-3 py-2 bg-amber-500 text-black font-black rounded-xl">{editTarget ? L('حفظ', 'Save', lang) : L('إرسال', 'Send', lang)}</button></form>
+</div>
+);
+}
+
+function CustomerAIDraftForm({ draft, setDraft, config, pricing, devices, bundles, monthlyPacks, offers, currentCustomer, onBooked, lang }) {
+const { showAlert, toast } = useTwixUI();
+const [name, setName] = useState(draft.customerName || currentCustomer?.name || '');
+const [phone, setPhone] = useState(draft.phone || currentCustomer?.phone || '');
+const [payMethod, setPayMethod] = useState(draft.paymentMethod || 'cash_full');
+const [senderPh, setSenderPh] = useState(draft.senderPhone || currentCustomer?.phone || '');
+const [senderNm, setSenderNm] = useState(draft.senderWalletName || currentCustomer?.name || '');
+const [recImg, setRecImg] = useState(null);
+const [hybridWal, setHybridWal] = useState(Number(draft.hybridWalletAmount || 0));
+const [busy, setBusy] = useState(false);
+const bType = draft.bookingType || 'normal', dType = draft.deviceType === 'PS4' ? 'PS4' : 'PS5', mode = draft.mode === 'multi' ? 'multi' : 'single', dur = Number(draft.duration || 60);
+const activeDevs = devices.filter(d => d.status !== 'maintenance');
+const matchedOffer = bType === 'offer' ? offers.find(o => o.id === draft.offerId || (draft.offerTitle && (o.title || '').includes(draft.offerTitle))) : null;
+const matchedBundle = bType === 'bundle' ? bundles.find(b => b.id === draft.bundleId || (draft.bundleName && (b.name || '').includes(draft.bundleName))) : null;
+const matchedPack = bType === 'monthly_pack' ? monthlyPacks.find(m => m.id === draft.packId || (draft.packName && (m.name || '').includes(draft.packName))) : null;
+  
