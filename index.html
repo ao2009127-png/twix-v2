@@ -1417,4 +1417,431 @@ return (
 </div>
 );
                                                                               }
-  
+  async function squadDeriveKey(code, pin = '') {
+try {
+const norm = String(code || '').trim().toUpperCase();
+const enc = new TextEncoder(), raw = await crypto.subtle.digest('SHA-256', enc.encode("TWIX_SQ_" + norm + "_" + (pin || 'OPEN')));
+return await crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+} catch { return null; }
+}
+async function squadEncrypt(plain, code, pin = '') {
+if (!plain) return '';
+try {
+const key = await squadDeriveKey(code, pin); if (!key) return plain;
+const iv = crypto.getRandomValues(new Uint8Array(12)), buf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(String(plain)));
+const b = new Uint8Array(iv.length + buf.byteLength); b.set(iv, 0); b.set(new Uint8Array(buf), iv.length);
+let bin = ''; b.forEach(x => bin += String.fromCharCode(x)); return "ENC:" + btoa(bin);
+} catch { return plain; }
+}
+async function squadDecrypt(cipher, code, pin = '') {
+if (!cipher || !String(cipher).startsWith('ENC:')) return cipher || '';
+try {
+const key = await squadDeriveKey(code, pin); if (!key) return '🔒';
+const bin = atob(String(cipher).slice(4)), arr = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: arr.slice(0, 12) }, key, arr.slice(12));
+return new TextDecoder().decode(pt);
+} catch { return '🔒 (Encrypted)'; }
+}
+function PrivateImg({ src, phone = '', className = '' }) {
+const [url, setUrl] = useState(() => (src && (/^https?:\/\//i.test(src) || src.startsWith('data:'))) ? src : '');
+useEffect(() => {
+if (!src) { setUrl(''); return; }
+if (/^https?:\/\//i.test(src) || src.startsWith('data:')) { setUrl(src); return; }
+getPrivateMediaUrl(src, phone).then(u => { if (u) setUrl(u); });
+}, [src, phone]);
+if (!url) return null;
+return <img src={url} alt="" className={className} />;
+}
+function SquadStoriesSection({ activeCode, squadData, myKey, myName, myRole, hideSeen, onReplyToChat, lang }) {
+const [stories, setStories] = useState([]); const [viewStory, setViewStory] = useState(null); const [showAdd, setShowAdd] = useState(false);
+const [stText, setStText] = useState(''); const [stPhoto, setStPhoto] = useState(null); const [stBg, setStBg] = useState('bg-gradient-to-br from-amber-600 to-rose-700');
+const [stReply, setStReply] = useState(''); const [busy, setBusy] = useState(false); const { showDoubleConfirm, toast } = useTwixUI();
+useEffect(() => {
+if (!activeCode || !sb) return;
+const load = async () => {
+const { data } = await sb.from('squad_stories').select('*').eq('squad_code', activeCode).order('created_at_ms', { ascending: false });
+const nowMs = Date.now(), arr = [];
+for (const o of (data || [])) {
+if (Number(o.expires_at_ms || 0) <= nowMs) { sb.from('squad_stories').delete().eq('id', o.id).catch(() => {}); continue; }
+arr.push({ ...o, plainText: await squadDecrypt(o.text, activeCode, squadData.pin) });
+}
+setStories(arr);
+};
+load();
+const ch = sb.channel('sq-stories-' + activeCode).on('postgres_changes', { event: '*', schema: 'public', table: 'squad_stories', filter: 'squad_code=eq.' + activeCode }, () => load()).subscribe();
+return () => { sb.removeChannel(ch); };
+}, [activeCode, squadData.pin]);
+const postStory = async ({ audioPath = null, durationSec = 0 } = {}) => {
+if (busy || !sb || (!stText.trim() && !stPhoto && !audioPath)) return; setBusy(true);
+try {
+const id = "st-" + Date.now() + "-" + Math.random().toString(36).slice(2, 4), encTxt = await squadEncrypt(stText.trim(), activeCode, squadData.pin);
+await sb.from('squad_stories').insert({ id, squad_code: activeCode, author_key: myKey, author_name: myName, text: encTxt, image_path: stPhoto || null, audio_path: audioPath || null, duration_sec: Number(durationSec || 0), bg: stBg, seen_by: [], reactions: {}, time: getCairoTimeStr(new Date(), lang), created_at_ms: Date.now(), expires_at_ms: Date.now() + 86400000 });
+setStText(''); setStPhoto(null); setShowAdd(false); playNotificationSound('cash'); toast(L('تم نشر الستوري (24 ساعة)!', 'Story posted (24h)!', lang));
+} finally { setBusy(false); }
+};
+const openStory = (st) => {
+setViewStory(st);
+if (!hideSeen && sb && st.author_key !== myKey && !(st.seen_by || []).some(x => x.key === myKey)) {
+const nxt = [...(st.seen_by || []), { key: myKey, name: myName, at: getCairoTimeStr(new Date(), lang) }];
+sb.from('squad_stories').update({ seen_by: nxt }).eq('id', st.id).catch(() => {});
+}
+};
+const activeV = viewStory ? (stories.find(x => x.id === viewStory.id) || viewStory) : null;
+return (
+<div className="bg-neutral-900 border border-neutral-800 rounded-3xl p-3 space-y-2 text-xs">
+<div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar pb-1">
+<button type="button" onClick={() => setShowAdd(true)} className="flex flex-col items-center gap-1 shrink-0"><div className="w-14 h-14 rounded-full border-2 border-dashed border-amber-500 bg-neutral-950 flex items-center justify-center text-xl text-amber-400">+</div><span className="text-[10px] font-bold text-amber-300">{L('ستوري جديد', 'Add Story', lang)}</span></button>
+{stories.map(st => { const seen = (st.seen_by || []).some(x => x.key === myKey) || st.author_key === myKey; return <button key={st.id} type="button" onClick={() => openStory(st)} className="flex flex-col items-center gap-1 shrink-0 w-16"><div className={"w-14 h-14 rounded-full p-0.5 " + (seen ? 'border-2 border-neutral-600' : 'bg-gradient-to-tr from-amber-500 via-pink-500 to-purple-500')}><div className={"w-full h-full rounded-full overflow-hidden flex items-center justify-center text-[10px] font-black text-white " + (!st.image_path ? st.bg : 'bg-black')}>{st.image_path ? <PrivateImg src={st.image_path} phone={myKey} className="w-full h-full object-cover" /> : (st.audio_path ? '🎤' : (st.plainText || '').slice(0, 8))}</div></div><span className="text-[10px] text-neutral-300 truncate w-full text-center">{(st.author_name || '').split(' ')[0]}</span></button>; })}
+</div>
+{showAdd && <div className="p-3 bg-neutral-950 rounded-2xl border border-amber-500/40 space-y-2"><div className="flex justify-between"><strong>📸 {L('نشر ستوري مشفر لأعضاء الشلة (24 ساعة)', 'Encrypted Squad Story (24h)', lang)}</strong><button onClick={() => setShowAdd(false)}>✕</button></div><div className="flex gap-1.5">{['bg-gradient-to-br from-amber-600 to-rose-700', 'bg-gradient-to-br from-purple-700 to-blue-700', 'bg-gradient-to-br from-emerald-700 to-cyan-700', 'bg-neutral-900'].map(c => <button key={c} type="button" onClick={() => setStBg(c)} className={"w-6 h-6 rounded-full border " + c + (stBg === c ? ' ring-2 ring-white' : '')} />)}</div><input value={stText} onChange={e => setStText(e.target.value)} placeholder={L('اكتب حالة أو كلام عالستوري...', 'Story caption/text...', lang)} className="w-full bg-neutral-900 p-2 rounded-xl text-white" />{stPhoto && <img src={stPhoto} className="max-h-24 mx-auto rounded-xl" />}<div className="flex gap-1.5 items-center"><FilePickerButton onPick={setStPhoto} bucket="twix-public" folder={"squads/" + activeCode} label="📷" className="px-3 py-2 bg-neutral-800 text-cyan-300 rounded-xl font-bold" /><VoiceMicButton lang={lang} disabled={busy} onSendAudio={a => postStory(a)} /><button disabled={busy} type="button" onClick={() => postStory()} className="flex-1 py-2 bg-amber-500 text-black font-black rounded-xl">{busy ? '⏳...' : L('نشر الستوري', 'Post Story', lang)}</button></div></div>}
+{activeV && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/95 p-4"><div className="max-w-sm w-full rounded-3xl overflow-hidden border border-amber-500/50 bg-neutral-900 space-y-3 p-4"><div className="flex justify-between items-center"><div><strong className="text-white block">{activeV.author_name}</strong><span className="text-[10px] text-neutral-400 font-mono">{activeV.time}</span></div><div className="flex gap-2">{(activeV.author_key === myKey || myRole !== 'member') && <button onClick={async () => { if (await showDoubleConfirm(L('حذف هذا الستوري؟', 'Delete this story?', lang))) { await sb.from('squad_stories').delete().eq('id', activeV.id); setViewStory(null); } }} className="text-rose-400 font-bold">🗑️</button>}<button onClick={() => setViewStory(null)} className="px-2 py-1 bg-neutral-800 rounded-lg">✕</button></div></div><div className={"min-h-[200px] rounded-2xl p-4 flex flex-col items-center justify-center text-center gap-2 " + (!activeV.image_path ? activeV.bg : 'bg-black')}>{activeV.image_path && <PrivateImg src={activeV.image_path} phone={myKey} className="max-h-64 rounded-xl object-contain" />}{activeV.audio_path && <AudioPlayerBubble audioPath={activeV.audio_path} durationSec={activeV.duration_sec} customerPhone={myKey} />}{activeV.plainText && <p className="text-white font-bold text-sm">{activeV.plainText}</p>}</div>{activeV.author_key === myKey && <div className="p-2 bg-neutral-950 rounded-xl text-[10px] text-neutral-300">{hideSeen ? L('🔒 تفاصيل المشاهدة مخفية لأنك أغلقت ميزة Seen من إعدادات الخصوصية.', '🔒 Viewers hidden (you disabled Read Receipts).', lang) : ("👁️ (" + (activeV.seen_by || []).length + "): " + ((activeV.seen_by || []).map(s => s.name + " " + s.at).join('، ') || L('لا مشاهدات بعد', 'None yet', lang)))}</div>}<div className="flex gap-1 justify-center">{['❤️', '🔥', '😂', '👍'].map(em => <button key={em} onClick={() => { sb.from('squad_stories').update({ reactions: { ...(activeV.reactions || {}), [myKey]: em } }).eq('id', activeV.id); toast(em); }} className="px-2.5 py-1 bg-neutral-950 rounded-full border border-neutral-800">{em}</button>)}</div><form onSubmit={e => { e.preventDefault(); if (!stReply.trim()) return; onReplyToChat("📸 " + L('رد على ستوري ', 'Reply to story ', lang) + activeV.author_name + ": " + stReply.trim()); setStReply(''); setViewStory(null); }} className="flex gap-1.5"><input value={stReply} onChange={e => setStReply(e.target.value)} placeholder={L('رد على الستوري في الشات...', 'Reply in chat...', lang)} className="flex-1 bg-neutral-950 border border-neutral-800 rounded-xl px-2.5 py-1.5 text-white" /><button className="px-3 bg-amber-500 text-black font-black rounded-xl">↩️</button></form></div></div>}
+</div>
+);
+}
+  function SquadBillAndRaffle({ hubTab, squadData, saveSquad, snacksMenu, lastWinnerRef, lang }) {
+const { showAlert, showConfirm, toast } = useTwixUI(); const [customP, setCustomP] = useState('');
+const players = squadData.split_players || squadData.splitPlayers || [];
+const calcPSnacks = (p) => snacksMenu.reduce((sum, sn) => sum + ((p.snacks?.[sn.id] || 0) * sn.price), 0);
+const allSnacksSum = players.reduce((s, p) => s + calcPSnacks(p), 0), totalBill = Number(squadData.total_bill ?? squadData.totalBill ?? 0);
+const netPlay = Math.max(0, totalBill - allSnacksSum), playShare = players.length > 0 ? Math.round((netPlay / players.length) * 100) / 100 : 0;
+const setCount = (cnt) => { const n = Math.max(1, Math.min(16, Number(cnt || 1))), nxt = [...players]; while (nxt.length < n) nxt.push({ id: Date.now() + nxt.length, name: L('لاعب ', 'Player ', lang) + (nxt.length + 1), snacks: {} }); saveSquad({ split_players: nxt.slice(0, n) }); };
+const spinFairRaffle = () => {
+const pool = [...new Set([...(squadData.members || []).map(m => typeof m === 'string' ? m : m.name), ...players.map(p => p.name)].map(x => (x || '').trim()).filter(Boolean))];
+if (pool.length < 2) return showAlert(L('أضف اسمين على الأقل في الشلة أو الحاسبة عشان القرعة تكون عادلة!', 'Add at least 2 players for a fair raffle!', lang));
+const filtered = pool.length > 1 && lastWinnerRef.current ? pool.filter(n => n !== lastWinnerRef.current) : pool;
+const arr = new Uint32Array(1); crypto.getRandomValues(arr); const pick = filtered[arr[0] % filtered.length];
+lastWinnerRef.current = pick; playNotificationSound('cash'); showAlert(L("🎉 القرعة العشوائية وقعت على: [" + pick + "]! المشاريب عليك النهاردة 🥤", "🎉 Fair Raffle Winner: [" + pick + "]! Drinks are on you 🥤", lang), L('نتيجة القرعة 🎲', 'Raffle Result 🎲', lang));
+};
+if (hubTab === 'wheel') return (
+<div className="bg-neutral-900 border border-neutral-800 rounded-3xl p-5 text-center space-y-3 text-xs">
+<p className="text-neutral-300">{L('تختار عشوائياً بالتشفير وتمنع تكرار نفس الفائز مرتين ورا بعض!', 'Crypto-fair raffle avoiding back-to-back repeats!', lang)}</p>
+<div className="flex gap-1.5 max-w-xs mx-auto"><input value={customP} onChange={e => setCustomP(e.target.value)} placeholder={L('أضف اسم لاعب للقرعة...', 'Add player...', lang)} className="flex-1 bg-neutral-950 border border-neutral-800 rounded-xl px-2.5 py-1.5 text-white" /><button onClick={() => { if (!customP.trim()) return; saveSquad({ split_players: [...players, { id: Date.now(), name: customP.trim(), snacks: {} }] }); setCustomP(''); toast('✓'); }} className="px-3 bg-neutral-800 text-amber-300 font-bold rounded-xl">+</button></div>
+<button onClick={spinFairRaffle} className="px-6 py-3 bg-amber-500 text-black font-black rounded-2xl">🎲 {L('لف القرعة العادلة!', 'Spin Fair Raffle!', lang)}</button>
+</div>
+);
+return (
+<div className="bg-neutral-900 border border-neutral-800 rounded-3xl p-4 space-y-3 text-xs">
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-neutral-950 p-3 rounded-2xl border border-amber-500/30"><div><label className="text-[10px] text-amber-300 font-bold block mb-1">{L('إجمالي الفاتورة:', 'Total Bill:', lang)}</label><input type="number" min={0} value={totalBill || ''} onChange={e => saveSquad({ total_bill: Number(e.target.value || 0) })} className="w-full bg-neutral-900 border border-neutral-800 rounded-xl p-2 text-amber-400 font-mono font-black text-center" /></div><div><label className="text-[10px] text-cyan-300 font-bold block mb-1">{L('عدد اللاعبين:', 'Players:', lang)}</label><div className="flex gap-1.5"><input type="number" min={1} max={16} value={players.length || 1} onChange={e => setCount(e.target.value)} className="flex-1 bg-neutral-900 border border-neutral-800 rounded-xl p-2 text-white font-mono text-center" /><button type="button" onClick={() => setCount(players.length + 1)} className="px-3 bg-amber-500 text-black font-black rounded-xl">+</button></div></div></div>
+<div className="p-2.5 bg-neutral-950 rounded-2xl border border-neutral-800 grid grid-cols-3 text-center"><div><span className="text-neutral-400 block text-[10px]">{L('صافي اللعب:', 'Net Play:', lang)}</span><strong className="text-emerald-400 font-mono">{netPlay}</strong></div><div><span className="text-neutral-400 block text-[10px]">{L('الطلبات:', 'Snacks:', lang)}</span><strong className="text-cyan-400 font-mono">{allSnacksSum}</strong></div><div><span className="text-neutral-400 block text-[10px]">{L('نصيب الفرد:', 'Each Play:', lang)}</span><strong className="text-amber-400 font-mono">{playShare}</strong></div></div>
+{players.map((p, idx) => { const ps = calcPSnacks(p); return <div key={p.id || idx} className="p-3 bg-neutral-950 rounded-2xl border border-neutral-800 space-y-2"><div className="flex justify-between items-center gap-2"><input value={p.name} onChange={e => saveSquad({ split_players: players.map(x => x.id === p.id ? { ...x, name: e.target.value } : x) })} className="bg-neutral-900 border border-neutral-800 rounded-xl px-2.5 py-1.5 text-white font-bold flex-1" /><div className="text-left"><span className="text-[10px] text-neutral-400 block">{playShare} + {ps}</span><strong className="text-amber-400 font-mono font-black">{Math.round((playShare + ps) * 100) / 100} {L('ج', 'EGP', lang)}</strong></div>{players.length > 1 && <button type="button" onClick={async () => { if (await showConfirm(L('حذف هذا اللاعب؟', 'Remove player?', lang), '', true)) saveSquad({ split_players: players.filter(x => x.id !== p.id) }); }} className="text-rose-400 px-1">✕</button>}</div><div className="flex flex-wrap gap-1.5">{snacksMenu.map(sn => { const q = p.snacks?.[sn.id] || 0; return <div key={sn.id} className="flex items-center gap-1 bg-neutral-900 border border-neutral-800 rounded-xl px-2 py-1 text-[10px]"><span>{sn.icon} {lang === 'en' ? (sn.name_en || sn.nameEn || sn.name) : sn.name}</span>{q > 0 && <button type="button" onClick={() => saveSquad({ split_players: players.map(x => x.id === p.id ? { ...x, snacks: { ...(p.snacks || {}), [sn.id]: q - 1 } } : x) })} className="w-5 h-5 bg-rose-600 text-white rounded">-</button>}<span className="font-mono text-amber-400 font-bold">{q}</span><button type="button" onClick={() => saveSquad({ split_players: players.map(x => x.id === p.id ? { ...x, snacks: { ...(p.snacks || {}), [sn.id]: q + 1 } } : x) })} className="w-5 h-5 bg-amber-500 text-black rounded font-black">+</button></div>; })}</div></div>; })}
+</div>
+);
+}
+function SquadMembersModal({ activeCode, squadData, saveSquad, myKey, myName, myRole, onClose, onDeleteSquad, lang }) {
+const { showAlert, showConfirm, showDoubleConfirm, toast } = useTwixUI();
+const [addPh, setAddPh] = useState(''); const [gName, setGName] = useState(squadData.squad_name || squadData.squadName || activeCode);
+const [newPin, setNewPin] = useState(squadData.pin || ''); const [busy, setBusy] = useState(false);
+const members = (squadData.members || []).map((m, i) => typeof m === 'string' ? { key: m, name: m, role: i === 0 ? 'owner' : 'member' } : m);
+const isOwner = myRole === 'owner', isAdmin = myRole === 'owner' || myRole === 'admin';
+const canEditInfo = isOwner || (isAdmin && !(squadData.admin_only_info ?? squadData.adminOnlyInfo));
+const bannedKeys = squadData.banned_keys || squadData.bannedKeys || [], mutedKeys = squadData.muted_keys || squadData.mutedKeys || [];
+const pendReqs = squadData.pending_requests || squadData.pendingRequests || [], onlineMap = squadData.online_map || squadData.onlineMap || {};
+const sqPhoto = squadData.squad_photo || squadData.squadPhoto || '';
+const addMember = async (e) => {
+e.preventDefault(); const ph = addPh.trim(); if (!validateEgyptianPhone(ph) || !sb) return showAlert(L('أدخل رقم هاتف مصري صحيح!', 'Enter valid Egyptian phone!', lang));
+if (members.some(m => m.key === ph || m.phone === ph)) return showAlert(L('العضو موجود بالفعل.', 'Already a member.', lang));
+setBusy(true);
+try {
+const { data: c } = await sb.from('customers').select('phone, name').eq('phone', ph).single();
+if (!c) return showAlert(L('هذا الرقم غير مسجل في الصالة بعد.', 'Phone not registered yet.', lang));
+const nxt = [...members, { key: ph, phone: ph, name: c.name, role: 'member', joinedAt: getCairoDateStr() }];
+await saveSquad({ members: nxt, banned_keys: bannedKeys.filter(k => k !== ph) });
+await pushCustomerMeta(ph, { notifTitle: L("👥 تمت إضافتك لشلة " + (squadData.squad_name || activeCode), "👥 Added to Squad " + (squadData.squad_name || activeCode), lang), notifBody: L("كود الشلة: ", "Code: ", lang) + activeCode });
+setAddPh(''); toast(L('تمت الإضافة!', 'Added!', lang));
+} finally { setBusy(false); }
+};
+const setRole = (k, role) => saveSquad({ members: members.map(m => m.key === k ? { ...m, role } : m) });
+const transferOwner = async (target) => {
+if (!(await showDoubleConfirm(L("نقل ملكية المؤسس إلى " + target.name + "؟", "Transfer ownership to " + target.name + "?", lang)))) return;
+await saveSquad({ owner_key: target.key, members: members.map(m => m.key === target.key ? { ...m, role: 'owner' } : (m.key === myKey ? { ...m, role: 'admin' } : m)) });
+toast(L('تم نقل الملكية!', 'Ownership transferred!', lang));
+};
+const kickBan = async (m) => {
+if (m.role === 'owner' || (!isOwner && m.role === 'admin')) return showAlert(L('لا تملك صلاحية طرد هذا العضو!', 'Cannot kick this member!', lang));
+if (!(await showConfirm(L("طرد وحظر " + m.name + " من الشلة؟", "Kick & ban " + m.name + "?", lang), '', true))) return;
+await saveSquad({ members: members.filter(x => x.key !== m.key), banned_keys: [...new Set([...bannedKeys, m.key])] });
+toast(L('تم الطرد والحظر من الشلة.', 'Kicked & banned.', lang));
+};
+const handleReq = async (req, approve) => {
+const rest = pendReqs.filter(r => r.key !== req.key);
+if (!approve) return saveSquad({ pending_requests: rest });
+await saveSquad({ pending_requests: rest, members: [...members, { key: req.key, phone: req.phone || '', name: req.name, role: 'member' }] });
+if (req.phone) pushCustomerMeta(req.phone, { notifTitle: L("✅ تم قبولك في شلة " + (squadData.squad_name || activeCode), "✅ Approved in Squad " + activeCode, lang) });
+};
+return (
+<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 text-xs">
+<div className="bg-neutral-900 border-2 border-amber-500/50 rounded-3xl p-5 max-w-md w-full space-y-3 max-h-[90vh] overflow-y-auto no-scrollbar">
+<div className="flex justify-between items-center border-b border-neutral-800 pb-2"><strong className="text-amber-400 text-sm">👥 {L('أعضاء وإدارة الشلة', 'Squad Members & Roles', lang)}</strong><button onClick={onClose}>✕</button></div>
+{canEditInfo && <div className="p-3 bg-neutral-950 rounded-2xl border border-neutral-800 space-y-2"><div className="flex items-center gap-3">{sqPhoto ? <img src={sqPhoto} className="w-12 h-12 rounded-2xl object-cover border border-amber-500/50" /> : <div className="w-12 h-12 rounded-2xl bg-amber-500/20 flex items-center justify-center text-xl">👥</div>}<div className="flex-1 space-y-1"><input value={gName} onChange={e => setGName(e.target.value)} placeholder={L('اسم الشلة', 'Squad Name', lang)} className="w-full bg-neutral-900 p-1.5 rounded-xl text-white font-bold" /><FilePickerButton onPick={b => saveSquad({ squad_photo: b })} bucket="twix-public" folder="squad-avatars" label={L('🖼️ تغيير صورة الشلة', '🖼️ Change Photo', lang)} className="text-[10px] text-amber-300 underline" /></div></div><button onClick={() => { saveSquad({ squad_name: gName.trim() || activeCode }); toast('✓'); }} className="w-full py-1.5 bg-amber-500 text-black font-black rounded-xl text-[10px]">{L('حفظ الاسم', 'Save Name', lang)}</button></div>}
+{isOwner && <div className="p-3 bg-neutral-950 rounded-2xl border border-neutral-800 space-y-2 text-[11px]"><strong className="text-cyan-300 block">🛡️ {L('صلاحيات المؤسس والأمان:', 'Owner Controls:', lang)}</strong><div className="flex gap-1.5"><input value={newPin} onChange={e => setNewPin(e.target.value)} placeholder={L('PIN سري للشلة (أو فارغ)', 'Secret PIN (or empty)', lang)} className="flex-1 bg-neutral-900 p-1.5 rounded-xl font-mono text-amber-300" /><button onClick={() => { saveSquad({ pin: newPin.trim() }); toast('🔒'); }} className="px-3 bg-neutral-800 text-white rounded-xl font-bold">{L('حفظ PIN', 'Save PIN', lang)}</button></div><label className="flex items-center gap-2"><input type="checkbox" checked={!!(squadData.admin_only_chat ?? squadData.adminOnlyChat)} onChange={e => saveSquad({ admin_only_chat: e.target.checked })} /> {L('المشرفون فقط يرسلون رسائل', 'Admins-only chat', lang)}</label><label className="flex items-center gap-2"><input type="checkbox" checked={!!(squadData.admin_only_info ?? squadData.adminOnlyInfo)} onChange={e => saveSquad({ admin_only_info: e.target.checked })} /> {L('المؤسس فقط يغيّر الاسم والصورة', 'Owner-only group info', lang)}</label><label className="flex items-center gap-2"><input type="checkbox" checked={!!(squadData.require_approval ?? squadData.requireApproval)} onChange={e => saveSquad({ require_approval: e.target.checked })} /> {L('موافقة المشرفين لدخول عضو جديد', 'Admin approval to join', lang)}</label><label className="flex items-center gap-2"><input type="checkbox" checked={!!(squadData.protect_content ?? squadData.protectContent)} onChange={e => saveSquad({ protect_content: e.target.checked })} /> {L('حماية المحتوى ومنع الحفظ', 'Protect media from saving', lang)}</label><div className="grid grid-cols-2 gap-1.5"><select value={squadData.slow_mode_sec ?? squadData.slowModeSec ?? 0} onChange={e => saveSquad({ slow_mode_sec: Number(e.target.value) })} className="bg-neutral-900 p-1.5 rounded-xl text-amber-300"><option value={0}>{L('الوضع البطيء: متوقف', 'Slow Mode: Off', lang)}</option><option value={10}>{L('رسالة كل 10ث', '10s Slow Mode', lang)}</option><option value={30}>{L('رسالة كل 30ث', '30s Slow Mode', lang)}</option></select><select value={squadData.disappear_hours ?? squadData.disappearHours ?? 0} onChange={e => saveSquad({ disappear_hours: Number(e.target.value) })} className="bg-neutral-900 p-1.5 rounded-xl text-purple-300"><option value={0}>{L('اختفاء الرسائل: لا', 'Disappearing: Off', lang)}</option><option value={24}>{L('اختفاء بعد 24س', '24h Auto-Delete', lang)}</option><option value={168}>{L('اختفاء بعد 7 أيام', '7d Auto-Delete', lang)}</option></select></div></div>}
+{isAdmin && <form onSubmit={addMember} className="flex gap-1.5"><input value={addPh} onChange={e => setAddPh(e.target.value)} placeholder={L('إضافة عضو برقم الموبايل...', 'Add phone 01xxxxxxxxx...', lang)} className="flex-1 bg-neutral-950 border border-neutral-800 rounded-xl px-2.5 py-1.5 text-white font-mono" /><button disabled={busy} className="px-3 bg-emerald-500 text-black font-black rounded-xl">{L('+ إضافة', '+ Add', lang)}</button></form>}
+{isAdmin && pendReqs.length > 0 && <div className="p-2.5 bg-amber-500/10 border border-amber-500/40 rounded-2xl space-y-1"><strong className="text-amber-300 block text-[10px]">⏳ {L('طلبات انضمام معلقة:', 'Join Requests:', lang)}</strong>{pendReqs.map(r => <div key={r.key} className="flex justify-between items-center"><span>{r.name}</span><div className="flex gap-1"><button onClick={() => handleReq(r, true)} className="px-2 py-0.5 bg-emerald-500 text-black rounded font-black">✓</button><button onClick={() => handleReq(r, false)} className="px-2 py-0.5 bg-rose-600 text-white rounded">✕</button></div></div>)}</div>}
+<div className="space-y-1.5 max-h-52 overflow-y-auto no-scrollbar">{members.map(m => { const isOn = onlineMap?.[m.key] && (Date.now() - Number(onlineMap[m.key])) < 60000, isMuted = mutedKeys.includes(m.key); return (<div key={m.key} className="p-2.5 bg-neutral-950 rounded-xl border border-neutral-800 flex flex-wrap justify-between items-center gap-1.5"><div><strong className="text-white">{m.name} {m.key === myKey ? L('(أنت)', '(You)', lang) : ''}</strong><span className={"mr-1.5 px-1.5 py-0.2 rounded text-[9px] font-black " + (m.role === 'owner' ? 'bg-amber-500 text-black' : (m.role === 'admin' ? 'bg-purple-600 text-white' : 'bg-neutral-800 text-neutral-300'))}>{m.role === 'owner' ? L('👑 المؤسس', '👑 Owner', lang) : (m.role === 'admin' ? L('🛡️ مشرف', '🛡️ Admin', lang) : L('👤 عضو', '👤 Member', lang))}</span>{isOn && <span className="text-[9px] text-emerald-400">🟢</span>}{isMuted && <span className="text-[9px] text-rose-400"> 🔇</span>}</div><div className="flex gap-1 text-[10px]">{isOwner && m.key !== myKey && <><button onClick={() => setRole(m.key, m.role === 'admin' ? 'member' : 'admin')} className="px-2 py-0.5 bg-neutral-800 text-purple-300 rounded">{m.role === 'admin' ? L('إزالة إشراف', 'Demote', lang) : L('ترقية مشرف', 'Make Admin', lang)}</button><button onClick={() => transferOwner(m)} className="px-2 py-0.5 bg-neutral-800 text-amber-300 rounded">👑</button></>}{isAdmin && m.key !== myKey && m.role === 'member' && <button onClick={() => saveSquad({ muted_keys: isMuted ? mutedKeys.filter(k => k !== m.key) : [...mutedKeys, m.key] })} className="px-2 py-0.5 bg-neutral-800 text-cyan-300 rounded">{isMuted ? '🔊' : '🔇'}</button>}{(isOwner || (isAdmin && m.role === 'member')) && m.key !== myKey && <button onClick={() => kickBan(m)} className="px-2 py-0.5 bg-rose-600/30 text-rose-300 rounded font-bold">{L('طرد', 'Kick', lang)}</button>}</div></div>); })}</div>
+{isOwner && <button onClick={onDeleteSquad} className="w-full py-2 bg-rose-600/20 border border-rose-500/40 text-rose-300 font-black rounded-xl">🗑️ {L('حذف الشلة نهائياً للجميع', 'Delete Squad Forever', lang)}</button>}
+</div>
+</div>
+);
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                       }
+  function SquadCallRoom({ activeCode, squadData, myKey, myName, myRole, groupMuted, turnConfig, lang }) {
+const { showAlert, toast } = useTwixUI();
+const [callState, setCallState] = useState(null); const [joined, setJoined] = useState(false); const [permModal, setPermModal] = useState(null);
+const [muted, setMuted] = useState(false); const [camOff, setCamOff] = useState(false); const [facing, setFacing] = useState('user');
+const [sharing, setSharing] = useState(false); const [remoteStreams, setRemoteStreams] = useState({});
+const localVidRef = useRef(null); const localStreamRef = useRef(null); const peersRef = useRef({}); const ringRef = useRef(null); const seenSigRef = useRef({});
+const joinedRef = useRef(false); joinedRef.current = joined;
+const isMobileDevice = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') || !navigator.mediaDevices?.getDisplayMedia;
+const cleanupLocal = () => {
+Object.values(peersRef.current).forEach(pc => { try { pc.close(); } catch {} }); peersRef.current = {}; setRemoteStreams({});
+try { localStreamRef.current?.getTracks().forEach(t => t.stop()); } catch {} localStreamRef.current = null; setJoined(false); setSharing(false);
+};
+const removeSelfFromCall = async (code) => {
+if (!sb || !code) return;
+try {
+const { data } = await sb.from('squad_calls').select('participants').eq('squad_code', code).single();
+const rem = (data?.participants || []).filter(p => p.key !== myKey);
+await sb.from('squad_calls').update({ active: rem.length > 0, participants: rem }).eq('squad_code', code);
+} catch {}
+};
+useEffect(() => {
+const onExit = () => { if (joinedRef.current) removeSelfFromCall(activeCode); };
+window.addEventListener('beforeunload', onExit); window.addEventListener('pagehide', onExit);
+return () => { window.removeEventListener('beforeunload', onExit); window.removeEventListener('pagehide', onExit); clearInterval(ringRef.current); if (joinedRef.current) removeSelfFromCall(activeCode); cleanupLocal(); };
+}, [activeCode]);
+useEffect(() => {
+if (!activeCode || !sb) return;
+const loadCall = async () => {
+const { data } = await sb.from('squad_calls').select('*').eq('squad_code', activeCode).single();
+const parts = data?.participants || [];
+if (data?.active && parts.length === 0) { sb.from('squad_calls').update({ active: false }).eq('squad_code', activeCode).catch(() => {}); }
+setCallState(data || null);
+clearInterval(ringRef.current);
+if (data?.active && parts.length > 0 && !joinedRef.current && !groupMuted) {
+playNotificationSound('alarm'); triggerBrowserNotification("📞 " + (squadData.squad_name || activeCode), (data.starter_name || data.starterName) + L(" يرن عليكم الآن!", " is calling!", lang));
+ringRef.current = setInterval(() => playNotificationSound('countdown'), 3200);
+}
+if (!data?.active && joinedRef.current) { cleanupLocal(); toast(L('انتهت المكالمة.', 'Call ended.', lang)); }
+};
+loadCall();
+const ch = sb.channel('sq-call-' + activeCode).on('postgres_changes', { event: '*', schema: 'public', table: 'squad_calls', filter: 'squad_code=eq.' + activeCode }, () => loadCall()).subscribe();
+return () => { sb.removeChannel(ch); };
+}, [activeCode, groupMuted]);
+const getIceServers = async () => {
+const base = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
+if (turnConfig?.urls) base.push(turnConfig);
+try {
+const ctrl = new AbortController(); setTimeout(() => ctrl.abort(), 2000);
+const r = await fetch(AI_WORKER_URL + '/turn-credentials', { signal: ctrl.signal });
+if (r.ok) { const d = await r.json(); if (Array.isArray(d?.iceServers)) return [...base, ...d.iceServers]; }
+} catch {}
+return base;
+};
+const makePeer = async (peerKey, initiator) => {
+if (peersRef.current[peerKey]) return peersRef.current[peerKey];
+const iceServers = await getIceServers();
+if (peersRef.current[peerKey]) return peersRef.current[peerKey];
+const pc = new RTCPeerConnection({ iceServers }); peersRef.current[peerKey] = pc;
+localStreamRef.current?.getTracks().forEach(t => pc.addTrack(t, localStreamRef.current));
+pc.onicecandidate = (e) => { if (e.candidate && sb) sb.from('squad_call_signals').insert({ id: "sig-" + Date.now() + "-" + Math.random().toString(36).slice(2, 5), squad_code: activeCode, from_key: myKey, to_key: peerKey, type: 'ice', data: e.candidate.toJSON(), ts: Date.now() }).catch(() => {}); };
+pc.ontrack = (e) => { if (e.streams?.[0]) setRemoteStreams(p => ({ ...p, [peerKey]: e.streams[0] })); };
+if (initiator) pc.createOffer().then(o => pc.setLocalDescription(o)).then(() => sb && sb.from('squad_call_signals').insert({ id: "sig-" + Date.now() + "-" + Math.random().toString(36).slice(2, 5), squad_code: activeCode, from_key: myKey, to_key: peerKey, type: 'offer', data: pc.localDescription.toJSON(), ts: Date.now() })).catch(() => {});
+return pc;
+};
+useEffect(() => {
+if (!joined || !activeCode || !sb) return;
+const parts = (callState?.participants || []).filter(p => p.key !== myKey);
+parts.forEach(p => { if (!peersRef.current[p.key] && myKey > p.key) makePeer(p.key, true); });
+Object.keys(peersRef.current).forEach(pk => { if (!parts.some(p => p.key === pk)) { try { peersRef.current[pk].close(); } catch {} delete peersRef.current[pk]; setRemoteStreams(prev => { const n = { ...prev }; delete n[pk]; return n; }); } });
+const pollSignals = async () => {
+const { data } = await sb.from('squad_call_signals').select('*').eq('squad_code', activeCode).eq('to_key', myKey);
+for (const msg of (data || [])) {
+if (seenSigRef.current[msg.id]) continue; seenSigRef.current[msg.id] = true;
+const pc = await makePeer(msg.from_key, false);
+try {
+if (msg.type === 'offer') { await pc.setRemoteDescription(new RTCSessionDescription(msg.data)); const ans = await pc.createAnswer(); await pc.setLocalDescription(ans); await sb.from('squad_call_signals').insert({ id: "sig-" + Date.now() + "-" + Math.random().toString(36).slice(2, 5), squad_code: activeCode, from_key: myKey, to_key: msg.from_key, type: 'answer', data: pc.localDescription.toJSON(), ts: Date.now() }); }
+else if (msg.type === 'answer' && !pc.currentRemoteDescription) await pc.setRemoteDescription(new RTCSessionDescription(msg.data));
+else if (msg.type === 'ice') await pc.addIceCandidate(new RTCIceCandidate(msg.data));
+} catch {}
+sb.from('squad_call_signals').delete().eq('id', msg.id).catch(() => {});
+}
+};
+pollSignals();
+const ch = sb.channel('sq-sig-' + activeCode + '-' + myKey).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'squad_call_signals', filter: 'squad_code=eq.' + activeCode }, () => pollSignals()).subscribe();
+return () => { sb.removeChannel(ch); };
+}, [joined, activeCode, callState?.participants?.length]);
+const launchMedia = async (mode) => {
+setPermModal(null); if (!navigator.mediaDevices?.getUserMedia || !sb) return showAlert(L('المتصفح لا يدعم المكالمات.', 'Browser lacks WebRTC media.', lang));
+try {
+const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: mode === 'video' ? { facingMode: facing } : false });
+localStreamRef.current = stream; setCamOff(mode !== 'video'); setMuted(false); setJoined(true);
+setTimeout(() => { if (localVidRef.current) localVidRef.current.srcObject = stream; }, 100);
+const { data: curCall } = await sb.from('squad_calls').select('*').eq('squad_code', activeCode).single();
+const curParts = (curCall?.active ? (curCall.participants || []) : []).filter(p => p.key !== myKey);
+await sb.from('squad_calls').upsert({ squad_code: activeCode, active: true, mode: curCall?.active ? curCall.mode : mode, starter_key: curCall?.active ? curCall.starter_key : myKey, starter_name: curCall?.active ? curCall.starter_name : myName, participants: [...curParts, { key: myKey, name: myName }], started_at: curCall?.active ? curCall.started_at : Date.now() });
+} catch { showAlert(L('⚠️ لم نتمكن من فتح الكاميرا/الميكروفون! فعّل الإذن من القفل 🔒 بجانب الرابط.', '⚠️ Cannot access Camera/Mic! Allow permissions from 🔒 next to the URL.', lang)); }
+};
+const toggleScreenShare = async () => {
+if (isMobileDevice) return;
+try {
+if (!sharing) {
+const scr = await navigator.mediaDevices.getDisplayMedia({ video: true }), vt = scr.getVideoTracks()[0];
+Object.values(peersRef.current).forEach(pc => { const snd = pc.getSenders().find(s => s.track?.kind === 'video'); if (snd) snd.replaceTrack(vt); });
+if (localVidRef.current) localVidRef.current.srcObject = scr; setSharing(true);
+vt.onended = () => toggleScreenShare();
+} else {
+const cam = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing } }), vt = cam.getVideoTracks()[0];
+Object.values(peersRef.current).forEach(pc => { const snd = pc.getSenders().find(s => s.track?.kind === 'video'); if (snd) snd.replaceTrack(vt); });
+if (localVidRef.current) localVidRef.current.srcObject = localStreamRef.current; setSharing(false);
+}
+} catch {}
+};
+const flipCam = async () => {
+const nxt = facing === 'user' ? 'environment' : 'user'; setFacing(nxt);
+try { const cam = await navigator.mediaDevices.getUserMedia({ video: { facingMode: nxt } }), vt = cam.getVideoTracks()[0]; localStreamRef.current?.getVideoTracks().forEach(t => { t.stop(); localStreamRef.current.removeTrack(t); }); localStreamRef.current?.addTrack(vt); Object.values(peersRef.current).forEach(pc => { const s = pc.getSenders().find(x => x.track?.kind === 'video'); if (s) s.replaceTrack(vt); }); if (localVidRef.current) localVidRef.current.srcObject = localStreamRef.current; } catch {}
+};
+const leaveCall = async (endForAll = false) => {
+if (sb) {
+if (endForAll) await sb.from('squad_calls').upsert({ squad_code: activeCode, active: false, participants: [] }).catch(() => {});
+else await removeSelfFromCall(activeCode);
+}
+cleanupLocal();
+};
+return (
+<div className="space-y-2 text-xs">
+<div className="flex gap-1.5"><button type="button" onClick={() => setPermModal('audio')} className="px-2.5 py-1.5 bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-black rounded-xl">📞 {L('مكالمة صوت', 'Voice Call', lang)}</button><button type="button" onClick={() => setPermModal('video')} className="px-2.5 py-1.5 bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 font-black rounded-xl">📹 {L('فيديو شلة', 'Video Call', lang)}</button></div>
+{callState?.active && (callState.participants || []).length > 0 && !joined && <div className="p-3 bg-emerald-500/20 border-2 border-emerald-500 rounded-2xl flex justify-between items-center animate-pulse"><div><strong className="text-emerald-200 block">🔔 {L('مكالمة جارية في الشلة!', 'Incoming Squad Call!', lang)}</strong><span className="text-[10px] text-white">{callState.starter_name || callState.starterName} ({(callState.participants || []).length})</span></div><button onClick={() => setPermModal(callState.mode || 'video')} className="px-3.5 py-2 bg-emerald-500 text-black font-black rounded-xl">{L('انضمام 📞', 'Join 📞', lang)}</button></div>}
+{permModal && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"><div className="bg-neutral-900 border-2 border-amber-500 rounded-3xl p-5 max-w-xs w-full space-y-3 text-center"><div className="text-3xl">🎙️📷</div><strong className="text-amber-400 text-sm block">{L('تفعيل صلاحيات الكاميرا والميكروفون', 'Enable Camera & Microphone', lang)}</strong><p className="text-neutral-300 text-[11px]">{L('عشان المكالمة تشتغل مع صحابك، وافق على إذن الكاميرا والمايك من المتصفح.', 'Please allow Camera & Microphone permissions when prompted.', lang)}</p><div className="flex gap-2"><button onClick={() => setPermModal(null)} className="flex-1 py-2 bg-neutral-800 rounded-xl">{L('إلغاء', 'Cancel', lang)}</button><button onClick={() => launchMedia(permModal)} className="flex-1 py-2 bg-emerald-500 text-black font-black rounded-xl">{L('سماح وبدء 📞', 'Allow & Start 📞', lang)}</button></div></div></div>}
+{joined && <div className="p-3 bg-neutral-950 border-2 border-emerald-500/60 rounded-3xl space-y-2"><div className="grid grid-cols-2 sm:grid-cols-3 gap-2"><div className="relative bg-black rounded-2xl overflow-hidden h-28 border border-amber-500/40"><video ref={localVidRef} autoPlay playsInline muted className="w-full h-full object-cover" /><span className="absolute bottom-1 right-1 bg-black/70 px-1.5 rounded text-[9px] text-amber-300">{myName}</span></div>{Object.entries(remoteStreams).map(([k, st]) => <div key={k} className="relative bg-black rounded-2xl overflow-hidden h-28 border border-neutral-800"><video autoPlay playsInline ref={el => { if (el && el.srcObject !== st) el.srcObject = st; }} className="w-full h-full object-cover" /><span className="absolute bottom-1 right-1 bg-black/70 px-1.5 rounded text-[9px] text-white">{(callState?.participants || []).find(p => p.key === k)?.name || k}</span></div>)}</div><div className="flex flex-wrap justify-center gap-1.5"><button onClick={() => { localStreamRef.current?.getAudioTracks().forEach(t => t.enabled = muted); setMuted(!muted); }} className={"px-3 py-1.5 rounded-xl font-bold " + (muted ? 'bg-rose-600 text-white' : 'bg-neutral-800 text-white')}>{muted ? '🔇' : '🎙️'}</button><button onClick={() => { localStreamRef.current?.getVideoTracks().forEach(t => t.enabled = camOff); setCamOff(!camOff); }} className={"px-3 py-1.5 rounded-xl font-bold " + (camOff ? 'bg-rose-600 text-white' : 'bg-neutral-800 text-white')}>{camOff ? '🚫📷' : '📷'}</button><button onClick={flipCam} className="px-3 py-1.5 bg-neutral-800 text-cyan-300 rounded-xl font-bold">🔄</button>{!isMobileDevice && <button onClick={toggleScreenShare} className={"px-3 py-1.5 rounded-xl font-bold " + (sharing ? 'bg-amber-500 text-black' : 'bg-neutral-800 text-amber-300')}>🖥️ {sharing ? L('إيقاف', 'Stop', lang) : L('شاشة', 'Share', lang)}</button>}<button onClick={() => leaveCall(false)} className="px-3 py-1.5 bg-rose-600 text-white font-black rounded-xl">{L('خروج', 'Leave', lang)}</button>{(myRole === 'owner' || myRole === 'admin' || (callState?.starter_key || callState?.starterKey) === myKey) && <button onClick={() => leaveCall(true)} className="px-3 py-1.5 bg-rose-900 text-rose-200 font-black rounded-xl">{L('إنهاء للكل', 'End All', lang)}</button>}</div></div>}
+</div>
+);
+  }function SquadCallRoom({ activeCode, squadData, myKey, myName, myRole, groupMuted, turnConfig, lang }) {
+const { showAlert, toast } = useTwixUI();
+const [callState, setCallState] = useState(null); const [joined, setJoined] = useState(false); const [permModal, setPermModal] = useState(null);
+const [muted, setMuted] = useState(false); const [camOff, setCamOff] = useState(false); const [facing, setFacing] = useState('user');
+const [sharing, setSharing] = useState(false); const [remoteStreams, setRemoteStreams] = useState({});
+const localVidRef = useRef(null); const localStreamRef = useRef(null); const peersRef = useRef({}); const ringRef = useRef(null); const seenSigRef = useRef({});
+const joinedRef = useRef(false); joinedRef.current = joined;
+const isMobileDevice = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') || !navigator.mediaDevices?.getDisplayMedia;
+const cleanupLocal = () => {
+Object.values(peersRef.current).forEach(pc => { try { pc.close(); } catch {} }); peersRef.current = {}; setRemoteStreams({});
+try { localStreamRef.current?.getTracks().forEach(t => t.stop()); } catch {} localStreamRef.current = null; setJoined(false); setSharing(false);
+};
+const removeSelfFromCall = async (code) => {
+if (!sb || !code) return;
+try {
+const { data } = await sb.from('squad_calls').select('participants').eq('squad_code', code).single();
+const rem = (data?.participants || []).filter(p => p.key !== myKey);
+await sb.from('squad_calls').update({ active: rem.length > 0, participants: rem }).eq('squad_code', code);
+} catch {}
+};
+useEffect(() => {
+const onExit = () => { if (joinedRef.current) removeSelfFromCall(activeCode); };
+window.addEventListener('beforeunload', onExit); window.addEventListener('pagehide', onExit);
+return () => { window.removeEventListener('beforeunload', onExit); window.removeEventListener('pagehide', onExit); clearInterval(ringRef.current); if (joinedRef.current) removeSelfFromCall(activeCode); cleanupLocal(); };
+}, [activeCode]);
+useEffect(() => {
+if (!activeCode || !sb) return;
+const loadCall = async () => {
+const { data } = await sb.from('squad_calls').select('*').eq('squad_code', activeCode).single();
+const parts = data?.participants || [];
+if (data?.active && parts.length === 0) { sb.from('squad_calls').update({ active: false }).eq('squad_code', activeCode).catch(() => {}); }
+setCallState(data || null);
+clearInterval(ringRef.current);
+if (data?.active && parts.length > 0 && !joinedRef.current && !groupMuted) {
+playNotificationSound('alarm'); triggerBrowserNotification("📞 " + (squadData.squad_name || activeCode), (data.starter_name || data.starterName) + L(" يرن عليكم الآن!", " is calling!", lang));
+ringRef.current = setInterval(() => playNotificationSound('countdown'), 3200);
+}
+if (!data?.active && joinedRef.current) { cleanupLocal(); toast(L('انتهت المكالمة.', 'Call ended.', lang)); }
+};
+loadCall();
+const ch = sb.channel('sq-call-' + activeCode).on('postgres_changes', { event: '*', schema: 'public', table: 'squad_calls', filter: 'squad_code=eq.' + activeCode }, () => loadCall()).subscribe();
+return () => { sb.removeChannel(ch); };
+}, [activeCode, groupMuted]);
+const getIceServers = async () => {
+const base = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
+if (turnConfig?.urls) base.push(turnConfig);
+try {
+const ctrl = new AbortController(); setTimeout(() => ctrl.abort(), 2000);
+const r = await fetch(AI_WORKER_URL + '/turn-credentials', { signal: ctrl.signal });
+if (r.ok) { const d = await r.json(); if (Array.isArray(d?.iceServers)) return [...base, ...d.iceServers]; }
+} catch {}
+return base;
+};
+const makePeer = async (peerKey, initiator) => {
+if (peersRef.current[peerKey]) return peersRef.current[peerKey];
+const iceServers = await getIceServers();
+if (peersRef.current[peerKey]) return peersRef.current[peerKey];
+const pc = new RTCPeerConnection({ iceServers }); peersRef.current[peerKey] = pc;
+localStreamRef.current?.getTracks().forEach(t => pc.addTrack(t, localStreamRef.current));
+pc.onicecandidate = (e) => { if (e.candidate && sb) sb.from('squad_call_signals').insert({ id: "sig-" + Date.now() + "-" + Math.random().toString(36).slice(2, 5), squad_code: activeCode, from_key: myKey, to_key: peerKey, type: 'ice', data: e.candidate.toJSON(), ts: Date.now() }).catch(() => {}); };
+pc.ontrack = (e) => { if (e.streams?.[0]) setRemoteStreams(p => ({ ...p, [peerKey]: e.streams[0] })); };
+if (initiator) pc.createOffer().then(o => pc.setLocalDescription(o)).then(() => sb && sb.from('squad_call_signals').insert({ id: "sig-" + Date.now() + "-" + Math.random().toString(36).slice(2, 5), squad_code: activeCode, from_key: myKey, to_key: peerKey, type: 'offer', data: pc.localDescription.toJSON(), ts: Date.now() })).catch(() => {});
+return pc;
+};
+useEffect(() => {
+if (!joined || !activeCode || !sb) return;
+const parts = (callState?.participants || []).filter(p => p.key !== myKey);
+parts.forEach(p => { if (!peersRef.current[p.key] && myKey > p.key) makePeer(p.key, true); });
+Object.keys(peersRef.current).forEach(pk => { if (!parts.some(p => p.key === pk)) { try { peersRef.current[pk].close(); } catch {} delete peersRef.current[pk]; setRemoteStreams(prev => { const n = { ...prev }; delete n[pk]; return n; }); } });
+const pollSignals = async () => {
+const { data } = await sb.from('squad_call_signals').select('*').eq('squad_code', activeCode).eq('to_key', myKey);
+for (const msg of (data || [])) {
+if (seenSigRef.current[msg.id]) continue; seenSigRef.current[msg.id] = true;
+const pc = await makePeer(msg.from_key, false);
+try {
+if (msg.type === 'offer') { await pc.setRemoteDescription(new RTCSessionDescription(msg.data)); const ans = await pc.createAnswer(); await pc.setLocalDescription(ans); await sb.from('squad_call_signals').insert({ id: "sig-" + Date.now() + "-" + Math.random().toString(36).slice(2, 5), squad_code: activeCode, from_key: myKey, to_key: msg.from_key, type: 'answer', data: pc.localDescription.toJSON(), ts: Date.now() }); }
+else if (msg.type === 'answer' && !pc.currentRemoteDescription) await pc.setRemoteDescription(new RTCSessionDescription(msg.data));
+else if (msg.type === 'ice') await pc.addIceCandidate(new RTCIceCandidate(msg.data));
+} catch {}
+sb.from('squad_call_signals').delete().eq('id', msg.id).catch(() => {});
+}
+};
+pollSignals();
+const ch = sb.channel('sq-sig-' + activeCode + '-' + myKey).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'squad_call_signals', filter: 'squad_code=eq.' + activeCode }, () => pollSignals()).subscribe();
+return () => { sb.removeChannel(ch); };
+}, [joined, activeCode, callState?.participants?.length]);
+const launchMedia = async (mode) => {
+setPermModal(null); if (!navigator.mediaDevices?.getUserMedia || !sb) return showAlert(L('المتصفح لا يدعم المكالمات.', 'Browser lacks WebRTC media.', lang));
+try {
+const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: mode === 'video' ? { facingMode: facing } : false });
+localStreamRef.current = stream; setCamOff(mode !== 'video'); setMuted(false); setJoined(true);
+setTimeout(() => { if (localVidRef.current) localVidRef.current.srcObject = stream; }, 100);
+const { data: curCall } = await sb.from('squad_calls').select('*').eq('squad_code', activeCode).single();
+const curParts = (curCall?.active ? (curCall.participants || []) : []).filter(p => p.key !== myKey);
+await sb.from('squad_calls').upsert({ squad_code: activeCode, active: true, mode: curCall?.active ? curCall.mode : mode, starter_key: curCall?.active ? curCall.starter_key : myKey, starter_name: curCall?.active ? curCall.starter_name : myName, participants: [...curParts, { key: myKey, name: myName }], started_at: curCall?.active ? curCall.started_at : Date.now() });
+} catch { showAlert(L('⚠️ لم نتمكن من فتح الكاميرا/الميكروفون! فعّل الإذن من القفل 🔒 بجانب الرابط.', '⚠️ Cannot access Camera/Mic! Allow permissions from 🔒 next to the URL.', lang)); }
+};
+const toggleScreenShare = async () => {
+if (isMobileDevice) return;
+try {
+if (!sharing) {
+const scr = await navigator.mediaDevices.getDisplayMedia({ video: true }), vt = scr.getVideoTracks()[0];
+Object.values(peersRef.current).forEach(pc => { const snd = pc.getSenders().find(s => s.track?.kind === 'video'); if (snd) snd.replaceTrack(vt); });
+if (localVidRef.current) localVidRef.current.srcObject = scr; setSharing(true);
+vt.onended = () => toggleScreenShare();
+} else {
+const cam = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing } }), vt = cam.getVideoTracks()[0];
+Object.values(peersRef.current).forEach(pc => { const snd = pc.getSenders().find(s => s.track?.kind === 'video'); if (snd) snd.replaceTrack(vt); });
+if (localVidRef.current) localVidRef.current.srcObject = localStreamRef.current; setSharing(false);
+}
+} catch {}
+};
+const flipCam = async () => {
+const nxt = facing === 'user' ? 'environment' : 'user'; setFacing(nxt);
+try { const cam = await navigator.mediaDevices.getUserMedia({ video: { facingMode: nxt } }), vt = cam.getVideoTracks()[0]; localStreamRef.current?.getVideoTracks().forEach(t => { t.stop(); localStreamRef.current.removeTrack(t); }); localStreamRef.current?.addTrack(vt); Object.values(peersRef.current).forEach(pc => { const s = pc.getSenders().find(x => x.track?.kind === 'video'); if (s) s.replaceTrack(vt); }); if (localVidRef.current) localVidRef.current.srcObject = localStreamRef.current; } catch {}
+};
+const leaveCall = async (endForAll = false) => {
+if (sb) {
+if (endForAll) await sb.from('squad_calls').upsert({ squad_code: activeCode, active: false, participants: [] }).catch(() => {});
+else await removeSelfFromCall(activeCode);
+}
+cleanupLocal();
+};
+return (
+<div className="space-y-2 text-xs">
+<div className="flex gap-1.5"><button type="button" onClick={() => setPermModal('audio')} className="px-2.5 py-1.5 bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-black rounded-xl">📞 {L('مكالمة صوت', 'Voice Call', lang)}</button><button type="button" onClick={() => setPermModal('video')} className="px-2.5 py-1.5 bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 font-black rounded-xl">📹 {L('فيديو شلة', 'Video Call', lang)}</button></div>
+{callState?.active && (callState.participants || []).length > 0 && !joined && <div className="p-3 bg-emerald-500/20 border-2 border-emerald-500 rounded-2xl flex justify-between items-center animate-pulse"><div><strong className="text-emerald-200 block">🔔 {L('مكالمة جارية في الشلة!', 'Incoming Squad Call!', lang)}</strong><span className="text-[10px] text-white">{callState.starter_name || callState.starterName} ({(callState.participants || []).length})</span></div><button onClick={() => setPermModal(callState.mode || 'video')} className="px-3.5 py-2 bg-emerald-500 text-black font-black rounded-xl">{L('انضمام 📞', 'Join 📞', lang)}</button></div>}
+{permModal && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"><div className="bg-neutral-900 border-2 border-amber-500 rounded-3xl p-5 max-w-xs w-full space-y-3 text-center"><div className="text-3xl">🎙️📷</div><strong className="text-amber-400 text-sm block">{L('تفعيل صلاحيات الكاميرا والميكروفون', 'Enable Camera & Microphone', lang)}</strong><p className="text-neutral-300 text-[11px]">{L('عشان المكالمة تشتغل مع صحابك، وافق على إذن الكاميرا والمايك من المتصفح.', 'Please allow Camera & Microphone permissions when prompted.', lang)}</p><div className="flex gap-2"><button onClick={() => setPermModal(null)} className="flex-1 py-2 bg-neutral-800 rounded-xl">{L('إلغاء', 'Cancel', lang)}</button><button onClick={() => launchMedia(permModal)} className="flex-1 py-2 bg-emerald-500 text-black font-black rounded-xl">{L('سماح وبدء 📞', 'Allow & Start 📞', lang)}</button></div></div></div>}
+{joined && <div className="p-3 bg-neutral-950 border-2 border-emerald-500/60 rounded-3xl space-y-2"><div className="grid grid-cols-2 sm:grid-cols-3 gap-2"><div className="relative bg-black rounded-2xl overflow-hidden h-28 border border-amber-500/40"><video ref={localVidRef} autoPlay playsInline muted className="w-full h-full object-cover" /><span className="absolute bottom-1 right-1 bg-black/70 px-1.5 rounded text-[9px] text-amber-300">{myName}</span></div>{Object.entries(remoteStreams).map(([k, st]) => <div key={k} className="relative bg-black rounded-2xl overflow-hidden h-28 border border-neutral-800"><video autoPlay playsInline ref={el => { if (el && el.srcObject !== st) el.srcObject = st; }} className="w-full h-full object-cover" /><span className="absolute bottom-1 right-1 bg-black/70 px-1.5 rounded text-[9px] text-white">{(callState?.participants || []).find(p => p.key === k)?.name || k}</span></div>)}</div><div className="flex flex-wrap justify-center gap-1.5"><button onClick={() => { localStreamRef.current?.getAudioTracks().forEach(t => t.enabled = muted); setMuted(!muted); }} className={"px-3 py-1.5 rounded-xl font-bold " + (muted ? 'bg-rose-600 text-white' : 'bg-neutral-800 text-white')}>{muted ? '🔇' : '🎙️'}</button><button onClick={() => { localStreamRef.current?.getVideoTracks().forEach(t => t.enabled = camOff); setCamOff(!camOff); }} className={"px-3 py-1.5 rounded-xl font-bold " + (camOff ? 'bg-rose-600 text-white' : 'bg-neutral-800 text-white')}>{camOff ? '🚫📷' : '📷'}</button><button onClick={flipCam} className="px-3 py-1.5 bg-neutral-800 text-cyan-300 rounded-xl font-bold">🔄</button>{!isMobileDevice && <button onClick={toggleScreenShare} className={"px-3 py-1.5 rounded-xl font-bold " + (sharing ? 'bg-amber-500 text-black' : 'bg-neutral-800 text-amber-300')}>🖥️ {sharing ? L('إيقاف', 'Stop', lang) : L('شاشة', 'Share', lang)}</button>}<button onClick={() => leaveCall(false)} className="px-3 py-1.5 bg-rose-600 text-white font-black rounded-xl">{L('خروج', 'Leave', lang)}</button>{(myRole === 'owner' || myRole === 'admin' || (callState?.starter_key || callState?.starterKey) === myKey) && <button onClick={() => leaveCall(true)} className="px-3 py-1.5 bg-rose-900 text-rose-200 font-black rounded-xl">{L('إنهاء للكل', 'End All', lang)}</button>}</div></div>}
+</div>
+);
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                }
