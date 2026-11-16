@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="twix-app">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#080808">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="TWIX">
+<title>TWIX Gaming Lounge | VIP El Shorouk</title>
+<link id="twix-favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23080808'/%3E%3Crect x='14' y='14' width='484' height='484' rx='98' fill='none' stroke='%23f59e0b' stroke-width='20'/%3E%3Ctext x='256' y='325' text-anchor='middle' font-family='Arial Black,sans-serif' font-weight='900' font-size='220' fill='%23f59e0b'%3ETX%3C/text%3E%3C/svg%3E">
+<link rel="manifest" href="./manifest.json">
+<script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+<script>
+window.OneSignalDeferred = window.OneSignalDeferred || [];
+window.OneSignalDeferred.push(async function(OneSignal) {
+try { await OneSignal.init({ appId: "275c2534-4e51-4ff3-9977-07004ddbba92" }); } catch(e){}
+});
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=JetBrains+Mono:wght@700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = {
+theme: {
+extend: {
+fontFamily: { sans: ['Cairo', 'sans-serif'], mono: ['JetBrains Mono', 'monospace'] },
+colors: { amber: { 400: '#fbbf24', 500: '#f59e0b', 600: '#d97706' }, gold: '#ffd700' }
+}
+}
+};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/react@18/umd/react.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.24.0/babel.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+<style>
+:root {
+--sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px);
+--sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px);
+}
+body {
+font-family: 'Cairo', sans-serif; background-color: #080808; color: #f5f5f5;
+overflow-x: hidden; line-height: 1.68;
+padding-top: var(--sat); padding-bottom: var(--sab);
+padding-left: var(--sal); padding-right: var(--sar);
+}
+.header-safe { padding-top: max(0.5rem, var(--sat)); }
+.footer-safe { padding-bottom: max(1rem, var(--sab)); }
+html.twix-mobile-mode body { word-spacing: 1.5px; letter-spacing: 0.01em; line-height: 1.78; }
+html.twix-font-lg { font-size: 17px; } html.twix-font-xl { font-size: 18.5px; }
+html.twix-reduce-motion *, html.twix-reduce-motion *::before, html.twix-reduce-motion *::after {
+animation: none !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important;
+}
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+</style>
+</head>
+<body class="selection:bg-amber-500 selection:text-black min-h-screen flex flex-col justify-between">
+<div id="root">
+<div id="twix-loader" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;background:#080808;color:#f5f5f5;font-family:Cairo,sans-serif">
+<div style="max-width:380px;width:100%;background:#121212;border:1px solid #f59e0b55;border-radius:24px;padding:24px">
+<div style="font-size:38px;margin-bottom:8px">🎮</div>
+<h2 style="font-weight:900;font-size:18px;color:#fbbf24;margin:0 0 6px">TWIX Gaming Lounge</h2>
+<p id="twix-boot-msg" style="font-size:12px;color:#a3a3a3;margin:0">جاري تشغيل النظام وتجهيز الصالة...</p>
+<div id="twix-boot-actions" style="display:none;margin-top:14px;gap:8px;flex-direction:column">
+<p id="twix-boot-err" style="font-size:11px;color:#fca5a5;background:#450a0a;padding:8px;border-radius:10px;word-break:break-word"></p>
+<button onclick="location.reload()" style="padding:10px;border-radius:12px;border:0;background:#f59e0b;color:#000;font-weight:900;cursor:pointer">🔄 إعادة تحميل الصفحة</button>
+<button onclick="try{localStorage.clear();sessionStorage.clear();}catch(e){}location.reload()" style="padding:8px;border-radius:12px;border:1px solid #525252;background:#171717;color:#fca5a5;font-weight:700;cursor:pointer">🧹 تنظيف الذاكرة المؤقتة</button>
+</div>
+</div>
+</div>
+</div>
+<script>
+window.__twixBootOk = false;
+window.__twixShowBootErr = function(msg) {
+if (window.__twixBootOk) return;
+var a = document.getElementById('twix-boot-actions'), e = document.getElementById('twix-boot-err'), m = document.getElementById('twix-boot-msg');
+if (m) m.textContent = 'تعذر تشغيل الواجهة — تحقق من الإنترنت أو جرّب التنظيف:';
+if (e && msg) e.textContent = String(msg);
+if (a) a.style.display = 'flex';
+};
+window.addEventListener('error', function(ev) { if (!window.__twixBootOk) window.__twixShowBootErr(ev.message || 'خطأ في تحميل السكربتات'); });
+window.addEventListener('unhandledrejection', function(ev) { if (!window.__twixBootOk) window.__twixShowBootErr(ev.reason && ev.reason.message ? ev.reason.message : 'تعذر الاتصال بالسيرفر'); });
+setTimeout(function() { if (!window.__twixBootOk) window.__twixShowBootErr(typeof React === 'undefined' ? 'لم تتحمل مكتبات React من الإنترنت' : 'انتهت مهلة التشغيل'); }, 15000);
+</script>
+<script type="text/babel">
+const { useState, useEffect, useRef, useContext, createContext } = React;
+const SUPABASE_URL = "https://hqdsukcdzrbcdqztwehr.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_DDX3YwNvve7XY3k";
+const sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+const AI_WORKER_URL = "https://twixair.ao5533441100.workers.dev";
+
+const getCairoDateStr = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+const getCairoTimeStr = (d = new Date(), lang = 'ar') => new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'ar-EG', { timeZone: 'Africa/Cairo', hour: 'numeric', minute: '2-digit', hour12: true }).format(d);
+const getCairoWeekKey = (d = new Date()) => { const dt = new Date(getCairoDateStr(d) + "T12:00:00Z"); dt.setUTCDate(dt.getUTCDate() - ((dt.getUTCDay() + 1) % 7)); return dt.toISOString().slice(0, 10); };
+const getCairoMonthKey = (d = new Date()) => getCairoDateStr(d).slice(0, 7);
+const getCairoHour = (d = new Date()) => Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Africa/Cairo', hour: '2-digit', hourCycle: 'h23' }).format(d));
+const getPrevDateStr = (dateStr) => { const d = new Date(dateStr + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
+const getNextDateStr = (dateStr) => { const d = new Date(dateStr + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
+const formatHour12 = (h, lang = 'ar') => { const h24 = ((Number(h) % 24) + 24) % 24, h12 = h24 % 12 || 12, isPM = h24 >= 12; return lang === 'en' ? (h12 + ":00 " + (isPM ? 'PM' : 'AM')) : (h12 + ":00 " + (h24 === 12 ? 'ظ' : (isPM ? 'م' : 'ص'))); };
+const formatTime12 = (tStr, lang = 'ar') => { if (!tStr || !String(tStr).includes(':')) return tStr || ''; const [hh, mm] = String(tStr).split(':'), h24 = ((Number(hh) % 24) + 24) % 24, h12 = h24 % 12 || 12, isPM = h24 >= 12, mPad = String(mm || '00').slice(0, 2).padStart(2, '0'); return lang === 'en' ? (h12 + ":" + mPad + " " + (isPM ? 'PM' : 'AM')) : (h12 + ":" + mPad + " " + (h24 === 12 ? 'ظ' : (isPM ? 'م' : 'ص'))); };
+const parseCairoSlotMs = (dateStr, timeStr) => {
+if (!dateStr || !timeStr) return 0;
+const [hh, mm] = String(timeStr).split(':'), tNorm = String(hh || '00').padStart(2, '0') + ":" + String(mm || '00').padStart(2, '0');
+const utcGuess = Date.parse(dateStr + "T" + tNorm + ":00Z"); if (isNaN(utcGuess)) return 0;
+const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(utcGuess));
+const g = (t) => parts.find(p => p.type === t)?.value || "00", cairoAsUtc = Date.parse(g("year") + "-" + g("month") + "-" + g("day") + "T" + g("hour") + ":" + g("minute") + ":00Z");
+return utcGuess - (cairoAsUtc - utcGuess);
+};
+  const safeJSONParse = (k, f, store = localStorage) => { try { const r = store.getItem(k); if (!r) return f; const p = JSON.parse(r); return (p === null || p === undefined) ? f : p; } catch { return f; } };
+const safeSetStorage = (k, v, store = localStorage) => { try { store.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); } catch {} };
+const safeUrl = (u, fb = '#') => { const s = String(u || '').trim(); return (/^https?:\/\//i.test(s) || /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(s)) ? s : fb; };
+const validateEgyptianPhone = (p) => /^01[0125][0-9]{8}$/.test((p || '').trim());
+const formatWhatsAppNum = (p) => { const c = String(p || '').replace(/\D/g, ''); if (c.startsWith('201') && c.length === 12) return c; if (c.startsWith('01') && c.length === 11) return '2' + c; return c; };
+const sha256Raw = async (txt) => { try { const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(txt || ''))); return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join(''); } catch { return String(txt || '').slice(0, 24); } };
+const sha256Hex = async (txt) => "sha256:" + await sha256Raw("TWIX_SALT_" + (txt || '').trim());
+const verifyStoredHash = async (input, stored) => { if (!stored) return false; if (String(stored).startsWith("sha256:")) return (await sha256Hex(input)) === stored; return (input || '').trim() === String(stored).trim(); };
+const logSystemEvent = async (actor, actionType, detail) => { try { if (!sb) return; await sb.from('admin_logs').insert({ id: "log-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6), actor, action_type: actionType, detail, time: getCairoTimeStr(), date: getCairoDateStr() }); } catch {} };
+const BAD_WORDS = ['شرموط', 'متناك', 'خول', 'عرص', 'لبوة', 'منيك', 'بضان', 'زبي', 'كسم', 'fuck', 'bitch', 'shit'];
+const hasLocalProfanity = (txt) => { const clean = (txt || '').toLowerCase().trim(); return BAD_WORDS.some(w => new RegExp("(^|\\s)" + w + "|" + w + "($|\\s)", 'i').test(clean) || (w.length > 3 && clean.includes(w))); };
+
+const L = (ar, en, lang = 'ar') => (lang === 'en' ? (en || ar) : ar);
+
+const TR_STATUS = {
+confirmed: ['مؤكد ✅', 'Confirmed ✅'],
+awaiting_admin_approval: ['بانتظار المدير ⏳', 'Pending Admin ⏳'],
+pending_cancel_approval: ['طلب إلغاء/استرداد ⏳', 'Cancel Review ⏳'],
+rejected: ['مرفوض ✕', 'Rejected ✕'],
+withdrawn: ['مسحوب', 'Withdrawn'],
+cancelled_auto: ['ملغي (رد للمحفظة)', 'Cancelled (Wallet Refunded)'],
+cancelled_emergency: ['إلغاء طارئ', 'Emergency Cancel'],
+pending_admin: ['بانتظار الاعتماد ⏳', 'Pending Review ⏳'],
+approved_scheduled: ['معتمدة ✅', 'Approved ✅'],
+claimed: ['تم التسليم ✓', 'Claimed ✓'],
+active: ['نشط 🟢', 'Active 🟢'],
+pending_approval: ['بانتظار التفعيل ⏳', 'Pending Approval ⏳'],
+banned: ['محظور 🚫', 'Banned 🚫']
+};
+const trStatus = (s, lang = 'ar') => (TR_STATUS[s] ? TR_STATUS[s][lang === 'en' ? 1 : 0] : s);
+
+let sharedAudioCtx = null;
+const unlockAudio = () => { try { if (!sharedAudioCtx) sharedAudioCtx = new (window.AudioContext || window.webkitAudioContext)(); if (sharedAudioCtx.state === 'suspended') sharedAudioCtx.resume(); } catch {} };
+function playNotificationSound(type = 'click') {
+try {
+unlockAudio(); const ctx = sharedAudioCtx; if (!ctx) return;
+const sMuted = safeJSONParse('twix_cust_settings', {}).soundEnabled === false || localStorage.getItem('twix_mute_sound') === '1';
+if (type !== 'alarm' && type !== 'admin_new' && sMuted) return;
+if (type === 'alarm' || type === 'admin_new') {
+(type === 'admin_new' ? [880, 1174, 1567] : [1046, 1318, 1046, 1318]).forEach((f, idx) => {
+const o = ctx.createOscillator(), g = ctx.createGain(), off = idx * 0.18;
+o.connect(g); g.connect(ctx.destination); o.type = 'triangle';
+o.frequency.setValueAtTime(f, ctx.currentTime + off);
+g.gain.setValueAtTime(0.3, ctx.currentTime + off);
+g.gain.linearRampToValueAtTime(0.01, ctx.currentTime + off + 0.16);
+o.start(ctx.currentTime + off); o.stop(ctx.currentTime + off + 0.16);
+});
+return;
+}
+const osc = ctx.createOscillator(), gain = ctx.createGain(); osc.connect(gain); gain.connect(ctx.destination);
+if (type === 'click') { osc.frequency.setValueAtTime(600, ctx.currentTime); osc.frequency.exponentialRampToValueAtTime(800, ctx.currentTime + 0.04); gain.gain.setValueAtTime(0.1, ctx.currentTime); gain.gain.linearRampToValueAtTime(0.01, ctx.currentTime + 0.04); osc.start(); osc.stop(ctx.currentTime + 0.04); }
+else if (type === 'cash') { osc.frequency.setValueAtTime(987, ctx.currentTime); osc.frequency.setValueAtTime(1318, ctx.currentTime + 0.08); gain.gain.setValueAtTime(0.2, ctx.currentTime); gain.gain.linearRampToValueAtTime(0.01, ctx.currentTime + 0.25); osc.start(); osc.stop(ctx.currentTime + 0.25); }
+else if (type === 'alert') { osc.frequency.setValueAtTime(440, ctx.currentTime); osc.frequency.setValueAtTime(330, ctx.currentTime + 0.1); gain.gain.setValueAtTime(0.25, ctx.currentTime); gain.gain.linearRampToValueAtTime(0.01, ctx.currentTime + 0.3); osc.start(); osc.stop(ctx.currentTime + 0.3); }
+else if (type === 'countdown') { osc.type = 'sine'; osc.frequency.setValueAtTime(880, ctx.currentTime); osc.frequency.exponentialRampToValueAtTime(440, ctx.currentTime + 0.2); gain.gain.setValueAtTime(0.28, ctx.currentTime); gain.gain.linearRampToValueAtTime(0.01, ctx.currentTime + 0.4); osc.start(); osc.stop(ctx.currentTime + 0.4); }
+} catch {}
+}
+const triggerBrowserNotification = (title, body) => { try { if ('Notification' in window && Notification.permission === 'granted') new Notification(title, { body, tag: "twix-" + Date.now() }); } catch {} };
+  function compressImageFile(file, maxDim = 640) {
+return new Promise((resolve, reject) => {
+if (!file) return reject(new Error('لم يتم اختيار ملف'));
+const reader = new FileReader(); reader.onerror = () => reject(new Error('تعذر قراءة الصورة'));
+reader.onload = (e) => {
+const img = new Image(); img.onerror = () => reject(new Error('صيغة الصورة غير مدعومة'));
+img.onload = () => {
+try {
+const c = document.createElement('canvas'); let w = img.width, h = img.height;
+if (w > h && w > maxDim) { h = Math.round((h * maxDim) / w); w = maxDim; }
+else if (h > maxDim) { w = Math.round((w * maxDim) / h); h = maxDim; }
+c.width = w; c.height = h; c.getContext('2d').drawImage(img, 0, 0, w, h);
+c.toBlob((blob) => { if (blob) resolve(blob); else reject(new Error('فشل ضغط الصورة')); }, 'image/jpeg', 0.65);
+} catch (err) { reject(err); }
+};
+img.src = e.target.result;
+};
+reader.readAsDataURL(file);
+});
+}
+
+async function uploadToSupabaseStorage(fileBlob, bucket = 'twix-public', folder = 'uploads') {
+if (!sb) throw new Error('Supabase client not initialized');
+const ext = fileBlob.type?.includes('png') ? 'png' : (fileBlob.type?.includes('webm') ? 'webm' : (fileBlob.type?.includes('mp4') ? 'mp4' : 'jpg'));
+const filename = folder + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 7) + '.' + ext;
+const { data, error } = await sb.storage.from(bucket).upload(filename, fileBlob, { cacheControl: '3600', upsert: false });
+if (error) throw error;
+if (bucket === 'twix-public') {
+const { data: pub } = sb.storage.from(bucket).getPublicUrl(filename);
+return { path: filename, url: pub.publicUrl };
+}
+return { path: filename, url: '' };
+}
+
+async function getPrivateMediaUrl(path, customerPhone = '') {
+if (!path) return null;
+if (/^https?:\/\//i.test(path) || path.startsWith('data:')) return path;
+try {
+const res = await fetch(AI_WORKER_URL + '/signed-url', {
+method: 'POST', headers: { 'Content-Type': 'application/json' },
+body: JSON.stringify({ path, bucket: 'twix-private', customerPhone })
+});
+if (!res.ok) return null;
+const d = await res.json();
+return d?.signedUrl || null;
+} catch { return null; }
+}
+
+function FilePickerButton({ onPick, label = 'اختيار صورة 📸', className = '', maxDim = 640, disabled = false, bucket = 'twix-public', folder = 'general' }) {
+const ref = useRef(null); const [busy, setBusy] = useState(false);
+const handleFile = async (e) => {
+const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
+setBusy(true);
+try {
+const blob = await compressImageFile(f, maxDim);
+const uploaded = await uploadToSupabaseStorage(blob, bucket, folder);
+onPick(uploaded.url || uploaded.path);
+} catch (err) { window.__twixAlert && window.__twixAlert(err?.message || 'تعذر رفع الصورة.'); }
+finally { setBusy(false); }
+};
+return (<><input ref={ref} type="file" accept="image/*" className="hidden" onChange={handleFile} /><button type="button" disabled={disabled || busy} onClick={() => { if (ref.current) { ref.current.value = ''; ref.current.click(); } }} className={className || 'w-full py-2.5 px-3 bg-neutral-950 border border-dashed border-amber-500/50 text-amber-300 font-bold rounded-xl text-[11px]'}>{busy ? '⏳...' : label}</button></>);
+}
