@@ -1998,6 +1998,8 @@ if (res?.error === 'WRONG_PASS') return showAlert(L('الرقم السري غي�
 return showAlert(L('الرقم غير مسجل!', 'Phone not registered!', lang));
 }
 const c = res.customer, pv = Number(c.password_version ?? c.passwordVersion ?? 1);
+const { fp, hw } = getDeviceFingerprint(), wl = config.whitelistedDevices || [];
+if (!wl.includes(hw) && !wl.includes(fp)) { safeSetStorage('twix_dev_signups', '1'); setDeviceLocked(true); }
 safeSetStorage('twix_session_pv', String(pv)); setCurrentCustomer(c); playNotificationSound('cash'); toast(L('تم تسجيل الدخول!', 'Signed in!', lang));
 };
 const handleSignup = async (e) => {
