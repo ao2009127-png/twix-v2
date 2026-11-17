@@ -628,41 +628,91 @@ return (
 </div>
 );
   }
-  function CustomerAIDraftForm({ draft, setDraft, config, pricing, devices, bundles, monthlyPacks, offers, currentCustomer, onBooked, lang }) {
+  function CustomerAIDraftForm({ draft, setDraft, config, pricing, devices, bundles, monthlyPacks, offers, currentCustomer, onBooked, onOpenInPage, lang }) {
 const { showAlert, toast } = useTwixUI();
+const activeOffers = (offers || []).filter(o => o.active !== false && (!(o.expires_at || o.expiresAt) || Number(o.expires_at || o.expiresAt) > Date.now()));
+const activeBundles = (bundles || []).filter(b => b.active !== false);
+const activePacks = (monthlyPacks || []).filter(m => m.active !== false);
+const detectInitType = (dr) => (dr?.offerId || dr?.offerTitle) ? 'offer' : ((dr?.bundleId || dr?.bundleName) ? 'bundle' : ((dr?.packId || dr?.packName) ? 'monthly_pack' : (dr?.bookingType || 'normal')));
+const [bType, setBType] = useState(() => detectInitType(draft));
+const [selOfferId, setSelOfferId] = useState(() => activeOffers.find(o => o.id === draft.offerId || (draft.offerTitle && (o.title || '').includes(draft.offerTitle)))?.id || activeOffers[0]?.id || '');
+const [selBundleId, setSelBundleId] = useState(() => activeBundles.find(b => b.id === draft.bundleId || (draft.bundleName && (b.name || '').includes(draft.bundleName)))?.id || activeBundles[0]?.id || '');
+const [selPackId, setSelPackId] = useState(() => activePacks.find(m => m.id === draft.packId || (draft.packName && (m.name || '').includes(draft.packName)))?.id || activePacks[0]?.id || '');
+const [dType, setDType] = useState(draft.deviceType === 'PS4' ? 'PS4' : 'PS5');
+const [mode, setMode] = useState(draft.mode === 'multi' ? 'multi' : 'single');
+const [dur, setDur] = useState(Number(draft.duration || 60));
+const [bDate, setBDate] = useState(draft.date || getCairoDateStr());
+const [bTime, setBTime] = useState(draft.time || '19:00');
 const [name, setName] = useState(draft.customerName || currentCustomer?.name || '');
 const [phone, setPhone] = useState(draft.phone || currentCustomer?.phone || '');
 const [payMethod, setPayMethod] = useState(draft.paymentMethod || 'cash_full');
 const [senderPh, setSenderPh] = useState(draft.senderPhone || currentCustomer?.phone || '');
 const [senderNm, setSenderNm] = useState(draft.senderWalletName || currentCustomer?.name || '');
-const [recImg, setRecImg] = useState(null); const [recHash, setRecHash] = useState('');
+const [recImg, setRecImg] = useState(null); const [recHash, setRecHash] = useState(''); const [recPreview, setRecPreview] = useState('');
 const [hybridWal, setHybridWal] = useState(Number(draft.hybridWalletAmount || 0));
 const [busy, setBusy] = useState(false);
-const bType = draft.bookingType || 'normal', dType = draft.deviceType === 'PS4' ? 'PS4' : 'PS5', mode = draft.mode === 'multi' ? 'multi' : 'single', dur = Number(draft.duration || 60);
+useEffect(() => {
+setBType(detectInitType(draft));
+setDType(draft.deviceType === 'PS4' ? 'PS4' : 'PS5');
+setMode(draft.mode === 'multi' ? 'multi' : 'single');
+setDur(Number(draft.duration || 60));
+setBDate(draft.date || getCairoDateStr());
+setBTime(draft.time || '19:00');
+if (draft.offerId || draft.offerTitle) { const mo = activeOffers.find(o => o.id === draft.offerId || (draft.offerTitle && (o.title || '').includes(draft.offerTitle))); if (mo) setSelOfferId(mo.id); }
+if (draft.bundleId || draft.bundleName) { const mb = activeBundles.find(b => b.id === draft.bundleId || (draft.bundleName && (b.name || '').includes(draft.bundleName))); if (mb) setSelBundleId(mb.id); }
+if (draft.packId || draft.packName) { const mp = activePacks.find(m => m.id === draft.packId || (draft.packName && (m.name || '').includes(draft.packName))); if (mp) setSelPackId(mp.id); }
+}, [draft]);
 const activeDevs = devices.filter(d => d.status !== 'maintenance');
-const matchedOffer = bType === 'offer' ? offers.find(o => o.id === draft.offerId || (draft.offerTitle && (o.title || '').includes(draft.offerTitle))) : null;
-const matchedBundle = bType === 'bundle' ? bundles.find(b => b.id === draft.bundleId || (draft.bundleName && (b.name || '').includes(draft.bundleName))) : null;
-const matchedPack = bType === 'monthly_pack' ? monthlyPacks.find(m => m.id === draft.packId || (draft.packName && (m.name || '').includes(draft.packName))) : null;
-let totalCost = calcDevicePrice(pricing, dType, mode, dur), devSum = dType + " (" + mode + ") " + dur + "m", hhDisc = 0;
-if (matchedOffer) { totalCost = Number(matchedOffer.price || 0); devSum = matchedOffer.title; }
-else if (matchedBundle) { const r = (pricing[dType] || DEFAULT_PRICING.PS5)[matchedBundle.mode].perHour * matchedBundle.hours; totalCost = r - Math.round(r * (matchedBundle.discountPercent / 100)); devSum = matchedBundle.name + " (" + dType + ")"; }
-else if (matchedPack) { totalCost = Number(matchedPack.price || 0); devSum = matchedPack.name; }
-else if (bType === 'party') { const hrs = Math.max(2, Math.round(dur / 60)), hrRate = activeDevs.reduce((s, d) => { const cp = d.custom_pricing || d.customPricing; return s + (cp?.enabled ? Number(cp.multi60 || 120) : (pricing[d.type] || DEFAULT_PRICING.PS4).multi.perHour); }, 0); totalCost = hrRate * hrs + Number(config.partyTax || 200); devSum = L("حفلة الصالة كاملة (", "Full Party (", lang) + hrs + "h)"; }
-else { hhDisc = isHappyHourAt(config, Number((draft.time || '17:00').split(':')[0])) ? Math.round(totalCost * (Number(config.happyHour?.discountPercent || 15) / 100)) : 0; totalCost = Math.max(0, totalCost - hhDisc); }
+const matchedOffer = bType === 'offer' ? (activeOffers.find(o => o.id === selOfferId) || activeOffers[0] || null) : null;
+const matchedBundle = bType === 'bundle' ? (activeBundles.find(b => b.id === selBundleId) || activeBundles[0] || null) : null;
+const matchedPack = bType === 'monthly_pack' ? (activePacks.find(m => m.id === selPackId) || activePacks[0] || null) : null;
+let effDType = dType, effMode = mode, effDur = dur, totalCost = calcDevicePrice(pricing, dType, mode, dur), devSum = dType + " (" + (mode === 'multi' ? L('ملتي', 'Multi', lang) : L('فردي', 'Solo', lang)) + ") " + dur + L('د', 'm', lang), hhDisc = 0;
+if (matchedOffer) {
+effDType = (matchedOffer.device_type || matchedOffer.deviceType || dType) === 'PS4' ? 'PS4' : 'PS5';
+effMode = (matchedOffer.mode || mode) === 'multi' ? 'multi' : 'single';
+effDur = Number(matchedOffer.duration || 60);
+totalCost = Number(matchedOffer.price || 0);
+devSum = (lang === 'en' ? (matchedOffer.title_en || matchedOffer.titleEn || matchedOffer.title) : matchedOffer.title) + " (" + effDType + " • " + effDur + L('د', 'm', lang) + ")";
+} else if (matchedBundle) {
+effMode = matchedBundle.mode === 'multi' ? 'multi' : 'single';
+effDur = Number(matchedBundle.hours || 2) * 60;
+const dPct = Number(matchedBundle.discount_percent ?? matchedBundle.discountPercent ?? 0);
+const r = (pricing[effDType] || DEFAULT_PRICING.PS5)[effMode].perHour * Number(matchedBundle.hours || 2);
+totalCost = r - Math.round(r * (dPct / 100));
+devSum = (lang === 'en' ? (matchedBundle.name_en || matchedBundle.nameEn || matchedBundle.name) : matchedBundle.name) + " (" + effDType + " • " + matchedBundle.hours + "h)";
+} else if (matchedPack) {
+effDType = (matchedPack.device_type || matchedPack.deviceType || 'PS5') === 'PS4' ? 'PS4' : 'PS5';
+effMode = 'single';
+effDur = Number(matchedPack.hours || 5) * 60;
+totalCost = Number(matchedPack.price || 0);
+devSum = lang === 'en' ? (matchedPack.name_en || matchedPack.nameEn || matchedPack.name) : matchedPack.name;
+} else if (bType === 'party') {
+const hrs = Math.max(2, Math.round(dur / 60)), hrRate = activeDevs.reduce((s, d) => { const cp = d.custom_pricing || d.customPricing; return s + (cp?.enabled ? Number(cp.multi60 || 120) : (pricing[d.type] || DEFAULT_PRICING.PS4).multi.perHour); }, 0);
+effDType = 'PS5'; effMode = 'multi'; effDur = hrs * 60;
+totalCost = hrRate * hrs + Number(config.partyTax || 200);
+devSum = L("حفلة الصالة كاملة (", "Full Party (", lang) + hrs + "h)";
+} else {
+hhDisc = isHappyHourAt(config, Number((bTime || '17:00').split(':')[0])) ? Math.round(totalCost * (Number(config.happyHour?.discountPercent || 15) / 100)) : 0;
+totalCost = Math.max(0, totalCost - hhDisc);
+}
 const cWal = Number(currentCustomer?.wallet_balance ?? currentCustomer?.walletBalance ?? 0), nowMs = Date.now();
 const getPrep = (t, src = currentCustomer) => { if (!src) return 0; const sH = Number(t === 'PS5' ? (src.prepaid_ps5_hours ?? src.prepaidPS5Hours ?? -1) : (src.prepaid_ps4_hours ?? src.prepaidPS4Hours ?? -1)), sE = t === 'PS5' ? (src.prepaid_ps5_exp || src.prepaidPS5Exp) : (src.prepaid_ps4_exp || src.prepaidPS4Exp); if (sH >= 0) return (!sE || Number(sE) > nowMs) ? sH : 0; if ((src.prepaid_device_type || src.prepaidDeviceType) === t && (!(src.prepaid_expires_at || src.prepaidExpiresAt) || Number(src.prepaid_expires_at || src.prepaidExpiresAt) > nowMs)) return Number(src.prepaid_hours || src.prepaidHours || 0); return 0; };
-const prepAvail = bType !== 'party' && bType !== 'monthly_pack' ? getPrep(dType) : 0, durH = Number((dur / 60).toFixed(2)), prepUse = Number(Math.min(prepAvail, durH).toFixed(2));
+const prepAvail = bType !== 'party' && bType !== 'monthly_pack' ? getPrep(effDType) : 0, durH = Number((effDur / 60).toFixed(2)), prepUse = Number(Math.min(prepAvail, durH).toFixed(2));
 const walletMap = [{ id: 'vodafone', name: L('فودافون كاش', 'Vodafone Cash', lang), num: config.wallets?.vodafone || config.phone }, { id: 'instapay', name: 'InstaPay', num: config.wallets?.instapay }, { id: 'orange', name: 'Orange', num: config.wallets?.orange }, { id: 'etisalat', name: 'Etisalat', num: config.wallets?.etisalat }, { id: 'wepay', name: 'WE Pay', num: config.wallets?.wepay }].filter(w => (w.num || '').trim());
 const [wType, setWType] = useState(walletMap[0]?.id || 'vodafone');
 let walDed = 0, remCash = totalCost;
 if (payMethod === 'wallet_full') { walDed = totalCost; remCash = 0; }
 else if (payMethod === 'hybrid') { const mx = Math.max(1, Math.min(cWal, totalCost - 1)); walDed = Math.max(1, Math.min(mx, hybridWal || Math.min(cWal, Math.floor(totalCost / 2)))); remCash = Math.max(0, totalCost - walDed); }
-else if (payMethod === 'prepaid_hours' && prepUse > 0) { const remH = Math.max(0, durH - prepUse), mDiff = mode === 'multi' ? (((pricing[dType] || DEFAULT_PRICING.PS4).multi.perHour - (pricing[dType] || DEFAULT_PRICING.PS4).single.perHour) * durH) : 0; const due = Math.round(remH * (pricing[dType]?.single?.perHour || 100) + mDiff); if (cWal >= due) { walDed = due; remCash = 0; } else { walDed = cWal; remCash = Math.max(0, due - cWal); } }
+else if (payMethod === 'prepaid_hours' && prepUse > 0) { const remH = Math.max(0, durH - prepUse), mDiff = effMode === 'multi' ? (((pricing[effDType] || DEFAULT_PRICING.PS4).multi.perHour - (pricing[effDType] || DEFAULT_PRICING.PS4).single.perHour) * durH) : 0; const due = Math.round(remH * (pricing[effDType]?.single?.perHour || 100) + mDiff); if (cWal >= due) { walDed = due; remCash = 0; } else { walDed = cWal; remCash = Math.max(0, due - cWal); } }
 const submitAIOrder = async () => {
 if (busy || !sb) return; if (config.maintenanceClosed?.active) return showAlert(L(config.maintenanceClosed.message, config.maintenanceClosed.messageEn, lang));
 const nm = name.trim(), ph = phone.trim();
 if (nm.split(/\s+/).length < 2 || !validateEgyptianPhone(ph)) return showAlert(L('اكتب الاسم ثنائياً ورقم هاتف صحيح.', 'Enter full name & valid phone.', lang));
+if (bType === 'offer' && !matchedOffer) return showAlert(L('لا يوجد عرض نشط حالياً.', 'No active offer available.', lang));
+if (bType === 'bundle' && !matchedBundle) return showAlert(L('اختر باقة متاحة.', 'Select an active bundle.', lang));
+if (bType === 'monthly_pack' && !matchedPack) return showAlert(L('اختر باقة شهرية متاحة.', 'Select a monthly pack.', lang));
 if (bType === 'monthly_pack' && !currentCustomer) return showAlert(L('سجل دخولك أولاً لشراء الباقة الشهرية!', 'Sign in first for Monthly Pack!', lang));
+if (bType !== 'monthly_pack' && bDate === getCairoDateStr() && parseCairoSlotMs(bDate, bTime) < Date.now() - 10 * 60000) return showAlert(L('الميعاد المختار قد انتهى اليوم.', 'Selected slot has passed today.', lang));
 if (bType === 'party' && Number(draft.attendeesCount || 10) > Number(config.maxPartyAttendees || 15)) return showAlert(L("الحد الأقصى للحفلة " + (config.maxPartyAttendees || 15) + " فرد.", "Max party capacity is " + (config.maxPartyAttendees || 15), lang));
 if (payMethod === 'wallet_full' && cWal < totalCost) return showAlert(L('رصيد محفظتك غير كافٍ.', 'Insufficient wallet.', lang));
 const sOk = wType === 'instapay' ? senderPh.trim().length >= 3 : validateEgyptianPhone(senderPh);
@@ -671,35 +721,41 @@ setBusy(true); let resDed = false;
 try {
 const { data: cData } = await sb.from('customers').select('status').eq('phone', ph).maybeSingle();
 if (cData && cData.status === 'banned') throw new Error(L('هذا الحساب محظور.', 'Account banned.', lang));
-let assignedIds = []; const reqDevs = bType === 'party' ? activeDevs.map(d => ({ id: d.id, type: d.type, mode: 'multi', duration: dur })) : [{ id: 1, type: dType, mode, duration: dur }];
-if (bType !== 'monthly_pack') { const chk = await findAvailableDevicesForSlot(draft.date, draft.time, reqDevs, devices); if (!chk.ok) throw new Error(chk.error); assignedIds = bType === 'party' ? activeDevs.map(d => d.id) : chk.assignedIds; }
+let assignedIds = []; const reqDevs = bType === 'party' ? activeDevs.map(d => ({ id: d.id, type: d.type, mode: 'multi', duration: effDur })) : [{ id: 1, type: effDType, mode: effMode, duration: effDur }];
+if (bType !== 'monthly_pack') { const chk = await findAvailableDevicesForSlot(bDate, bTime, reqDevs, devices); if (!chk.ok) throw new Error(chk.error); assignedIds = bType === 'party' ? activeDevs.map(d => d.id) : chk.assignedIds; }
 const bkId = "bk-ai-" + Date.now(), bkRef = (bType === 'party' ? 'TX-PARTY-' : (matchedPack ? 'TX-PACK-' : 'TX-AI-')) + Math.floor(10000 + Math.random() * 90000);
 if (currentCustomer && (walDed > 0 || (payMethod === 'prepaid_hours' && prepUse > 0))) {
-const { error: rpcE } = await sb.rpc('adjust_customer_booking_resources', { p_phone: currentCustomer.phone, p_wal_delta: -walDed, p_ps5_delta: (dType === 'PS5' && payMethod === 'prepaid_hours') ? -prepUse : 0, p_ps4_delta: (dType === 'PS4' && payMethod === 'prepaid_hours') ? -prepUse : 0, p_reason: "حجز AI (" + bkRef + ")", p_date: getCairoDateStr(), p_time: getCairoTimeStr() });
+const { error: rpcE } = await sb.rpc('adjust_customer_booking_resources', { p_phone: currentCustomer.phone, p_wal_delta: -walDed, p_ps5_delta: (effDType === 'PS5' && payMethod === 'prepaid_hours') ? -prepUse : 0, p_ps4_delta: (effDType === 'PS4' && payMethod === 'prepaid_hours') ? -prepUse : 0, p_reason: "حجز AI (" + bkRef + ")", p_date: getCairoDateStr(), p_time: getCairoTimeStr() });
 if (rpcE) throw new Error(rpcE.message || L('رصيد غير كافٍ', 'Insufficient balance', lang));
 resDed = true;
 }
 const dupOf = recHash ? await checkDuplicateReceiptHash(recHash) : '';
-const { error: bkErr } = await sb.from('bookings').insert({ id: bkId, ref: bkRef, customer_name: nm, phone: ph, whatsapp_phone: currentCustomer?.whatsapp_phone || currentCustomer?.whatsappPhone || ph, date: draft.date, time: draft.time, duration: dur, is_party: bType === 'party', is_pack_order: bType === 'monthly_pack' && !!matchedPack, pack_id: matchedPack?.id || null, pack_hours: matchedPack?.hours || null, pack_device_type: matchedPack?.deviceType || null, pack_valid_days: matchedPack?.validDays || 30, booked_devices: reqDevs, assigned_device_ids: assignedIds, offer_id: matchedOffer?.id || null, offer_title: matchedOffer?.title || null, devices_summary: "AI: " + devSum, snacks_summary: draft.notes || L('حجز منفذ عبر AI', 'AI Assisted Order', lang), total_devices_cost: totalCost, total_snacks_cost: 0, happy_hour_discount: hhDisc, total_cost: totalCost, payment_method: payMethod, wallet_deduction: walDed, prepaid_ps5_deducted: (dType === 'PS5' && payMethod === 'prepaid_hours') ? prepUse : 0, prepaid_ps4_deducted: (dType === 'PS4' && payMethod === 'prepaid_hours') ? prepUse : 0, prepaid_hours_deducted: prepUse, remaining_cash_to_transfer: remCash, sender_phone: remCash > 0 ? senderPh.trim() : ph, sender_wallet_name: remCash > 0 ? senderNm.trim() : nm, selected_wallet_type: remCash > 0 ? wType : payMethod, receipt_path: recImg || '', receipt_hash: recHash || '', duplicate_receipt_of: dupOf || '', status: 'awaiting_admin_approval', timer_status: 'inactive' });
+const pDays = Number(matchedPack?.valid_days ?? matchedPack?.validDays ?? 30), pType = matchedPack?.device_type || matchedPack?.deviceType || null;
+const { error: bkErr } = await sb.from('bookings').insert({ id: bkId, ref: bkRef, customer_name: nm, phone: ph, whatsapp_phone: currentCustomer?.whatsapp_phone || currentCustomer?.whatsappPhone || ph, date: bDate, time: bTime, duration: effDur, is_party: bType === 'party', is_pack_order: bType === 'monthly_pack' && !!matchedPack, pack_id: matchedPack?.id || null, pack_hours: matchedPack?.hours || null, pack_device_type: pType, pack_valid_days: pDays, booked_devices: reqDevs, assigned_device_ids: assignedIds, offer_id: matchedOffer?.id || null, offer_title: matchedOffer?.title || null, devices_summary: "AI: " + devSum, snacks_summary: matchedBundle ? (matchedBundle.cafeteria_condition || matchedBundle.cafeteriaCondition || '') : (draft.notes || L('حجز منفذ عبر AI', 'AI Assisted Order', lang)), total_devices_cost: totalCost, total_snacks_cost: 0, happy_hour_discount: hhDisc, total_cost: totalCost, payment_method: payMethod, wallet_deduction: walDed, prepaid_ps5_deducted: (effDType === 'PS5' && payMethod === 'prepaid_hours') ? prepUse : 0, prepaid_ps4_deducted: (effDType === 'PS4' && payMethod === 'prepaid_hours') ? prepUse : 0, prepaid_hours_deducted: prepUse, remaining_cash_to_transfer: remCash, sender_phone: remCash > 0 ? senderPh.trim() : ph, sender_wallet_name: remCash > 0 ? senderNm.trim() : nm, selected_wallet_type: remCash > 0 ? wType : payMethod, receipt_path: recImg || '', receipt_hash: recHash || '', duplicate_receipt_of: dupOf || '', status: 'awaiting_admin_approval', timer_status: 'inactive' });
 if (bkErr) throw bkErr;
 setDraft(null); playNotificationSound('cash'); toast(L('تم إرسال الحجز للمدير!', 'Order sent to Manager!', lang)); onBooked(bkRef);
 } catch (err) {
-if (resDed && currentCustomer) sb.rpc('adjust_customer_booking_resources', { p_phone: currentCustomer.phone, p_wal_delta: walDed, p_ps5_delta: (dType === 'PS5' && payMethod === 'prepaid_hours') ? prepUse : 0, p_ps4_delta: (dType === 'PS4' && payMethod === 'prepaid_hours') ? prepUse : 0, p_reason: "استرجاع فشل AI", p_date: getCairoDateStr(), p_time: getCairoTimeStr() }).catch(() => {});
+if (resDed && currentCustomer) sb.rpc('adjust_customer_booking_resources', { p_phone: currentCustomer.phone, p_wal_delta: walDed, p_ps5_delta: (effDType === 'PS5' && payMethod === 'prepaid_hours') ? prepUse : 0, p_ps4_delta: (effDType === 'PS4' && payMethod === 'prepaid_hours') ? prepUse : 0, p_reason: "استرجاع فشل AI", p_date: getCairoDateStr(), p_time: getCairoTimeStr() }).catch(() => {});
 showAlert(err?.message || 'Error');
 } finally { setBusy(false); }
 };
 return (
 <div className="p-2.5 bg-amber-500/15 border border-amber-500 rounded-2xl space-y-1.5 text-[10px]">
-<div className="flex justify-between"><strong className="text-amber-300">🎮 {devSum} — {totalCost} {L('ج', 'EGP', lang)}</strong><button type="button" onClick={() => setDraft(null)} className="text-rose-400">✕</button></div>
-<div className="text-white">{draft.date} • {formatTime12(draft.time, lang)}</div>
+<div className="flex justify-between items-center gap-1"><strong className="text-amber-300 truncate">🎮 {devSum} — {totalCost} {L('ج', 'EGP', lang)}</strong><div className="flex items-center gap-1 shrink-0">{onOpenInPage && <button type="button" onClick={() => onOpenInPage({ bType, matchedOffer, matchedBundle, matchedPack, dType: effDType, mode: effMode, dur: effDur, date: bDate, time: bTime, name, phone })} className="px-1.5 py-0.5 bg-neutral-900 text-cyan-300 rounded font-bold">{L('صفحة ↗', 'Page ↗', lang)}</button>}<button type="button" onClick={() => setDraft(null)} className="text-rose-400 px-1">✕</button></div></div>
+<select value={bType} onChange={e => setBType(e.target.value)} className="w-full bg-neutral-950 p-1 rounded-lg text-cyan-300 font-bold"><option value="normal">{L('🎮 حجز شاشة عادي', '🎮 Normal Booking', lang)}</option>{activeOffers.length > 0 && <option value="offer">{L('🔥 حجز عرض حصري', '🔥 Exclusive Offer', lang)} ({activeOffers.length})</option>}<option value="bundle">{L('🎁 باقة توفيرية', '🎁 Saver Bundle', lang)}</option><option value="monthly_pack">{L('⏳ باقة ساعات شهرية', '⏳ Monthly Pack', lang)}</option><option value="party">{L('🎉 حفلة الصالة كاملة', '🎉 Full Lounge Party', lang)}</option></select>
+{bType === 'offer' && <select value={matchedOffer?.id || ''} onChange={e => setSelOfferId(e.target.value)} className="w-full bg-neutral-950 p-1 rounded-lg text-amber-300 font-bold">{activeOffers.length === 0 ? <option value="">{L('لا توجد عروض نشطة', 'No active offers', lang)}</option> : activeOffers.map(o => <option key={o.id} value={o.id}>{(lang === 'en' ? (o.title_en || o.titleEn || o.title) : o.title)} ({o.price}{L('ج', ' EGP', lang)})</option>)}</select>}
+{bType === 'bundle' && <div className="grid grid-cols-3 gap-1"><select value={matchedBundle?.id || ''} onChange={e => setSelBundleId(e.target.value)} className="col-span-2 bg-neutral-950 p-1 rounded-lg text-amber-300 font-bold">{activeBundles.map(b => <option key={b.id} value={b.id}>{lang === 'en' ? (b.name_en || b.nameEn || b.name) : b.name}</option>)}</select><select value={dType} onChange={e => setDType(e.target.value)} className="bg-neutral-950 p-1 rounded-lg text-white font-bold"><option value="PS5">PS5</option><option value="PS4">PS4</option></select></div>}
+{bType === 'monthly_pack' && <select value={matchedPack?.id || ''} onChange={e => setSelPackId(e.target.value)} className="w-full bg-neutral-950 p-1 rounded-lg text-purple-300 font-bold">{activePacks.map(m => <option key={m.id} value={m.id}>{(lang === 'en' ? (m.name_en || m.nameEn || m.name) : m.name)} — {m.price}{L('ج', ' EGP', lang)}</option>)}</select>}
+{bType === 'normal' && <div className="grid grid-cols-3 gap-1"><select value={dType} onChange={e => setDType(e.target.value)} className="bg-neutral-950 p-1 rounded-lg text-white font-bold"><option value="PS5">PS5</option><option value="PS4">PS4</option></select><select value={mode} onChange={e => setMode(e.target.value)} className="bg-neutral-950 p-1 rounded-lg text-amber-300 font-bold"><option value="single">{L('فردي', 'Solo', lang)}</option><option value="multi">{L('ملتي', 'Multi', lang)}</option></select><select value={dur} onChange={e => setDur(Number(e.target.value))} className="bg-neutral-950 p-1 rounded-lg text-emerald-300 font-mono">{DURATION_OPTIONS.map(o => <option key={o.mins} value={o.mins}>{lang === 'en' ? o.labelEn : o.label}</option>)}</select></div>}
+{bType !== 'monthly_pack' && <div className="grid grid-cols-2 gap-1"><input type="date" min={getCairoDateStr()} value={bDate} onChange={e => setBDate(e.target.value)} className="bg-neutral-950 p-1 rounded-lg text-white font-mono" /><input type="time" value={bTime} onChange={e => setBTime(e.target.value)} className="bg-neutral-950 p-1 rounded-lg text-white font-mono" /></div>}
 <div className="grid grid-cols-2 gap-1"><input value={name} onChange={e => setName(e.target.value)} placeholder={L('الاسم ثنائي', 'Full Name', lang)} className="bg-neutral-950 p-1.5 rounded-lg text-white" /><input value={phone} readOnly={!!currentCustomer} onChange={e => setPhone(e.target.value)} placeholder="01xxxxxxxxx" className="bg-neutral-950 p-1.5 rounded-lg text-white font-mono" /></div>
 <select value={payMethod} onChange={e => setPayMethod(e.target.value)} className="w-full bg-neutral-950 p-1.5 rounded-lg text-amber-300 font-bold"><option value="cash_full">{L('تحويل محفظة إلكترونية', 'E-Wallet Transfer', lang)}</option>{cWal >= totalCost && <option value="wallet_full">{L('رصيد التطبيق', 'App Wallet', lang)} ({cWal})</option>}{cWal > 0 && totalCost >= 2 && <option value="hybrid">{L('هجين (رصيد + تحويل)', 'Hybrid', lang)}</option>}{prepUse > 0 && <option value="prepaid_hours">{L('ساعات الباقة الشهرية', 'Monthly Hours', lang)} (-{prepUse}h)</option>}</select>
 {payMethod === 'hybrid' && <div className="flex items-center gap-1.5"><span className="text-cyan-300">{L('من المحفظة:', 'Wallet:', lang)}</span><input type="number" min={1} max={Math.max(1, Math.min(cWal, totalCost - 1))} value={walDed} onChange={e => setHybridWal(Number(e.target.value))} className="w-16 bg-neutral-950 p-1 rounded text-center text-amber-400 font-mono" /><span className="text-white">{L('تحويل:', 'Cash:', lang)} {remCash}</span></div>}
-{remCash > 0 && <div className="space-y-1"><div className="flex gap-1 overflow-x-auto no-scrollbar">{walletMap.map(w => <button key={w.id} type="button" onClick={() => setWType(w.id)} className={"px-2 py-1 rounded text-[9px] font-bold shrink-0 " + (w.id === wType ? 'bg-amber-500 text-black' : 'bg-neutral-950 text-neutral-300')}>{w.name}</button>)}</div><div className="text-center font-mono text-amber-300 bg-neutral-950 p-1 rounded">{L('حول ', 'Send ', lang)}{remCash} → <strong>{walletMap.find(w => w.id === wType)?.num}</strong></div><div className="grid grid-cols-2 gap-1"><input value={senderPh} onChange={e => setSenderPh(e.target.value)} placeholder={L('رقم/حساب المحول', 'Sender', lang)} className="bg-neutral-950 p-1.5 rounded text-white font-mono" /><input value={senderNm} onChange={e => setSenderNm(e.target.value)} placeholder={L('باسم مين', 'Sender Name', lang)} className="bg-neutral-950 p-1.5 rounded text-white" /></div><FilePickerButton onPick={(p, h) => { setRecImg(p); setRecHash(h || ''); }} bucket="twix-private" folder={"receipts/" + (validateEgyptianPhone(phone) ? phone.trim() : (currentCustomer?.phone || 'guest'))} label={recImg ? L('✓ تم السكرين (تغيير)', '✓ Receipt Attached', lang) : L('📸 إرفاق السكرين *', '📸 Attach Receipt *', lang)} className="w-full py-1.5 bg-neutral-950 border border-emerald-500/40 text-emerald-300 font-bold rounded-lg" /></div>}
+{remCash > 0 && <div className="space-y-1"><div className="flex gap-1 overflow-x-auto no-scrollbar">{walletMap.map(w => <button key={w.id} type="button" onClick={() => setWType(w.id)} className={"px-2 py-1 rounded text-[9px] font-bold shrink-0 " + (w.id === wType ? 'bg-amber-500 text-black' : 'bg-neutral-950 text-neutral-300')}>{w.name}</button>)}</div><div className="text-center font-mono text-amber-300 bg-neutral-950 p-1 rounded">{L('حول ', 'Send ', lang)}{remCash} → <strong>{walletMap.find(w => w.id === wType)?.num}</strong></div><div className="grid grid-cols-2 gap-1"><input value={senderPh} onChange={e => setSenderPh(e.target.value)} placeholder={L('رقم/حساب المحول', 'Sender', lang)} className="bg-neutral-950 p-1.5 rounded text-white font-mono" /><input value={senderNm} onChange={e => setSenderNm(e.target.value)} placeholder={L('باسم مين', 'Sender Name', lang)} className="bg-neutral-950 p-1.5 rounded text-white" /></div>{recImg && <div className="bg-neutral-950 p-1.5 rounded-xl border border-emerald-500/40 text-center space-y-1">{recPreview ? <img src={recPreview} alt="Receipt" className="max-h-28 mx-auto rounded-lg object-contain" /> : <PrivateImg src={recImg} phone={validateEgyptianPhone(phone) ? phone.trim() : (currentCustomer?.phone || 'guest')} className="max-h-28 mx-auto rounded-lg object-contain" />}<div className="flex justify-between items-center text-[9px] text-emerald-300 px-1"><span>👁️ {L('راجع الصورة المرفقة قبل الإرسال', 'Preview — check photo before sending', lang)}</span><button type="button" onClick={() => { setRecImg(null); setRecHash(''); setRecPreview(''); }} className="text-rose-400 font-black">🗑️ {L('حذف', 'Remove', lang)}</button></div></div>}<FilePickerButton onPick={(p, h, prev) => { setRecImg(p); setRecHash(h || ''); if (prev) setRecPreview(prev); }} bucket="twix-private" folder={"receipts/" + (validateEgyptianPhone(phone) ? phone.trim() : (currentCustomer?.phone || 'guest'))} label={recImg ? L('🔄 تغيير السكرين شوت', '🔄 Change Screenshot', lang) : L('📸 إرفاق السكرين *', '📸 Attach Receipt *', lang)} className="w-full py-1.5 bg-neutral-950 border border-emerald-500/40 text-emerald-300 font-bold rounded-lg" /></div>}
 <button disabled={busy} type="button" onClick={submitAIOrder} className="w-full py-2 bg-emerald-500 text-black font-black rounded-xl">{busy ? '⏳...' : L('إتمام وإرسال الحجز للمدير 🚀', 'Submit Booking to Manager 🚀', lang)}</button>
 </div>
 );
-                                                                                                                                                                                                                                                                                                                                               }
+  }                                                                                                                                                                                                                                                                                                                                       
   function GamingAIAssistant({ config, pricing, devices, snacksMenu, offers, tournaments, currentCustomer, myBookings, myGifts, aiBookingDraft, setAiBookingDraft, navigate, lang, bundles = DEFAULT_BUNDLES, monthlyPacks = DEFAULT_MONTHLY_PACKS, liveSessions = [], missions = DEFAULT_MISSIONS, matches = [], challenges = [] }) {
 const [panelMode, setPanelMode] = useState(null); const [guideTab, setGuideTab] = useState('fifa'); const [miniBar, setMiniBar] = useState(false);
 const { showDoubleConfirm } = useTwixUI();
