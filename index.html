@@ -841,12 +841,16 @@ const inner = (p.reply && typeof p.reply === 'object') ? p.reply : (typeof p.rep
 if (!inner || typeof inner !== 'object') break;
 p = { ...p, ...inner, actionPage: inner.actionPage || p.actionPage, bookingDraft: inner.bookingDraft || p.bookingDraft };
 }
+const isCasual = /^(عامل|ازيك|اخبار|كويس|تمام|سلام|اهلا|مرحبا|صباح|مساء|رد عليا|انت كويس|شكراً|شكرا|تسلم|hi|hello|hey|how are|thanks)/i.test(q) && !/احجز|حجز|عرض|باقة|حفلة|ماتش|توقع|تحدي|book|offer|bundle|party/i.test(q);
 const rawRep = p.reply ?? p.text ?? p.message;
 const rep = (typeof rawRep === 'string' && rawRep.trim()) ? rawRep : offlineFallbackReply(q).text;
 const actP = typeof p.actionPage === 'string' ? p.actionPage.replace(/^#/, '') : null;
-const drf = p.bookingDraft && typeof p.bookingDraft === 'object' ? p.bookingDraft : null;
-pushMsg({ sender: 'ai', text: rep, actionPage: actP || detectPage(rep) });
-if (drf && (drf.date || drf.bookingType)) setAiBookingDraft({ ...drf, date: drf.date || getCairoDateStr(), time: drf.time || '19:00' });
+let drf = (!isCasual && p.bookingDraft && typeof p.bookingDraft === 'object') ? p.bookingDraft : null;
+if (!drf && !isCasual && /احجز|عايز|هات/.test(q) && /عرض|offer/i.test(q)) { const ao = (offers || []).find(o => o.active !== false && (!(o.expires_at || o.expiresAt) || Number(o.expires_at || o.expiresAt) > Date.now())); if (ao) drf = { bookingType: 'offer', offerId: ao.id, offerTitle: ao.title, date: getCairoDateStr(), time: '19:00' }; }
+const normDrf = (drf && (drf.date || drf.bookingType || drf.offerId || drf.offerTitle || drf.bundleId || drf.bundleName || drf.packId || drf.packName)) ? { ...drf, date: drf.date || getCairoDateStr(), time: drf.time || '19:00' } : null;
+const finalPage = isCasual ? null : (actP || detectPage(q, rep));
+pushMsg({ sender: 'ai', text: rep, actionPage: finalPage, draftSnapshot: normDrf });
+if (normDrf) setAiBookingDraft(normDrf);  
 }
 } catch { pushMsg({ sender: 'ai', ...offlineFallbackReply(q) }); } finally { setIsLoading(false); }
 };
