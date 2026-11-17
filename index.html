@@ -810,7 +810,7 @@ p_reason: "حجز AI", p_date: getCairoDateStr(), p_time: getCairoTimeStr()
 }
 const bkId = "bk-ai-" + Date.now(), bkRef = (bType === 'party' ? 'TX-PARTY-' : (matchedPack ? 'TX-PACK-' : 'TX-AI-')) + Math.floor(10000 + Math.random() * 90000);
 const { error: aiBkErr } = await sb.from('bookings').insert({
-id: bkId, ref: bkRef, customer_name: nm, phone: ph, whatsapp_phone: currentCustomer?.whatsapp_phone || currentCustomer?.whatsappPhone || ph,
+id: bkId, ref: bkRef, customer_name: nm, phone: ph, whatsapp_phone: currentCustomer?.whatsapp_phone || currentCustomer?.whatsapp_phone || currentCustomer?.whatsappPhone || ph,
 date: draft.date, time: draft.time, duration: dur, is_party: bType === 'party', is_pack_order: bType === 'monthly_pack' && !!matchedPack,
 pack_id: matchedPack?.id || null, pack_hours: matchedPack?.hours || null, pack_device_type: matchedPack?.deviceType || null, pack_valid_days: matchedPack?.validDays || 30,
 booked_devices: reqDevs, assigned_device_ids: assignedIds, offer_id: matchedOffer?.id || null, offer_title: matchedOffer?.title || null,
