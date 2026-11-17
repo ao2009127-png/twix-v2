@@ -2922,8 +2922,10 @@ const executeAIActions = async (actions = []) => {
 const res = [], { todayStr, activeShiftKey, adminShift, config, pricing, devices, snacksMenu, allCustomers, allBookings, sessions, offers, coupons, tournaments, matches, debts, walletRequests = [], allGifts = [], inLoungeRequests = [], isMaster, handlers } = execCtx;
 const findC = (p) => { const ph = String(p.phone || p.customerPhone || '').replace(/^\+2/, '').trim(); return (ph && allCustomers.find(c => c.phone === ph)) || (p.customerName && allCustomers.find(c => (c.name || '').includes(p.customerName.trim()))) || null; };
 const findB = (p) => allBookings.find(b => b.id === p.bookingId || b.ref === p.ref || (p.phone && b.phone === p.phone && ['awaiting_admin_approval', 'pending_cancel_approval', 'confirmed'].includes(b.status)));
+const SHIFT_ALLOWED = new Set(['CREATE_CUSTOMER', 'APPROVE_CUSTOMER', 'CASH_TOPUP', 'CREATE_BOOKING', 'CONFIRM_BOOKING', 'CHECKIN_BOOKING', 'COMPENSATE_NO_SHOW', 'REJECT_BOOKING', 'CANCEL_BOOKING', 'CONTROL_TIMER', 'START_WALKIN_SESSION', 'TOGGLE_DEVICE_MAINTENANCE', 'APPROVE_WALLET_REQUEST', 'REJECT_WALLET_REQUEST', 'ADD_EXPENSE', 'ADD_DEBT', 'PAY_DEBT', 'RESOLVE_TABLE_REQUEST', 'SEND_DIRECT_CHAT']);
 for (const act of actions) {
 const t = act?.type, p = act?.payload || {};
+if (aiRole !== 'master' && !SHIFT_ALLOWED.has(t)) { res.push('🔒 الأمر (' + t + ') متاح للمالك فقط!'); continue; }
 try {
 if (t === 'CREATE_CUSTOMER') {
 const nm = String(p.name || p.customerName || '').trim(), ph = String(p.phone || '').replace(/^\+2/, '').trim(), wa = String(p.whatsappPhone || ph).replace(/^\+2/, '').trim(), ps = String(p.password || '123456').trim(), bl = Number(p.initialBalance ?? p.balance ?? 0);
