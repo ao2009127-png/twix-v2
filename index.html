@@ -740,7 +740,20 @@ try {
 const res = await fetch(AI_WORKER_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: q, history: hist, imageBase64: imgSend, audioBase64, publicContext, customerContext, allowPersonalChat: true, strictAdminIsolation: true, lang }) });
 const d = await res.json().catch(() => ({}));
 if (!res.ok) pushMsg({ sender: 'ai', ...offlineFallbackReply(q) });
-else { const rep = d?.reply || offlineFallbackReply(q).text; pushMsg({ sender: 'ai', text: rep, actionPage: d?.actionPage || detectPage(rep) }); if (d?.bookingDraft && (d.bookingDraft.date || d.bookingDraft.bookingType)) setAiBookingDraft({ date: getCairoDateStr(), time: '19:00', ...d.bookingDraft }); }
+else {
+let p = d && typeof d === 'object' ? { ...d } : {};
+for (let k = 0; k < 3; k++) {
+const inner = (p.reply && typeof p.reply === 'object') ? p.reply : (typeof p.reply === 'string' && p.reply.trim().startsWith('{') ? (() => { try { return JSON.parse(p.reply); } catch { return null; } })() : null);
+if (!inner || typeof inner !== 'object') break;
+p = { ...p, ...inner, actionPage: inner.actionPage || p.actionPage, bookingDraft: inner.bookingDraft || p.bookingDraft };
+}
+const rawRep = p.reply ?? p.text ?? p.message;
+const rep = (typeof rawRep === 'string' && rawRep.trim()) ? rawRep : offlineFallbackReply(q).text;
+const actP = typeof p.actionPage === 'string' ? p.actionPage.replace(/^#/, '') : null;
+const drf = p.bookingDraft && typeof p.bookingDraft === 'object' ? p.bookingDraft : null;
+pushMsg({ sender: 'ai', text: rep, actionPage: actP || detectPage(rep) });
+if (drf && (drf.date || drf.bookingType)) setAiBookingDraft({ ...drf, date: drf.date || getCairoDateStr(), time: drf.time || '19:00' });
+}
 } catch { pushMsg({ sender: 'ai', ...offlineFallbackReply(q) }); } finally { setIsLoading(false); }
 };
 sendRef.current = sendToAI;
