@@ -1560,129 +1560,157 @@ return (
   }
   function SquadCallRoom({ activeCode, squadData, myKey, myName, myRole, groupMuted, turnConfig, lang }) {
 const { showAlert, toast } = useTwixUI();
-const [callState, setCallState] = useState(null); const [joined, setJoined] = useState(false); const [permModal, setPermModal] = useState(null);
-const [muted, setMuted] = useState(false); const [camOff, setCamOff] = useState(false); const [facing, setFacing] = useState('user');
-const [sharing, setSharing] = useState(false); const [remoteStreams, setRemoteStreams] = useState({});
-const localVidRef = useRef(null); const localStreamRef = useRef(null); const peersRef = useRef({}); const ringRef = useRef(null); const seenSigRef = useRef({});
-const joinedRef = useRef(false); joinedRef.current = joined; const callSidRef = useRef('');
-const isMobileDevice = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') || !navigator.mediaDevices?.getDisplayMedia;
+const [callState, setCallState] = useState(null), [joined, setJoined] = useState(false);
+const [muted, setMuted] = useState(false), [camOff, setCamOff] = useState(false), [facing, setFacing] = useState('user');
+const [sharing, setSharing] = useState(false), [remoteStreams, setRemoteStreams] = useState({});
+const [speakingMap, setSpeakingMap] = useState({});
+const localVidRef = useRef(null), localStreamRef = useRef(null), peersRef = useRef({});
+const ringRef = useRef(null), audioMonRef = useRef(null), joinedRef = useRef(false);
+joinedRef.current = joined;
+
 const cleanupLocal = () => {
-Object.values(peersRef.current).forEach(pc => { try { pc.close(); } catch {} }); peersRef.current = {}; setRemoteStreams({});
-try { localStreamRef.current?.getTracks().forEach(t => t.stop()); } catch {} localStreamRef.current = null; setJoined(false); setSharing(false);
+Object.values(peersRef.current).forEach(pc => { try { pc.close(); } catch {} });
+peersRef.current = {}; setRemoteStreams({});
+try { audioMonRef.current?.close(); } catch {}
+try { localStreamRef.current?.getTracks().forEach(t => t.stop()); } catch {}
+localStreamRef.current = null; setJoined(false); setSharing(false); setSpeakingMap({});
 };
-const syncCall = async (action, mode = 'video', sid = '') => {
+
+const syncCall = async (action, mode = 'video') => {
 if (!sb || !activeCode) return null;
-const { data } = await sb.rpc('sync_squad_call_participant', { p_code: activeCode, p_action: action, p_key: myKey, p_name: myName, p_mode: mode, p_sid: sid });
+const { data } = await sb.rpc('sync_squad_call_participant', { p_code: activeCode, p_action: action, p_key: myKey, p_name: myName, p_mode: mode, p_sid: 'live' });
 return data || null;
 };
+
 useEffect(() => {
 const onExit = () => { if (joinedRef.current) syncCall('leave'); };
 window.addEventListener('beforeunload', onExit); window.addEventListener('pagehide', onExit);
 return () => { window.removeEventListener('beforeunload', onExit); window.removeEventListener('pagehide', onExit); clearInterval(ringRef.current); if (joinedRef.current) syncCall('leave'); cleanupLocal(); };
 }, [activeCode]);
+
 useEffect(() => {
 if (!activeCode || !sb) return;
 const loadCall = async () => {
 const { data } = await sb.from('squad_calls').select('*').eq('squad_code', activeCode).maybeSingle();
-const parts = data?.participants || [];
 setCallState(data || null);
-if (data?.call_session_id) callSidRef.current = data.call_session_id;
+const parts = data?.participants || [];
 clearInterval(ringRef.current);
 if (data?.active && parts.length > 0 && !joinedRef.current && !groupMuted) {
-playNotificationSound('alarm'); triggerBrowserNotification("📞 " + (squadData.squad_name || activeCode), (data.starter_name || data.starterName) + L(" يرن عليكم الآن!", " is calling!", lang));
-ringRef.current = setInterval(() => playNotificationSound('countdown'), 3200);
+playNotificationSound('alarm');
+ringRef.current = setInterval(() => playNotificationSound('countdown'), 3500);
 }
-if (!data?.active && joinedRef.current) { cleanupLocal(); toast(L('انتهت المكالمة.', 'Call ended.', lang)); }
+if ((!data?.active || !parts.length) && joinedRef.current) { cleanupLocal(); toast(L('انتهت المكالمة.', 'Call ended.', lang)); }
 };
 loadCall();
-const ch = sb.channel('sq-call-' + activeCode).on('postgres_changes', { event: '*', schema: 'public', table: 'squad_calls', filter: 'squad_code=eq.' + activeCode }, () => loadCall()).subscribe();
+const ch = sb.channel('sq-call-realtime-' + activeCode).on('postgres_changes', { event: '*', schema: 'public', table: 'squad_calls', filter: 'squad_code=eq.' + activeCode }, () => loadCall()).subscribe();
 return () => { sb.removeChannel(ch); };
 }, [activeCode, groupMuted]);
-const getIceServers = async () => {
-const base = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
-if (turnConfig?.urls) base.push(turnConfig);
-try {
-const ctrl = new AbortController(); setTimeout(() => ctrl.abort(), 2000);
-const r = await fetch(AI_WORKER_URL + '/turn-credentials', { signal: ctrl.signal });
-if (r.ok) { const d = await r.json(); if (Array.isArray(d?.iceServers)) return [...base, ...d.iceServers]; }
-} catch {}
-return base;
-};
-const sendSig = (toKey, type, data) => sb && sb.from('squad_call_signals').insert({ squad_code: activeCode, call_session_id: callSidRef.current || 'live', from_key: myKey, to_key: toKey, type, data }).catch(() => {});
-const makePeer = async (peerKey, initiator) => {
+
+const getIce = () => [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }];
+const sendSig = (toK, type, data) => sb && sb.from('squad_call_signals').insert({ squad_code: activeCode, call_session_id: 'live', from_key: myKey, to_key: toK, type, data }).catch(() => {});
+
+const makePeer = async (peerKey, isInitiator) => {
 if (peersRef.current[peerKey]) return peersRef.current[peerKey];
-const iceServers = await getIceServers();
-if (peersRef.current[peerKey]) return peersRef.current[peerKey];
-const pc = new RTCPeerConnection({ iceServers }); peersRef.current[peerKey] = pc;
-localStreamRef.current?.getTracks().forEach(t => pc.addTrack(t, localStreamRef.current));
+const pc = new RTCPeerConnection({ iceServers: getIce() });
+peersRef.current[peerKey] = pc;
+if (localStreamRef.current) localStreamRef.current.getTracks().forEach(t => pc.addTrack(t, localStreamRef.current));
 pc.onicecandidate = (e) => { if (e.candidate) sendSig(peerKey, 'ice', e.candidate.toJSON()); };
 pc.ontrack = (e) => { if (e.streams?.[0]) setRemoteStreams(p => ({ ...p, [peerKey]: e.streams[0] })); };
-if (initiator) pc.createOffer().then(o => pc.setLocalDescription(o)).then(() => sendSig(peerKey, 'offer', pc.localDescription.toJSON())).catch(() => {});
+if (isInitiator) {
+try { const off = await pc.createOffer(); await pc.setLocalDescription(off); sendSig(peerKey, 'offer', off); } catch {}
+}
 return pc;
 };
+
 useEffect(() => {
 if (!joined || !activeCode || !sb) return;
 const parts = (callState?.participants || []).filter(p => p.key !== myKey);
 parts.forEach(p => { if (!peersRef.current[p.key] && myKey > p.key) makePeer(p.key, true); });
-Object.keys(peersRef.current).forEach(pk => { if (!parts.some(p => p.key === pk)) { try { peersRef.current[pk].close(); } catch {} delete peersRef.current[pk]; setRemoteStreams(prev => { const n = { ...prev }; delete n[pk]; return n; }); } });
-const pollSignals = async () => {
+const poll = async () => {
 const { data } = await sb.from('squad_call_signals').select('*').eq('squad_code', activeCode).eq('to_key', myKey);
-for (const msg of (data || [])) {
-if (seenSigRef.current[msg.id]) continue; seenSigRef.current[msg.id] = true;
-if (callSidRef.current && msg.call_session_id && msg.call_session_id !== callSidRef.current) continue;
-const pc = await makePeer(msg.from_key, false);
+for (const s of (data || [])) {
+const pc = await makePeer(s.from_key, false);
 try {
-if (msg.type === 'offer') { await pc.setRemoteDescription(new RTCSessionDescription(msg.data)); const ans = await pc.createAnswer(); await pc.setLocalDescription(ans); sendSig(msg.from_key, 'answer', pc.localDescription.toJSON()); }
-else if (msg.type === 'answer' && !pc.currentRemoteDescription) await pc.setRemoteDescription(new RTCSessionDescription(msg.data));
-else if (msg.type === 'ice') await pc.addIceCandidate(new RTCIceCandidate(msg.data));
+if (s.type === 'offer') { await pc.setRemoteDescription(new RTCSessionDescription(s.data)); const ans = await pc.createAnswer(); await pc.setLocalDescription(ans); sendSig(s.from_key, 'answer', ans); }
+else if (s.type === 'answer' && !pc.currentRemoteDescription) await pc.setRemoteDescription(new RTCSessionDescription(s.data));
+else if (s.type === 'ice') await pc.addIceCandidate(new RTCIceCandidate(s.data));
 } catch {}
-sb.from('squad_call_signals').delete().eq('id', msg.id).catch(() => {});
+sb.from('squad_call_signals').delete().eq('id', s.id).catch(() => {});
 }
 };
-pollSignals();
-const ch = sb.channel('sq-sig-' + activeCode + '-' + myKey).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'squad_call_signals', filter: 'squad_code=eq.' + activeCode }, () => pollSignals()).subscribe();
+poll();
+const ch = sb.channel('sq-sig-' + activeCode + '-' + myKey).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'squad_call_signals', filter: 'squad_code=eq.' + activeCode }, () => poll()).subscribe();
 return () => { sb.removeChannel(ch); };
 }, [joined, activeCode, callState?.participants?.length]);
+
+const monitorAudio = (stream) => {
+try {
+const ctx = new (window.AudioContext || window.webkitAudioContext)();
+const src = ctx.createMediaStreamSource(stream), anal = ctx.createAnalyser();
+anal.fftSize = 256; src.connect(anal); audioMonRef.current = ctx;
+const buf = new Uint8Array(anal.frequencyBinCount);
+const check = () => {
+if (!joinedRef.current) return;
+anal.getByteFrequencyData(buf);
+const avg = buf.reduce((a, b) => a + b, 0) / buf.length;
+setSpeakingMap(p => ({ ...p, [myKey]: avg > 20 }));
+requestAnimationFrame(check);
+};
+check();
+} catch {}
+};
+
 const launchMedia = async (mode) => {
-setPermModal(null); if (!navigator.mediaDevices?.getUserMedia || !sb) return showAlert(L('المتصفح لا يدعم المكالمات.', 'Browser lacks WebRTC media.', lang));
+if (!navigator.mediaDevices?.getUserMedia) return showAlert(L('⚠️ افتح الموقع برابط آمن (HTTPS) لسماح الكاميرا والميكروفون.', 'Use HTTPS for Camera & Mic permissions.', lang));
 try {
 const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: mode === 'video' ? { facingMode: facing } : false });
 localStreamRef.current = stream; setCamOff(mode !== 'video'); setMuted(false); setJoined(true);
 setTimeout(() => { if (localVidRef.current) localVidRef.current.srcObject = stream; }, 100);
-const sid = "cs-" + Date.now() + "-" + Math.random().toString(36).slice(2, 5);
-const res = await syncCall('join', mode, sid);
-if (res?.call_session_id) callSidRef.current = res.call_session_id;
-} catch { showAlert(L('⚠️ لم نتمكن من فتح الكاميرا/الميكروفون! فعّل الإذن من القفل 🔒 بجانب الرابط.', '⚠️ Cannot access Camera/Mic! Allow permissions from 🔒 next to the URL.', lang)); }
+monitorAudio(stream);
+await syncCall('join', mode);
+} catch { showAlert(L('⚠️ اسمح بصلاحية المايك/الكاميرا من إعدادات المتصفح أولاً.', 'Allow Mic/Cam permission from browser settings.', lang)); }
 };
-const toggleScreenShare = async () => {
-if (isMobileDevice) return;
-try {
-if (!sharing) {
-const scr = await navigator.mediaDevices.getDisplayMedia({ video: true }), vt = scr.getVideoTracks()[0];
-Object.values(peersRef.current).forEach(pc => { const snd = pc.getSenders().find(s => s.track?.kind === 'video'); if (snd) snd.replaceTrack(vt); });
-if (localVidRef.current) localVidRef.current.srcObject = scr; setSharing(true);
-vt.onended = () => toggleScreenShare();
-} else {
-const cam = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing } }), vt = cam.getVideoTracks()[0];
-Object.values(peersRef.current).forEach(pc => { const snd = pc.getSenders().find(s => s.track?.kind === 'video'); if (snd) snd.replaceTrack(vt); });
-if (localVidRef.current) localVidRef.current.srcObject = localStreamRef.current; setSharing(false);
-}
-} catch {}
-};
-const flipCam = async () => {
-const nxt = facing === 'user' ? 'environment' : 'user'; setFacing(nxt);
-try { const cam = await navigator.mediaDevices.getUserMedia({ video: { facingMode: nxt } }), vt = cam.getVideoTracks()[0]; localStreamRef.current?.getVideoTracks().forEach(t => { t.stop(); localStreamRef.current.removeTrack(t); }); localStreamRef.current?.addTrack(vt); Object.values(peersRef.current).forEach(pc => { const s = pc.getSenders().find(x => x.track?.kind === 'video'); if (s) s.replaceTrack(vt); }); if (localVidRef.current) localVidRef.current.srcObject = localStreamRef.current; } catch {}
-};
-const leaveCall = async (endForAll = false) => { await syncCall(endForAll ? 'end_all' : 'leave'); cleanupLocal(); };
+
+const leaveCall = async (endAll = false) => { await syncCall(endAll ? 'end_all' : 'leave'); cleanupLocal(); };
+const callParts = callState?.participants || [];
+
 return (
 <div className="space-y-2 text-xs">
-<div className="flex gap-1.5"><button type="button" onClick={() => setPermModal('audio')} className="px-2.5 py-1.5 bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-black rounded-xl">📞 {L('مكالمة صوت', 'Voice Call', lang)}</button><button type="button" onClick={() => setPermModal('video')} className="px-2.5 py-1.5 bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 font-black rounded-xl">📹 {L('فيديو شلة', 'Video Call', lang)}</button></div>
-{callState?.active && (callState.participants || []).length > 0 && !joined && <div className="p-3 bg-emerald-500/20 border-2 border-emerald-500 rounded-2xl flex justify-between items-center animate-pulse"><div><strong className="text-emerald-200 block">🔔 {L('مكالمة جارية في الشلة!', 'Incoming Squad Call!', lang)}</strong><span className="text-[10px] text-white">{callState.starter_name || callState.starterName} ({(callState.participants || []).length})</span></div><button onClick={() => setPermModal(callState.mode || 'video')} className="px-3.5 py-2 bg-emerald-500 text-black font-black rounded-xl">{L('انضمام 📞', 'Join 📞', lang)}</button></div>}
-{permModal && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"><div className="bg-neutral-900 border-2 border-amber-500 rounded-3xl p-5 max-w-xs w-full space-y-3 text-center"><div className="text-3xl">🎙️📷</div><strong className="text-amber-400 text-sm block">{L('تفعيل صلاحيات الكاميرا والميكروفون', 'Enable Camera & Microphone', lang)}</strong><p className="text-neutral-300 text-[11px]">{L('عشان المكالمة تشتغل مع صحابك، وافق على إذن الكاميرا والمايك من المتصفح.', 'Please allow Camera & Microphone permissions when prompted.', lang)}</p><div className="flex gap-2"><button onClick={() => setPermModal(null)} className="flex-1 py-2 bg-neutral-800 rounded-xl">{L('إلغاء', 'Cancel', lang)}</button><button onClick={() => launchMedia(permModal)} className="flex-1 py-2 bg-emerald-500 text-black font-black rounded-xl">{L('سماح وبدء 📞', 'Allow & Start 📞', lang)}</button></div></div></div>}
-{joined && <div className="p-3 bg-neutral-950 border-2 border-emerald-500/60 rounded-3xl space-y-2"><div className="grid grid-cols-2 sm:grid-cols-3 gap-2"><div className="relative bg-black rounded-2xl overflow-hidden h-28 border border-amber-500/40"><video ref={localVidRef} autoPlay playsInline muted className="w-full h-full object-cover" /><span className="absolute bottom-1 right-1 bg-black/70 px-1.5 rounded text-[9px] text-amber-300">{myName}</span></div>{Object.entries(remoteStreams).map(([k, st]) => <div key={k} className="relative bg-black rounded-2xl overflow-hidden h-28 border border-neutral-800"><video autoPlay playsInline ref={el => { if (el && el.srcObject !== st) el.srcObject = st; }} className="w-full h-full object-cover" /><span className="absolute bottom-1 right-1 bg-black/70 px-1.5 rounded text-[9px] text-white">{(callState?.participants || []).find(p => p.key === k)?.name || k}</span></div>)}</div><div className="flex flex-wrap justify-center gap-1.5"><button onClick={() => { localStreamRef.current?.getAudioTracks().forEach(t => t.enabled = muted); setMuted(!muted); }} className={"px-3 py-1.5 rounded-xl font-bold " + (muted ? 'bg-rose-600 text-white' : 'bg-neutral-800 text-white')}>{muted ? '🔇' : '🎙️'}</button><button onClick={() => { localStreamRef.current?.getVideoTracks().forEach(t => t.enabled = camOff); setCamOff(!camOff); }} className={"px-3 py-1.5 rounded-xl font-bold " + (camOff ? 'bg-rose-600 text-white' : 'bg-neutral-800 text-white')}>{camOff ? '🚫📷' : '📷'}</button><button onClick={flipCam} className="px-3 py-1.5 bg-neutral-800 text-cyan-300 rounded-xl font-bold">🔄</button>{!isMobileDevice && <button onClick={toggleScreenShare} className={"px-3 py-1.5 rounded-xl font-bold " + (sharing ? 'bg-amber-500 text-black' : 'bg-neutral-800 text-amber-300')}>🖥️ {sharing ? L('إيقاف', 'Stop', lang) : L('شاشة', 'Share', lang)}</button>}<button onClick={() => leaveCall(false)} className="px-3 py-1.5 bg-rose-600 text-white font-black rounded-xl">{L('خروج', 'Leave', lang)}</button>{(myRole === 'owner' || myRole === 'admin' || (callState?.starter_key || callState?.starterKey) === myKey) && <button onClick={() => leaveCall(true)} className="px-3 py-1.5 bg-rose-900 text-rose-200 font-black rounded-xl">{L('إنهاء للكل', 'End All', lang)}</button>}</div></div>}
+<div className="flex gap-1.5"><button type="button" onClick={() => launchMedia('audio')} className="px-3 py-1.5 bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-black rounded-xl">📞 {L('مكالمة صوت', 'Voice Call', lang)}</button><button type="button" onClick={() => launchMedia('video')} className="px-3 py-1.5 bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 font-black rounded-xl">📹 {L('فيديو شلة', 'Video Call', lang)}</button></div>
+{callState?.active && callParts.length > 0 && !joined && (
+<div className="p-3 bg-emerald-500/20 border-2 border-emerald-500 rounded-2xl flex justify-between items-center animate-pulse">
+<div><strong className="text-emerald-200 block text-xs">🔔 {L('مكالمة جارية في الشلة الآن!', 'Active Squad Call Now!', lang)}</strong><span className="text-[10px] text-white">{(callState.starter_name || 'صاحبك')} ({callParts.length} {L('منضمين', 'joined', lang)})</span></div>
+<button onClick={() => launchMedia(callState.mode || 'video')} className="px-4 py-2 bg-emerald-500 text-black font-black rounded-xl">{L('انضمام 📞', 'Join 📞', lang)}</button>
+</div>
+)}
+{joined && (
+<div className="p-3 bg-neutral-950 border-2 border-emerald-500/60 rounded-3xl space-y-2">
+<div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+<div className="relative bg-black rounded-2xl overflow-hidden h-28 border border-amber-500/50">
+<video ref={localVidRef} autoPlay playsInline muted className="w-full h-full object-cover" />
+<div className="absolute bottom-1 right-1 flex items-center gap-1 bg-black/80 px-2 py-0.5 rounded-lg"><span className="text-[10px] text-amber-300">{myName.split(' ')[0]}</span>{speakingMap[myKey] && <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping" />}</div>
+</div>
+{Object.entries(remoteStreams).map(([pk, st]) => {
+const pName = callParts.find(x => x.key === pk)?.name || pk;
+return (
+<div key={pk} className="relative bg-black rounded-2xl overflow-hidden h-28 border border-neutral-800">
+<video autoPlay playsInline ref={el => { if (el && el.srcObject !== st) el.srcObject = st; }} className="w-full h-full object-cover" />
+<div className="absolute bottom-1 right-1 flex items-center gap-1 bg-black/80 px-2 py-0.5 rounded-lg"><span className="text-[10px] text-white">{pName.split(' ')[0]}</span>{speakingMap[pk] && <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping" />}</div>
 </div>
 );
-                                                                                   }
+})}
+</div>
+<div className="flex flex-wrap justify-center gap-1.5 pt-1">
+<button onClick={() => { localStreamRef.current?.getAudioTracks().forEach(t => t.enabled = muted); setMuted(!muted); }} className={"px-3 py-1.5 rounded-xl font-bold " + (muted ? 'bg-rose-600 text-white' : 'bg-neutral-800 text-white')}>{muted ? '🔇' : '🎙️'}</button>
+<button onClick={() => { localStreamRef.current?.getVideoTracks().forEach(t => t.enabled = camOff); setCamOff(!camOff); }} className={"px-3 py-1.5 rounded-xl font-bold " + (camOff ? 'bg-rose-600 text-white' : 'bg-neutral-800 text-white')}>{camOff ? '🚫📷' : '📷'}</button>
+<button onClick={() => leaveCall(false)} className="px-3.5 py-1.5 bg-rose-600 text-white font-black rounded-xl">{L('خروج', 'Leave', lang)}</button>
+{(myRole === 'owner' || myRole === 'admin') && <button onClick={() => leaveCall(true)} className="px-3 py-1.5 bg-rose-900 text-rose-200 font-black rounded-xl">{L('إنهاء للكل', 'End All', lang)}</button>}
+</div>
+</div>
+)}
+</div>
+);
+  }
   function SquadChatBox({ activeCode, squadData, saveSquad, myKey, myName, myRole, custSettings, groupMuted, lang }) {
 const { showAlert, showConfirm, toast } = useTwixUI();
 const [msgs, setMsgs] = useState([]); const [text, setText] = useState(''); const [imgPath, setImgPath] = useState(null);
