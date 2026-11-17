@@ -3057,9 +3057,46 @@ if (!adminShift) return;
 const pB = allBookings.filter(b => ['awaiting_admin_approval', 'pending_cancel_approval'].includes(b.status)).length, pT = inLoungeRequests.filter(r => r.status !== 'done' && r.status !== 'rejected').length, pW = walletRequests.filter(w => w.status === 'pending').length, pC = directChats.reduce((s, c) => s + Number(c.unread_for_admin || 0), 0);
 if (seenRef.current && (pB > seenRef.current.pB || pT > seenRef.current.pT || pW > seenRef.current.pW || pC > seenRef.current.pC)) { playNotificationSound('admin_new'); triggerBrowserNotification('🔔 إشعار جديد في TWIX', "حجوزات: " + pB + " | طاولة: " + pT + " | شحن: " + pW + " | شات: " + pC); }
 seenRef.current = { pB, pT, pW, pC };
-allBookings.forEach(b => { if (getBookingTimerInfo(b, now).state === 'ended' && !alarmedRef.current[b.id]) { alarmedRef.current[b.id] = true; playNotificationSound('alarm'); triggerBrowserNotification('⏰ انتهى وقت حجز!', b.ref); } });
-sessions.forEach(s => { const tM = s.target_mins || s.targetMins; if (tM && Math.floor((now - new Date(s.start_time).getTime()) / 1000) >= tM * 60 && !alarmedRef.current[s.id]) { alarmedRef.current[s.id] = true; playNotificationSound('alarm'); triggerBrowserNotification('⏰ انتهى وقت جلسة!', s.dev_name || s.devName); } });
+allBookings.forEach(b => {
+const ti = getBookingTimerInfo(b, now);
+if (ti.state === 'running' && ti.remainingSec <= 300 && ti.remainingSec > 0 && !alarmedRef.current['5m_' + b.id]) { alarmedRef.current['5m_' + b.id] = true; playNotificationSound('countdown'); triggerBrowserNotification('⏳ باقي 5 دقائق على انتهاء حجز!', b.ref + ' — ' + (b.customer_name || '')); toast('⏳ باقي أقل من 5 دقائق لحجز ' + b.ref + '!'); }
+if (ti.state === 'ended' && !alarmedRef.current[b.id]) { alarmedRef.current[b.id] = true; playNotificationSound('alarm'); triggerBrowserNotification('⏰ انتهى وقت حجز!', b.ref); }
+});
+sessions.forEach(s => {
+const tM = s.target_mins || s.targetMins, elS = Math.floor((now - new Date(s.start_time).getTime()) / 1000);
+if (tM && (tM * 60 - elS) <= 300 && (tM * 60 - elS) > 0 && !alarmedRef.current['5m_' + s.id]) { alarmedRef.current['5m_' + s.id] = true; playNotificationSound('countdown'); triggerBrowserNotification('⏳ باقي 5 دقائق على جلسة!', s.dev_name || s.devName); toast('⏳ باقي 5 دقائق على جلسة ' + (s.dev_name || s.devName)); }
+if (tM && elS >= tM * 60 && !alarmedRef.current[s.id]) { alarmedRef.current[s.id] = true; playNotificationSound('alarm'); triggerBrowserNotification('⏰ انتهى وقت جلسة!', s.dev_name || s.devName); }
+});
 }, [now, allBookings, inLoungeRequests, walletRequests, directChats, sessions, adminShift]);
+useEffect(() => {
+if (!adminShift || !aiPilotMode || !sb) return;
+const t = setTimeout(async () => {
+for (const c of allCustomers) {
+if (c.status === 'pending_approval' && !modRef.current['acc_' + c.phone]) {
+modRef.current['acc_' + c.phone] = true;
+if (validateEgyptianPhone(c.phone) && (c.name || '').trim().split(/\s+/).length >= 2 && (c.avatar_url || c.avatarUrl) && !hasLocalProfanity(c.name)) {
+await sb.from('customers').update({ status: 'active' }).eq('phone', c.phone);
+await pushCustomerMeta(c.phone, { notifTitle: '✅ تم تفعيل حسابك!', notifBody: 'أهلاً بك في ' + config.loungeName });
+logSystemEvent('رقابة AI', 'APPROVE_ACCOUNT', c.phone + ' (تفعيل بدون ماديات أو ميلاد)');
+}
+}
+}
+if (!adminSecret) return;
+for (const rv of reviews.filter(x => !x.moderated && !modRef.current['rev_' + x.id]).slice(0, 3)) {
+modRef.current['rev_' + rv.id] = true;
+const r = await fetch(AI_WORKER_URL + '/moderate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ adminSecret, text: rv.comment }) }).then(x => x.json()).catch(() => ({ safe: true }));
+if (r && r.safe === false) { await sb.from('reviews').delete().eq('id', rv.id); logSystemEvent('رقابة AI', 'DEL_UNSAFE_REV', rv.author); }
+else await sb.from('reviews').update({ moderated: true }).eq('id', rv.id);
+}
+for (const m of memories.filter(x => !x.moderated && !modRef.current['mem_' + x.id]).slice(0, 2)) {
+modRef.current['mem_' + m.id] = true;
+const r = await fetch(AI_WORKER_URL + '/moderate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ adminSecret, text: m.caption }) }).then(x => x.json()).catch(() => ({ safe: true }));
+if (r && r.safe === false) { await sb.from('memories').delete().eq('id', m.id); logSystemEvent('رقابة AI', 'DEL_UNSAFE_MEM', m.author); }
+else await sb.from('memories').update({ moderated: true }).eq('id', m.id);
+}
+}, 1500);
+return () => clearTimeout(t);
+}, [adminShift, aiPilotMode, allCustomers, memories, reviews, adminSecret]);
 const handlers = createAdminHandlers({ adminShift, activeShiftKey, todayStr, config, pricing, devices, now });
 const openLazyMedia = async (val, phone = '') => { if (!val && !phone) return; setViewDoc(val ? { type: 'path', path: val, phone } : { type: 'idCard', idCardPhone: phone }); };
 const approveCustomer = async (c) => {
