@@ -2973,7 +2973,7 @@ return res;
 };
 const send = async ({ text = '', audioBase64 = null, durationSec = 0 } = {}) => {
 const txt = (text || q).trim(), im = imgRef.current; if ((!txt && !im && !audioBase64) || loading) return;
-if (!adminSecret) { setShowSec(true); return showAlert('أدخل ADMIN_AI_SECRET أولاً!'); }
+if (!aiKeySecret) { setShowSec(true); return showAlert('أدخل رمز الشفت أو المالك أولاً!'); }
 imgRef.current = null; setImg(null); setQ('');
 const hist = (curT.msgs || []).slice(-8).map(m => ({ sender: m.sender, text: m.text }));
 push({ sender: 'user', text: txt || (audioBase64 ? '' : '📸'), image: im, audioBase64, durationSec }); setLoading(true);
