@@ -2764,7 +2764,7 @@ setExtAmt(''); setExtSrc(''); playNotificationSound('cash'); toast('✓ تم ت�
 const auditDiff = Number(countedCash || 0) - Number(actualDrawerCash || 0);
 return (
 <div className="space-y-4 text-xs">
-<div className="bg-neutral-900 border border-cyan-500/40 p-4 rounded-3xl space-y-2.5">
+{isMaster && <div className="bg-neutral-900 border border-cyan-500/40 p-4 rounded-3xl space-y-2.5">
 <strong className="text-cyan-300 text-sm block">💼 إيرادات خارجية (فلوس من بره المحل — مستقلة عن الصالة):</strong>
 <form onSubmit={addExternal} className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 bg-neutral-950 p-2.5 rounded-2xl">
 <input required type="number" min={1} value={extAmt} onChange={e => setExtAmt(e.target.value)} placeholder="المبلغ (ج)" className="bg-neutral-900 p-1.5 rounded-xl text-emerald-400 font-mono text-center font-bold" />
