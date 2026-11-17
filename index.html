@@ -1113,7 +1113,7 @@ else if (paymentMethod === 'wallet_full') { walletDeduction = bk.totalCost; rema
 else if (paymentMethod === 'hybrid') { const maxH = Math.max(1, Math.min(customerWallet, bk.totalCost - 1)); walletDeduction = Math.max(1, Math.min(maxH, Number(hybridWalInput || 1))); remainingCashToTransfer = Math.max(0, bk.totalCost - walletDeduction); }
 const targetWalletNum = (walletMap.find(w => w.id === selectedWalletType)?.num) || config.phone;
 const handleExecutePayment = async () => {
-if (isSubmitting || !sb) return; setErrorMsg('');
+if (isSubmitting || !sb) return; setErrorMsg(''); if (config.maintenanceClosed?.active) return setErrorMsg(L(config.maintenanceClosed.message, config.maintenanceClosed.messageEn, lang));
 const senderOk = selectedWalletType === 'instapay' ? senderPhone.trim().length >= 3 : validateEgyptianPhone(senderPhone);
 if (remainingCashToTransfer > 0 && (!senderOk || !receiptScreenshot)) return setErrorMsg(L('أدخل بيانات المحول منه وأرفق سكرين الإيصال.', 'Enter sender details & attach transfer receipt.', lang));
 if (paymentMethod === 'hybrid' && (customerWallet <= 0 || bk.totalCost < 2)) return setErrorMsg(L('الدفع الهجين غير متاح لهذا المبلغ.', 'Hybrid unavailable for this amount.', lang));
