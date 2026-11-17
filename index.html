@@ -756,7 +756,7 @@ return (
 </div>
 );
   }                                                                                                                                                                                                                                                                                                                                       
-  function GamingAIAssistant({ config, pricing, devices, snacksMenu, offers, tournaments, currentCustomer, myBookings, myGifts, aiBookingDraft, setAiBookingDraft, navigate, lang, bundles = DEFAULT_BUNDLES, monthlyPacks = DEFAULT_MONTHLY_PACKS, liveSessions = [], missions = DEFAULT_MISSIONS, matches = [], challenges = [] }) {
+  function GamingAIAssistant({ config, pricing, devices, snacksMenu, offers, tournaments, currentCustomer, myBookings, myGifts, aiBookingDraft, setAiBookingDraft, navigate, setSelectedOffer, setBookingDraft, lang, bundles = DEFAULT_BUNDLES, monthlyPacks = DEFAULT_MONTHLY_PACKS, liveSessions = [], missions = DEFAULT_MISSIONS, matches = [], challenges = [] }) {
 const [panelMode, setPanelMode] = useState(null); const [guideTab, setGuideTab] = useState('fifa'); const [miniBar, setMiniBar] = useState(false);
 const { showDoubleConfirm } = useTwixUI();
 const defThread = [{ id: 't1', title: L('محادثة جديدة', 'New Chat', lang), msgs: [{ sender: 'ai', text: L('أهلاً بك يا بطل في TWIX 🎮 أقدر أحجزلك (عادي/عرض/باقة/حفلة)، أساعدك في توقع الماتشات، أرشحلك خصم في التحديات، أو أظبطلك خطط فيفا!', 'Welcome to TWIX 🎮 I can book for you (solo/offers/bundles/parties), help pick match predictions, suggest challenge rivals, or coach tactics!', lang) }] }];
