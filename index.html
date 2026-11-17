@@ -3294,7 +3294,7 @@ const { data: sRows } = await sb.from('site_settings').select('key, data');
 (sRows || []).forEach(r => {
 if (r.key === 'config' && r.data) setConfig(p => ({ ...p, ...r.data }));
 if (r.key === 'pricing' && r.data) setPricing(p => ({ ...p, ...r.data }));
-if (r.key === 'runtime' && r.data) { if (typeof r.data.globalFrozen === 'boolean') setGlobalFrozen(r.data.globalFrozen); if (r.data.openingFloats) setOpeningFloats(r.data.openingFloats); }
+if (r.key === 'runtime' && r.data) { if (typeof r.data.globalFrozen === 'boolean') setGlobalFrozen(r.data.globalFrozen); if (typeof r.data.screensFrozen === 'boolean') setScreensFrozen(r.data.screensFrozen); if (r.data.openingFloats) setOpeningFloats(r.data.openingFloats); }
 if (r.key === 'ai_pilot' && r.data && typeof r.data.active === 'boolean') setAiPilotMode(r.data.active);
 if (r.key === 'bundles' && Array.isArray(r.data.list)) setBundles(r.data.list);
 if (r.key === 'monthly_packs' && Array.isArray(r.data.list)) setMonthlyPacks(r.data.list);
