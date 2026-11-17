@@ -1717,7 +1717,7 @@ const [msgs, setMsgs] = useState([]); const [text, setText] = useState(''); cons
 const [replyTo, setReplyTo] = useState(null); const [editTarget, setEditTarget] = useState(null); const [secretMode, setSecretMode] = useState(0);
 const [viewOnceOpen, setViewOnceOpen] = useState(null); const [voLeft, setVoLeft] = useState(0); const [blurred, setBlurred] = useState(false);
 const [showPoll, setShowPoll] = useState(false); const [pQ, setPQ] = useState(''); const [pOpts, setPOpts] = useState(['', '', '']);
-const [searchQ, setSearchQ] = useState(''); const [showMedia, setShowMedia] = useState(false); const [seenInfo, setSeenInfo] = useState(null);
+const [searchQ, setSearchQ] = useState(''); const [showMedia, setShowMedia] = useState(false); const [seenInfo, setSeenInfo] = useState(null), [viewMemberProfile, setViewMemberProfile] = useState(null);
 const [busy, setBusy] = useState(false); const endRef = useRef(null); const lastSentRef = useRef(0); const seenPrevRef = useRef(0);
 const hideSeen = !!custSettings.hideSeen, disHours = Number(squadData.disappear_hours ?? squadData.disappearHours ?? 0);
 const protectContent = !!(squadData.protect_content ?? squadData.protectContent);
