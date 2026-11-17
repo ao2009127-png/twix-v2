@@ -2744,7 +2744,7 @@ return (<div key={b.id} className={"p-3.5 bg-neutral-950 rounded-2xl border spac
 </div>
 );
   }
-  function AdminFinanceTab({ walletRequests, allCustomers, allGifts, handovers, externalIncomes, actualDrawerCash, todayStr, activeShiftKey, adminShift, approveGift, onViewMedia }) {
+  function AdminFinanceTab({ walletRequests, allCustomers, allGifts, handovers, externalIncomes, actualDrawerCash, todayStr, activeShiftKey, adminShift, isMaster, closeShiftClock, approveGift, onViewMedia }) {
 const { showAlert, showConfirm, toast } = useTwixUI();
 const [giftSched, setGiftSched] = useState({}), [countedCash, setCountedCash] = useState(actualDrawerCash);
 const [extAmt, setExtAmt] = useState(''), [extSrc, setExtSrc] = useState(''), [extMethod, setExtMethod] = useState('cash'), [extInDrawer, setExtInDrawer] = useState(false);
