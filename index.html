@@ -2681,6 +2681,28 @@ if (sSnk && decision !== 'reject_cancel') { const rev = {}; Object.entries(sSnk)
 };
 if (tabMode === 'table') {
 const pendingReqs = inLoungeRequests.filter(r => r.status !== 'done' && r.status !== 'rejected');
+const resolveTableReq = async (r, action, preFn = null) => {
+if (!sb || busyBtn) return;
+const targetPhone = r.customer_phone || r.customerPhone || allBookings.find(b => b.id === (r.booking_id || r.bookingId) || b.ref === (r.booking_ref || r.bookingRef))?.phone || (allCustomers || []).find(c => c.name === (r.customer_name || r.customerName))?.phone || '';
+let reason = '';
+if (action === 'reject') { const inp = await showPrompt('سبب رفض الطلب (اختياري):', 'غير متاح حالياً'); if (inp === null) return; reason = inp.trim(); }
+setBusyBtn(true);
+try {
+if (preFn) await preFn();
+if (action === 'reject' && r.type === 'cafeteria_order') { const delta = r.snack_delta_map || r.snackDeltaMap; if (delta) { const rev = {}; Object.entries(delta).forEach(([k, v]) => rev[k] = -v); await atomicAdjustSnackStock(rev).catch(() => {}); } }
+const nxt = action === 'done' ? 'done' : 'rejected';
+const { data: ud, error: ue } = await sb.from('in_lounge_requests').update({ status: nxt, prep_stage: action === 'done' ? 'delivered' : 'rejected' }).eq('id', r.id).select();
+if (ue || !ud?.length) {
+const { data: ud2, error: ue2 } = await sb.from('in_lounge_requests').update({ status: nxt }).eq('id', r.id).select();
+if (ue2 || !ud2?.length) { const { error: de } = await sb.from('in_lounge_requests').delete().eq('id', r.id); if (de) throw new Error(ue2?.message || ue?.message || de.message); }
+}
+setInLoungeRequests && setInLoungeRequests(p => p.filter(x => x.id !== r.id));
+if (targetPhone) await pushCustomerMeta(targetPhone, { notifTitle: action === 'done' ? "✅ تم تنفيذ / تسليم طلبك" : "❌ تم رفض طلبك (" + (r.screen_name || r.screenName || 'الصالة') + ")", notifBody: (r.detail || '') + (reason ? (" — السبب: " + reason) : '') });
+logSystemEvent(adminShift, action === 'done' ? 'DONE_TABLE_REQ' : 'REJECT_TABLE_REQ', r.detail || r.id);
+playNotificationSound(action === 'done' ? 'cash' : 'alert');
+toast(action === 'done' ? '✅ تم التسليم ومحو الطلب وإشعار العميل!' : '✕ تم رفض الطلب وإشعار العميل!');
+} catch (err) { showAlert('تعذر تنفيذ الإجراء: ' + (err?.message || 'تحقق من الاتصال/الصلاحيات')); } finally { setBusyBtn(false); }
+};
 return (
 <div className="bg-neutral-900 border border-neutral-800 p-4 rounded-3xl space-y-3 text-xs">
 <h3 className="font-bold text-white text-sm">🛎️ طلبات الطاولات والكافتيريا ({pendingReqs.length}):</h3>
@@ -2692,17 +2714,16 @@ return (
 <div className="flex flex-wrap items-center gap-1.5">
 {r.type === 'cafeteria_order' && <>
 <button onClick={() => sb.from('in_lounge_requests').update({ prep_stage: pStage === 'preparing' ? 'received' : 'preparing' }).eq('id', r.id)} className={"px-2.5 py-1.5 rounded-xl font-bold text-[10px] " + (pStage === 'preparing' ? 'bg-orange-600 text-white animate-pulse' : 'bg-neutral-800 text-amber-300')}>{pStage === 'preparing' ? '🔥 جاري التجهيز' : '⏳ تجهيز'}</button>
-<button onClick={async () => {
+<button disabled={busyBtn} onClick={() => resolveTableReq(r, 'done', async () => {
 const ses = sessions.find(s => (s.device_id || s.deviceId) === (r.device_id || r.deviceId));
-if (!ses) return showAlert('لا توجد جلسة صالة شغالة على هذه الشاشة لإضافة الفاتورة إليها! استخدم "تم التسليم".');
+if (!ses) throw new Error('لا توجد جلسة صالة شغالة على هذه الشاشة لإضافة الفاتورة إليها! استخدم "تم التسليم".');
 const sCost = Number(ses.snacks_cost ?? ses.snacksCost ?? 0), sItems = ses.snack_items || ses.snackItems || [], rItems = r.snack_items || r.snackItems || [];
 await sb.from('sessions').update({ snacks_cost: sCost + Number(r.snack_total || 0), snack_items: [...sItems, ...rItems.map(i => ({ id: i.id, name: i.name, price: i.price * i.qty }))] }).eq('id', ses.id);
-await sb.from('in_lounge_requests').update({ status: 'done', prep_stage: 'delivered' }).eq('id', r.id); playNotificationSound('cash'); toast('✓ تم التسليم وإضافة السناكس لحساب الشاشة!');
-}} className="px-2.5 py-1.5 bg-cyan-500 text-black font-black rounded-xl text-[10px]">💵 تسليم + لحساب الشاشة</button>
-<button onClick={async () => { const delta = r.snack_delta_map || r.snackDeltaMap; if (delta) { const rev = {}; Object.entries(delta).forEach(([k, v]) => rev[k] = -v); await atomicAdjustSnackStock(rev).catch(() => {}); } await sb.from('in_lounge_requests').update({ status: 'rejected' }).eq('id', r.id); toast('✕ تم الرفض وإرجاع المخزون'); }} className="px-2.5 py-1.5 bg-rose-600 text-white font-bold rounded-xl text-[10px]">✕ رفض وإرجاع</button>
+})} className="px-2.5 py-1.5 bg-cyan-500 text-black font-black rounded-xl text-[10px]">💵 تسليم + لحساب الشاشة</button>
 </>}
-{r.type === 'extend' && <button disabled={busyBtn} onClick={async () => { setBusyBtn(true); try { const bk = allBookings.find(x => x.id === (r.booking_id || r.bookingId)); if (bk) await controlTimer(bk, 'adjust', Number(r.add_mins || r.addMins || 30), true); await sb.from('in_lounge_requests').update({ status: 'done' }).eq('id', r.id); playNotificationSound('cash'); toast('✓ تم التمديد!'); } finally { setBusyBtn(false); } }} className="px-3 py-1.5 bg-amber-500 text-black font-black rounded-xl text-[10px]">✓ تمديد 30د</button>}
-<button onClick={() => { sb.from('in_lounge_requests').update({ status: 'done', prep_stage: 'delivered' }).eq('id', r.id); playNotificationSound('click'); }} className="px-3 py-1.5 bg-emerald-500 text-black font-black rounded-xl text-[10px]">✅ تم التسليم</button>
+{r.type === 'extend' && <button disabled={busyBtn} onClick={() => resolveTableReq(r, 'done', async () => { const bk = allBookings.find(x => x.id === (r.booking_id || r.bookingId)); if (bk) await controlTimer(bk, 'adjust', Number(r.add_mins || r.addMins || 30), true); })} className="px-3 py-1.5 bg-amber-500 text-black font-black rounded-xl text-[10px]">✓ تمديد 30د</button>}
+<button disabled={busyBtn} onClick={() => resolveTableReq(r, 'done')} className="px-3 py-1.5 bg-emerald-500 text-black font-black rounded-xl text-[10px]">✅ تم التسليم</button>
+<button disabled={busyBtn} onClick={() => resolveTableReq(r, 'reject')} className="px-3 py-1.5 bg-rose-600 text-white font-black rounded-xl text-[10px]">✕ رفض</button>
 </div>
 </div>
 );
