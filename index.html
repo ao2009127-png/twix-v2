@@ -1972,7 +1972,7 @@ return (
                                                                                                                                                                                                                                                                                                           }
   function AccountAuthView({ config, setCurrentCustomer, navigate, lang }) {
 const { showAlert, toast } = useTwixUI();
-const [isSignup, setIsSignup] = useState(false), [isPending, setIsPending] = useState(false);
+const [isSignup, setIsSignup] = useState(false), [isPending, setIsPending] = useState(false), [showLoginPass, setShowLoginPass] = useState(false), [showSignupPass, setShowSignupPass] = useState(false);
 const [loginPhone, setLoginPhone] = useState(''), [loginPass, setLoginPass] = useState('');
 const [signupName, setSignupName] = useState(''), [signupPhone, setSignupPhone] = useState('');
 const [signupWa, setSignupWa] = useState(''), [sameWa, setSameWa] = useState(true);
