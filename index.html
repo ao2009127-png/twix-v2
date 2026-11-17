@@ -604,8 +604,7 @@ constructor(p) { super(p); this.state = { hasError: false, errMsg: '' }; }
 static getDerivedStateFromError(err) { return { hasError: true, errMsg: err?.message || 'خطأ غير متوقع' }; }
 render() { if (this.state.hasError) return <div className="min-h-screen flex items-center justify-center p-6 bg-[#080808] text-white text-center"><div className="max-w-md w-full bg-neutral-900 border border-rose-500/50 rounded-3xl p-6 space-y-4"><div className="text-4xl">⚠️</div><h2 className="text-lg font-black text-rose-400">حدث خطأ مؤقت</h2><p className="text-xs text-neutral-400 font-mono bg-neutral-950 p-3 rounded-xl">{this.state.errMsg}</p><button onClick={() => window.location.reload()} className="w-full py-2.5 bg-amber-500 text-black font-black rounded-xl text-xs">إعادة تحميل ↻</button></div></div>; return this.props.children; }
 }
-
-function VoiceMicButton({ onSendAudio, onRecordingChange, disabled, lang = 'ar' }) {
+function VoiceMicButton({ onSendAudio, onRecordingChange, disabled, lang = 'ar', asBase64 = false }) {
 const [rec, setRec] = useState(false); const [secs, setSecs] = useState(0);
 const mrRef = useRef(null); const streamRef = useRef(null); const timerRef = useRef(null);
 const cancelRef = useRef(false); const secRef = useRef(0); const cbRef = useRef(onSendAudio);
@@ -629,6 +628,11 @@ mr.onstop = async () => {
 try { stream.getTracks().forEach(t => t.stop()); } catch {}
 if (cancelRef.current || !chunks.length) return;
 const blob = new Blob(chunks, { type: mr.mimeType || mime || 'audio/webm' });
+if (asBase64) {
+const rd = new FileReader();
+rd.onloadend = () => { if (rd.result && cbRef.current) cbRef.current({ audioBase64: rd.result, durationSec: Math.max(1, secRef.current) }); };
+rd.readAsDataURL(blob); return;
+}
 const up = await uploadToSupabaseStorage(blob, 'twix-private', 'audio');
 if (cbRef.current) cbRef.current({ audioPath: up.path, durationSec: Math.max(1, secRef.current) });
 };
@@ -645,16 +649,16 @@ if (rec) return (
 );
 return <button type="button" onClick={startRec} disabled={disabled} className="px-2.5 py-1.5 rounded-xl font-black text-xs bg-neutral-800 text-amber-300" title={L('تسجيل صوتي', 'Voice Note', lang)}>🎤</button>;
 }
-  function AudioPlayerBubble({ src, audioPath, durationSec = 0, dark = true, customerPhone = '' }) {
+
+function AudioPlayerBubble({ src, audioPath, durationSec = 0, dark = true, customerPhone = '' }) {
 const [playing, setPlaying] = useState(false); const [cur, setCur] = useState(0); const [dur, setDur] = useState(Number(durationSec || 0)); const [spd, setSpd] = useState(1);
 const [realSrc, setRealSrc] = useState(src || ''); const audRef = useRef(null);
 useEffect(() => {
-if (!realSrc && audioPath) {
-getPrivateMediaUrl(audioPath, customerPhone).then(u => { if (u) setRealSrc(u); });
-}
-}, [src, audioPath]);
+if (src) { setRealSrc(src); return; }
+if (audioPath) { getPrivateMediaUrl(audioPath, customerPhone).then(u => { if (u) setRealSrc(u); }); }
+}, [src, audioPath, customerPhone]);
 const fmt = (s) => { const n = Math.max(0, Math.round(Number(s) || 0)); return Math.floor(n / 60) + ":" + String(n % 60).padStart(2, '0'); };
-const toggle = () => { const a = audRef.current; if (!a) return; if (playing) { a.pause(); setPlaying(false); } else { a.playbackRate = spd; a.play().then(() => setPlaying(true)).catch(() => {}); } };
+const toggle = () => { const a = audRef.current; if (!a || !realSrc) return; if (playing) { a.pause(); setPlaying(false); } else { a.playbackRate = spd; a.play().then(() => setPlaying(true)).catch(() => {}); } };
 const cycleSpd = () => { const nxt = spd === 1 ? 1.5 : (spd === 1.5 ? 2 : 1); setSpd(nxt); if (audRef.current) audRef.current.playbackRate = nxt; };
 const pct = dur > 0 ? Math.min(100, Math.round((cur / dur) * 100)) : 0;
 return (
@@ -665,8 +669,7 @@ return (
 <button type="button" onClick={cycleSpd} className="px-1.5 py-0.5 rounded bg-neutral-800 text-amber-300 font-mono text-[9px] font-black shrink-0">{spd}x</button>
 </div>
 );
-}
-
+                                                                                                                                                                   }
 function DirectChatBox({ phone, customerName = '', role = 'customer', lang = 'ar', initialDraft = '', onClearDraft, onReplyAdminNotify }) {
 const [msgs, setMsgs] = useState([]); const [meta, setMeta] = useState({}); const [text, setText] = useState(initialDraft || '');
 const [imgPath, setImgPath] = useState(null); const [replyTo, setReplyTo] = useState(null); const [editTarget, setEditTarget] = useState(null);
