@@ -2821,7 +2821,7 @@ return (
 </div>
 );
 }
-  function AdminOverviewTab({ onlineRev, inStoreRev, topupCashRev, extDrawerCash, extTotalRev, totExp, floatAmt, actualDrawerCash, devices, sessions, allBookings, completedSales, snacksMenu, allCustomers, directChats, inLoungeRequests, config, adminSecret, todayStr, tlDate, setTlDate, setAdminTab, setOpeningFloats, openingFloats, activeShiftKey, now }) {
+  function AdminOverviewTab({ onlineRev, inStoreRev, topupCashRev, extDrawerCash, extTotalRev, totExp, floatAmt, actualDrawerCash, devices, sessions, allBookings, completedSales, snacksMenu, allCustomers, directChats, inLoungeRequests, config, adminSecret, todayStr, tlDate, setTlDate, setAdminTab, setOpeningFloats, openingFloats, activeShiftKey, isMaster, now }) {
 const { showAlert, toast } = useTwixUI(), [wbDays, setWbDays] = useState(14), [winBackMsgs, setWinBackMsgs] = useState([]), [wbBusy, setWbBusy] = useState(false);
 const unreadChats = directChats.reduce((s, c) => s + Number(c.unread_for_admin || 0), 0), pCancel = allBookings.filter(b => b.status === 'pending_cancel_approval').length, pBk = allBookings.filter(b => b.status === 'awaiting_admin_approval').length, lowSt = snacksMenu.filter(s => (s.stock ?? 0) <= 3);
 const sortedDevs = [...devices].sort((a, b) => Number(a.sort_order ?? a.sortOrder ?? 99) - Number(b.sort_order ?? b.sortOrder ?? 99));
