@@ -2641,7 +2641,7 @@ return (
 </div>
 );
                                                                                                                                                                                                                                                                                                         }
-  function AdminBookingsAndTableTab({ tabMode, allBookings, inLoungeRequests, sessions, devices, config, pricing, now, todayStr, adminShift, confirmBooking, rejectBooking, controlTimer, setShowEditBooking, onViewMedia, setReceipt }) {
+function AdminBookingsAndTableTab({ tabMode, allBookings, inLoungeRequests, setInLoungeRequests, allCustomers, sessions, devices, config, pricing, now, todayStr, adminShift, confirmBooking, rejectBooking, controlTimer, setShowEditBooking, onViewMedia, setReceipt }) {
 const { showAlert, showConfirm, showPrompt, toast } = useTwixUI();
 const [bkFilter, setBkFilter] = useState('all'), [busyBtn, setBusyBtn] = useState(false);
 const swapBookingScreen = async (b, newDevId) => {
