@@ -3243,7 +3243,7 @@ const { showAlert, showConfirm, toast } = useTwixUI();
 const VALID_PAGES = ['home', 'booking', 'payment', 'bundles', 'parties', 'challenges', 'predictions', 'wheel', 'squad_hub', 'memories', 'in_lounge', 'hall_of_fame', 'guide', 'reviews', 'account', 'settings', 'tv', 'admin'];
 const [page, setPage] = useState(() => { const h = (window.location.hash || '').replace('#', ''); return (VALID_PAGES.includes(h) && h !== 'admin') ? h : 'home'; });
 const [mobileMenu, setMobileMenu] = useState(false), [now, setNow] = useState(Date.now()), [todayStr, setTodayStr] = useState(() => getCairoDateStr());
-const [isOnline, setIsOnline] = useState(() => navigator.onLine !== false), [globalFrozen, setGlobalFrozen] = useState(false);
+const [isOnline, setIsOnline] = useState(() => navigator.onLine !== false), [globalFrozen, setGlobalFrozen] = useState(false), [screensFrozen, setScreensFrozen] = useState(false);
 const [openingFloats, setOpeningFloats] = useState({ shift_1: 0, shift_2: 0 }), [adminShift, setAdminShift] = useState(null);
 const [config, setConfig] = useState(() => safeJSONParse('twix_config', DEFAULT_CONFIG)), [pricing, setPricing] = useState(() => safeJSONParse('twix_pricing', DEFAULT_PRICING));
 const [devices, setDevices] = useState(() => safeJSONParse('twix_devices', DEFAULT_DEVICES)), [snacksMenu, setSnacksMenu] = useState(() => safeJSONParse('twix_snacks', DEFAULT_SNACKS));
