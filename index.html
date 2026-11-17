@@ -1973,6 +1973,13 @@ return (
   function AccountAuthView({ config, setCurrentCustomer, navigate, lang }) {
 const { showAlert, toast } = useTwixUI();
 const [isSignup, setIsSignup] = useState(false), [isPending, setIsPending] = useState(false), [showLoginPass, setShowLoginPass] = useState(false), [showSignupPass, setShowSignupPass] = useState(false);
+const [signupAvatar, setSignupAvatar] = useState(null), [deviceLocked, setDeviceLocked] = useState(false);
+useEffect(() => {
+const { fp, hw } = getDeviceFingerprint(), wl = config.whitelistedDevices || [];
+if (wl.includes(hw) || wl.includes(fp)) { setDeviceLocked(false); return; }
+if (Number(localStorage.getItem('twix_dev_signups') || 0) >= 1) { setDeviceLocked(true); setIsSignup(false); return; }
+if (sb) sb.from('customers').select('phone').or('device_fingerprint_hw.eq.' + hw + ',device_fingerprint.eq.' + fp).limit(1).then(r => { if (r.data?.length) { setDeviceLocked(true); setIsSignup(false); } }).catch(() => {});
+}, [config.whitelistedDevices]);
 const [loginPhone, setLoginPhone] = useState(''), [loginPass, setLoginPass] = useState('');
 const [signupName, setSignupName] = useState(''), [signupPhone, setSignupPhone] = useState('');
 const [signupWa, setSignupWa] = useState(''), [sameWa, setSameWa] = useState(true);
