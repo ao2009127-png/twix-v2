@@ -223,18 +223,37 @@ const d = await res.json();
 return d?.signedUrl || null;
 } catch { return null; }
 }
+function PrivateImg({ src, phone = '', adminSecret = '', idCardPhone = '', className = '' }) {
+const [url, setUrl] = useState(() => (!idCardPhone && src && (/^https?:\/\//i.test(src) || src.startsWith('data:'))) ? src : '');
+useEffect(() => {
+if (idCardPhone && adminSecret) {
+fetch(AI_WORKER_URL + '/signed-url', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idCardPhone, adminSecret }) }).then(r => r.json()).then(d => { if (d?.signedUrl) setUrl(d.signedUrl); }).catch(() => {});
+return;
+}
+if (!src) { setUrl(''); return; }
+if (/^https?:\/\//i.test(src) || src.startsWith('data:')) { setUrl(src); return; }
+fetch(AI_WORKER_URL + '/signed-url', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: src, bucket: 'twix-private', customerPhone: phone, adminSecret }) }).then(r => r.json()).then(d => { if (d?.signedUrl) setUrl(d.signedUrl); }).catch(() => {});
+}, [src, phone, adminSecret, idCardPhone]);
+if (!url) return null;
+return <img src={url} alt="" className={className} />;
+}
 
-function FilePickerButton({ onPick, label = 'اختيار صورة 📸', className = '', maxDim = 640, disabled = false, bucket = 'twix-public', folder = 'general' }) {
+function FilePickerButton({ onPick, label = 'اختيار صورة 📸', className = '', maxDim = 640, disabled = false, bucket = 'twix-public', folder = 'general', asBase64 = false }) {
 const ref = useRef(null); const [busy, setBusy] = useState(false);
 const handleFile = async (e) => {
 const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
 setBusy(true);
 try {
 const blob = await compressImageFile(f, maxDim);
+if (asBase64) {
+const rd = new FileReader();
+rd.onloadend = () => { if (rd.result) onPick(rd.result); setBusy(false); };
+rd.readAsDataURL(blob); return;
+}
 const uploaded = await uploadToSupabaseStorage(blob, bucket, folder);
 onPick(uploaded.url || uploaded.path);
 } catch (err) { window.__twixAlert && window.__twixAlert(err?.message || 'تعذر رفع الصورة.'); }
-finally { setBusy(false); }
+finally { if (!asBase64) setBusy(false); }
 };
 return (<><input ref={ref} type="file" accept="image/*" className="hidden" onChange={handleFile} /><button type="button" disabled={disabled || busy} onClick={() => { if (ref.current) { ref.current.value = ''; ref.current.click(); } }} className={className || 'w-full py-2.5 px-3 bg-neutral-950 border border-dashed border-amber-500/50 text-amber-300 font-bold rounded-xl text-[11px]'}>{busy ? '⏳...' : label}</button></>);
 }
