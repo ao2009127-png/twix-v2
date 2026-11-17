@@ -3287,7 +3287,7 @@ if (remSec <= 300 && remSec > 0 && !alertRef.current[k5]) { alertRef.current[k5]
 }, [remSec, myActiveBooking?.id, activeTimer.state, custSettings.alertMinutes]);
 const sendQuickInLounge = async (type, detail, soundType, extra = {}) => {
 if (!sb) return; const id = "req-" + Date.now();
-await sb.from('in_lounge_requests').insert({ id, screen_name: myActiveBooking?.devices_summary || myActiveBooking?.devicesSummary || 'طاولة عميل', customer_name: (custSettings.useNickname && custSettings.nickname) ? custSettings.nickname : (currentCustomer?.name || 'عميل'), type, detail, status: 'pending', prep_stage: 'received', time: getCairoTimeStr(new Date(), lang), ...extra });
+await sb.from('in_lounge_requests').insert({ id, screen_name: myActiveBooking?.devices_summary || myActiveBooking?.devicesSummary || 'طاولة عميل', customer_name: (custSettings.useNickname && custSettings.nickname) ? custSettings.nickname : (currentCustomer?.name || 'عميل'), customer_phone: currentCustomer?.phone || '', type, detail, status: 'pending', prep_stage: 'received', time: getCairoTimeStr(new Date(), lang), ...extra });
 playNotificationSound(soundType);
 };
 const handleRequestSmartExtension = async (bk = myActiveBooking) => {
