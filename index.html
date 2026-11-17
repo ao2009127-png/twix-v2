@@ -2842,7 +2842,8 @@ return (
 const { showAlert, showDoubleConfirm } = useTwixUI();
 const defT = [{ id: 'a1', title: 'جلسة الإدارة', msgs: [{ sender: 'ai', text: 'أهلاً يا مدير! أمرني بأي تعديل أو مراجعة أو رد شات وهنفذه فوراً بأمرك.' }] }];
 const [threads, setThreads] = useState(() => { const s = safeJSONParse('twix_admin_ai_threads', defT); return s.length ? s : defT; });
-const [tid, setTid] = useState(() => threads[0]?.id || 'a1'), [showH, setShowH] = useState(false), [showSec, setShowSec] = useState(!adminSecret);
+const [tid, setTid] = useState(() => threads[0]?.id || 'a1'), [showH, setShowH] = useState(false), [showSec, setShowSec] = useState(!adminSecret), [showAiPin, setShowAiPin] = useState(false);
+useEffect(() => { if (adminSecret) setShowSec(false); }, [adminSecret]);
 const [q, setQ] = useState(''), [img, setImg] = useState(null), [loading, setLoading] = useState(false);
 const imgRef = useRef(null); imgRef.current = img; const sendRef = useRef(null);
 useEffect(() => {
