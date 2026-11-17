@@ -1045,7 +1045,7 @@ playNotificationSound('click'); setSelectedSnacks(p => ({ ...p, [sn.id]: Math.ma
 const joinWaitlist = async () => {
 if (name.trim().split(/\s+/).length < 2 || !validateEgyptianPhone(phone) || !sb) return showAlert(L('اكتب الاسم ثنائياً ورقم موبايل مصري صحيح أولاً.', 'Enter full name & valid phone first.', lang));
 const wid = "wl-" + Date.now();
-await sb.from('waitlist').insert({ id: wid, customer_name: name.trim(), phone: phone.trim(), whatsapp_phone: currentCustomer?.whatsappPhone || phone.trim(), date, preferred_time: time, device_type: bookedDevices[0]?.type || 'PS5', status: 'waiting' });
+await sb.from('waitlist').insert({ id: wid, customer_name: name.trim(), phone: phone.trim(), whatsapp_phone: currentCustomer?.whatsapp_phone || currentCustomer?.whatsappPhone || phone.trim(), date, preferred_time: time, device_type: bookedDevices[0]?.type || 'PS5', status: 'waiting' });
 playNotificationSound('cash'); showAlert(L('🔔 تم تسجيلك في قائمة الانتظار! الإدارة هتتواصل معاك أول ما شاشة تفضى.', '🔔 Added to Waitlist! Management will contact you as soon as a screen frees up.', lang));
 };
 
