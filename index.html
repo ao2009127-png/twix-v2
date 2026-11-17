@@ -215,7 +215,7 @@ try {
 const blob = await compressImageFile(f, maxDim), h = await hashBlobSha256(blob);
 if (asBase64) { const rd = new FileReader(); rd.onloadend = () => { if (rd.result) onPick(rd.result, h); setBusy(false); }; rd.readAsDataURL(blob); return; }
 const up = await uploadToSupabaseStorage(blob, bucket, folder);
-onPick(up.url || up.path, h);
+onPick(up.url || up.path, h, URL.createObjectURL(blob));
 } catch (err) { window.__twixAlert && window.__twixAlert(err?.message || 'تعذر رفع الصورة.'); }
 finally { if (!asBase64) setBusy(false); }
 };
