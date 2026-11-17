@@ -2005,22 +2005,28 @@ safeSetStorage('twix_session_pv', String(pv)); setCurrentCustomer(c); playNotifi
 const handleSignup = async (e) => {
 e.preventDefault(); if (busy || !sb) return;
 const nm = signupName.trim(), ph = signupPhone.trim(), wa = (sameWa ? ph : signupWa.trim());
+if (deviceLocked) return showAlert(L('⚠️ مسموح بحساب واحد فقط لكل جهاز.', '⚠️ Only 1 account allowed per device.', lang));
 if (nm.split(/\s+/).length < 2) return showAlert(L('اكتب الاسم ثنائياً.', 'Enter full name.', lang));
 if (!validateEgyptianPhone(ph)) return showAlert(L('رقم الاتصال غير صحيح (11 رقم).', 'Invalid calling phone (11 digits).', lang));
 if (!validateEgyptianPhone(wa)) return showAlert(L('رقم الواتساب غير صحيح (11 رقم).', 'Invalid WhatsApp number (11 digits).', lang));
 if (signupPass.trim().length < 4) return showAlert(L('الرقم السري لا يقل عن 4 حروف.', 'Password must be 4+ chars.', lang));
-if (signupBirth && !signupIdPath) return showAlert(L('لتفعيل هدية عيد الميلاد، أرفق صورة البطاقة أو شهادة الميلاد.', 'Attach ID/Birth cert for birthday verification.', lang));
+if (!signupAvatar) return showAlert(L('يرجى اختيار صورة للبروفايل أولاً.', 'Please upload a profile photo first.', lang));
+if (signupBirth && !signupIdPath) return showAlert(L('لتفعيل هدية عيد الميلاد أرفق البطاقة، أو امسح تاريخ الميلاد لو مش عايزها.', 'Attach ID for birthday gift, or clear birth date.', lang));
 setBusy(true);
 try {
+const { data: dupN } = await sb.from('customers').select('phone').ilike('name', nm).limit(1);
+if (dupN && dupN.length > 0) return showAlert(L('⚠️ هذا الاسم مسجل لعميل آخر بالفعل! يرجى تغييره أو كتابته ثلاثياً.', '⚠️ Name already taken! Use a unique or 3-word name.', lang));
 const { fp, hw } = getDeviceFingerprint(), wl = config.whitelistedDevices || [];
 const isWl = wl.includes(hw) || wl.includes(fp), refCode = signupRef.trim().toUpperCase(), validRef = refCode && refCode !== ("TX-" + ph.slice(-4)) ? refCode : '';
 const hPass = await sha256Hex(signupPass.trim()), pv = Date.now(), myRefCode = "TX-" + ph.slice(-4);
 const { data: res } = await sb.rpc('customer_signup', { p_phone: ph, p_name: nm, p_wa: wa, p_pass_hash: hPass, p_pv: pv, p_birth: signupBirth || '', p_id_card_path: signupIdPath || '', p_ref: validRef, p_fp: fp, p_hw: hw, p_whitelisted: isWl, p_initial_bal: 0, p_status: 'pending_approval', p_my_ref: myRefCode });
 if (!res || !res.ok) {
 if (res?.error === 'PHONE_EXISTS') return showAlert(L('هذا الرقم مسجل بالفعل!', 'Phone already registered!', lang));
-if (res?.error === 'DEVICE_LIMIT') return showAlert(L('⚠️ الحد الأقصى هو حسابين فقط على نفس الجهاز! تواصل مع الإدارة للاستثناء.', '⚠️ Max 2 accounts allowed per device! Contact Management.', lang));
+if (res?.error === 'DEVICE_LIMIT') return showAlert(L('⚠️ مسموح بحساب واحد فقط على نفس الجهاز!', '⚠️ Max 1 account per device!', lang));
 return showAlert(L('تعذر إتمام التسجيل.', 'Signup failed.', lang));
 }
+await sb.from('customers').update({ avatar_url: signupAvatar, ...(signupBirth && signupIdPath ? { birth_doc_pending: true } : {}) }).eq('phone', ph);
+if (!isWl) setDeviceLocked(true);
 safeSetStorage('twix_dev_signups', String(Number(localStorage.getItem('twix_dev_signups') || 0) + 1));
 safeSetStorage('twix_session_pv', String(pv)); logSystemEvent(nm, 'NEW_SIGNUP', "حساب جديد (" + ph + ")"); setIsPending(true); playNotificationSound('cash');
 } finally { setBusy(false); }
