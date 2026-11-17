@@ -2978,8 +2978,8 @@ imgRef.current = null; setImg(null); setQ('');
 const hist = (curT.msgs || []).slice(-8).map(m => ({ sender: m.sender, text: m.text }));
 push({ sender: 'user', text: txt || (audioBase64 ? '' : '📸'), image: im, audioBase64, durationSec }); setLoading(true);
 try {
-const ctx = await buildCtx(txt, chatTargetPhone);
-const r = await fetch(AI_WORKER_URL + "/admin-chat", { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ adminSecret, message: txt, history: hist, imageBase64: im, audioBase64, loungeContext: ctx }) });
+const ctx = await buildCtx(txt, chatTargetPhone, aiRole);
+const r = await fetch(AI_WORKER_URL + "/admin-chat", { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ adminSecret: aiKeySecret, message: txt, history: hist, imageBase64: im, audioBase64, loungeContext: ctx }) });
 const d = await r.json().catch(() => ({}));
 if (r.status === 401) { setShowSec(true); push({ sender: 'ai', text: '⚠️ خطأ (401): رمز الإدارة غير صحيح — عدّله من الخانة فوق فوراً!' }); }
 else if (!r.ok) push({ sender: 'ai', text: d?.reply || ("⚠️ خطأ (" + r.status + ")") });
