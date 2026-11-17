@@ -3268,7 +3268,20 @@ if (!bk) return; const ti = getBookingTimerInfo(bk, now), totM = Number(bk.durat
 if (!(await showConfirm(L("⚠️ إلغاء طارئ (" + bk.ref + "): استهلكت " + elM + "د (" + used + "ج) | متبقي " + refDue + "ج؟", "⚠️ Emergency Cancel (" + bk.ref + "): Used " + elM + "m (" + used + " EGP)?", lang), '', true))) return;
 await sendQuickInLounge('emergency_cancel', "إلغاء طارئ " + bk.ref + " (" + used + "ج)", 'alert', { booking_id: bk.id, booking_ref: bk.ref, customer_phone: bk.phone, elapsed_mins: elM, used_cost: used, refund_due: refDue }); toast(L('تم إرسال طلب الإلغاء الطارئ.', 'Emergency cancel sent.', lang));
 };
-const unreadNotifs = (currentCustomer?.notifications || []).filter(n => !n.read), navLinks = [['home', L('الرئيسية', 'Home', lang)], ['booking', L('احجز 🎮', 'Book 🎮', lang)], ['bundles', L('🎁 الباقات', '🎁 Bundles', lang)], ['parties', L('🎉 الحفلات', '🎉 Parties', lang)], ['challenges', L('⚔️ الساحة', '⚔️ Arena', lang)], ['predictions', L('⚽ التوقعات', '⚽ Predict', lang)], ['wheel', L('🎡 العجلة', '🎡 Wheel', lang)], ['squad_hub', L('👥 الشلة', '👥 Squad', lang)], ['in_lounge', L('🛎️ الطاولة', '🛎️ Table', lang)], ['guide', L('📜 الدليل', '📜 Guide', lang)]];
+const notifKey = (n) => String(n?.id || ((n?.title || '') + '|' + (n?.date || '') + '|' + (n?.time || '')));
+const readIdsKey = 'twix_read_notifs_' + (currentCustomer?.phone || '');
+const readNotifIds = currentCustomer ? safeJSONParse(readIdsKey, []) : [];
+const unreadNotifs = (currentCustomer?.notifications || []).filter(n => !n.read && !readNotifIds.includes(notifKey(n)));
+const markAllNotifsRead = () => {
+if (!currentCustomer) return;
+const list = currentCustomer.notifications || [];
+if (!list.length) return;
+safeSetStorage(readIdsKey, [...new Set([...readNotifIds, ...list.map(notifKey)])].slice(-150));
+const readList = list.map(n => ({ ...n, read: true }));
+setCurrentCustomer(p => p ? { ...p, notifications: readList } : p);
+if (sb) sb.from('customers').update({ notifications: readList }).eq('phone', currentCustomer.phone).then(() => {}, () => {});
+};
+const navLinks = [['home', L('الرئيسية', 'Home', lang)], ['booking', L('احجز 🎮', 'Book 🎮', lang)], ['bundles', L('🎁 الباقات', '🎁 Bundles', lang)], ['parties', L('🎉 الحفلات', '🎉 Parties', lang)], ['challenges', L('⚔️ الساحة', '⚔️ Arena', lang)], ['predictions', L('⚽ التوقعات', '⚽ Predict', lang)], ['wheel', L('🎡 العجلة', '🎡 Wheel', lang)], ['squad_hub', L('👥 الشلة', '👥 Squad', lang)], ['in_lounge', L('🛎️ الطاولة', '🛎️ Table', lang)], ['guide', L('📜 الدليل', '📜 Guide', lang)]];
 return (
 <div className={"min-h-screen flex flex-col justify-between pb-14 sm:pb-0 selection:bg-amber-500 selection:text-black text-[#f5f5f5] " + (custSettings.theme === 'midnight' ? 'bg-[#060c18]' : (custSettings.theme === 'oled' ? 'bg-black' : 'bg-[#080808]'))}>
 {!isOnline && <div className="bg-amber-600 text-black font-black text-xs py-1.5 px-4 text-center sticky top-0 z-50">⚠️ {L('انقطع الإنترنت', 'Offline Mode', lang)}</div>}
