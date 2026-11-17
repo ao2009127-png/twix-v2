@@ -3088,7 +3088,7 @@ return (
 <button onClick={() => setShowDebt(true)} className="bg-neutral-800 text-amber-300 px-2.5 py-1.5 rounded-xl font-bold">📝 شكك</button>
 <button onClick={() => setShowReport(true)} className="bg-neutral-800 text-emerald-300 px-2.5 py-1.5 rounded-xl font-bold">📊 تقرير</button>
 <button onClick={() => sb && sb.from('site_settings').upsert({ key: 'runtime', data: { globalFrozen: !globalFrozen }, updated_at: new Date().toISOString() })} className={"px-2.5 py-1.5 rounded-xl font-black " + (globalFrozen ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white')}>{globalFrozen ? '▶️ استئناف' : '⏸️ تجميد'}</button>
-<button onClick={() => setAdminShift(null)} className="px-2.5 py-1.5 bg-neutral-950 text-amber-400 rounded-xl border border-neutral-800">🔒</button>
+<button onClick={() => { setAdminShift(null); setAdminSecret(''); try { sessionStorage.removeItem('twix_admin_ai_secret'); } catch {} }} className="px-2.5 py-1.5 bg-neutral-950 text-amber-400 rounded-xl border border-neutral-800">🔒</button>
 </div>
 </div>
 <input value={globalSearch} onChange={e => setGlobalSearch(e.target.value)} placeholder="🔍 بحث شامل فوري: اسم، موبايل، كود حجز TX-..." className="w-full bg-neutral-950 border border-neutral-800 rounded-2xl px-4 py-2 text-white" />
