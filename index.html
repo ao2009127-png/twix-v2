@@ -3014,6 +3014,7 @@ const [showWalkIn, setShowWalkIn] = useState(false), [showCashTopup, setShowCash
 const [dossierCust, setDossierCust] = useState(null), [showNewOffer, setShowNewOffer] = useState(false), [showEditBooking, setShowEditBooking] = useState(null);
 const [showQRScanner, setShowQRScanner] = useState(false), [showQRPrint, setShowQRPrint] = useState(false), [showExpense, setShowExpense] = useState(false);
 const [showDebt, setShowDebt] = useState(false), [showReport, setShowReport] = useState(false), [showAIChat, setShowAIChat] = useState(false);
+const [shiftLogs, setShiftLogs] = useState({ activeShifts: {}, history: [] });
 const [aiChatPhone, setAiChatPhone] = useState(''), [viewDoc, setViewDoc] = useState(null), [receipt, setReceipt] = useState(null);
 const modRef = useRef({}), alarmedRef = useRef({}), seenRef = useRef(null);
 const isMaster = adminShift === 'master', activeShiftKey = adminShift === 'shift_2' ? 'shift_2' : 'shift_1';
