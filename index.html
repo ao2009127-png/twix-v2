@@ -3286,7 +3286,7 @@ useEffect(() => { if (selectedOffer) safeSetStorage('twix_selected_offer', selec
 useEffect(() => { if (aiBookingDraft) safeSetStorage('twix_ai_draft', aiBookingDraft, sessionStorage); else try { sessionStorage.removeItem('twix_ai_draft'); } catch {} }, [aiBookingDraft]);
 useEffect(() => { if (pendingBooking) safeSetStorage('twix_pending_booking', pendingBooking, sessionStorage); else try { sessionStorage.removeItem('twix_pending_booking'); } catch {} }, [pendingBooking]);
 useEffect(() => { if (currentCustomer) { const { idCardImage, ...lite } = currentCustomer; safeSetStorage('twix_customer', lite); try { window.OneSignalDeferred?.push(os => os.login?.(currentCustomer.phone)); } catch {} } else { try { localStorage.removeItem('twix_customer'); window.OneSignalDeferred?.push(os => os.logout?.()); } catch {} } }, [currentCustomer?.phone]);
-useEffect(() => { const t = setInterval(() => { if (!globalFrozen) setNow(Date.now()); const nd = getCairoDateStr(); if (nd !== todayStr) setTodayStr(nd); }, 1000); return () => clearInterval(t); }, [globalFrozen, todayStr]);
+useEffect(() => { const t = setInterval(() => { setNow(Date.now()); const nd = getCairoDateStr(); if (nd !== todayStr) setTodayStr(nd); }, 1000); return () => clearInterval(t); }, [todayStr]);
 useEffect(() => {
 if (!sb) return;
 const loadSettings = async () => {
