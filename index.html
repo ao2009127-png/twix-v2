@@ -772,16 +772,54 @@ useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [cu
 const pushMsg = (m) => setThreads(p => p.map(t => t.id === curThread.id ? { ...t, title: t.msgs.length <= 1 && m.sender === 'user' ? (m.text || 'صورة/صوت').slice(0, 26) : t.title, msgs: [...t.msgs, m] } : t));
 const { hw } = getDeviceFingerprint(), lastSpin = Math.max(Number(currentCustomer?.last_wheel_spin || currentCustomer?.lastWheelSpin || 0), Number(localStorage.getItem("twix_last_spin_" + hw) || 0)), wheelReady = (Date.now() - lastSpin) >= 86400000;
 const busyIds = new Set([...(liveSessions || []).map(s => s.deviceId || s.device_id), ...devices.filter(d => d.status !== 'available').map(d => d.id)]), freeDevs = devices.filter(d => !busyIds.has(d.id));
-const detectPage = (txt) => { const s = String(txt || '').toLowerCase(); if (/#predictions|توقع|ماتش/.test(s)) return 'predictions'; if (/#challenges|تحدي|بطول/.test(s)) return 'challenges'; if (/#bundles|باقة|باقات/.test(s)) return 'bundles'; if (/#parties|حفلة/.test(s)) return 'parties'; if (/#wheel|عجلة/.test(s)) return 'wheel'; if (/#squad_hub|شلة|ستوري/.test(s)) return 'squad_hub'; if (/#booking|احجز|حجز/.test(s)) return 'booking'; if (/#account|انجاز|محفظة/.test(s)) return 'account'; return null; };
+const detectPage = (userQ, repTxt = '') => {
+const rTag = String(repTxt || '').match(/#(booking|bundles|parties|challenges|predictions|wheel|squad_hub|in_lounge|account|hall_of_fame|memories|reviews|guide)/i);
+if (rTag) return rTag[1].toLowerCase();
+const u = String(userQ || '').toLowerCase();
+if (/^(عامل|ازيك|اخبار|كويس|تمام|سلام|اهلا|مرحبا|صباح|مساء|رد عليا|انت كويس|شكراً|شكرا|تسلم|hi|hello|hey|how are|thanks)/i.test(u) && !/احجز|حجز|عرض|باقة|حفلة|ماتش|توقع|تحدي|book|offer|bundle|party/i.test(u)) return null;
+if (/حفلة|حفلات|party/i.test(u)) return 'parties';
+if (/توقع|توقعات|ماتش|مبارا|predict/i.test(u)) return 'predictions';
+if (/تحدي|بطول|زعيم|رانك|challenge|tournament/i.test(u)) return 'challenges';
+if (/عجلة|حظ|wheel|spin/i.test(u)) return 'wheel';
+if (/شلة|ستوري|فاتورة|squad/i.test(u)) return 'squad_hub';
+if (/طاولة|كرسي|كابتن|شاحن|table/i.test(u)) return 'in_lounge';
+if (/حساب|محفظ|رصيد|انجاز|تذاكر|حجوزات|account|wallet/i.test(u)) return 'account';
+if (/باقة|باقات|شهرية|ارخص|توفير|bundle|pack/i.test(u)) return 'bundles';
+if (/عرض|عروض|offer/i.test(u)) return 'booking';
+if (/احجز|حجز|شاشة|متاح|فاضي|book|screen|free/i.test(u)) return 'booking';
+return null;
+};
+const openAIPage = (targetPage, snap = null) => {
+setPanelMode(null);
+if (targetPage === 'booking' && snap) {
+if (snap.bookingType === 'offer' || snap.offerId || snap.offerTitle) {
+const mOff = (offers || []).find(o => o.active !== false && (o.id === snap.offerId || (snap.offerTitle && (o.title || '').includes(snap.offerTitle)))) || (offers || []).find(o => o.active !== false);
+if (mOff && setSelectedOffer) { setSelectedOffer(mOff); navigate('booking'); return; }
+}
+setSelectedOffer && setSelectedOffer(null);
+setBookingDraft && setBookingDraft({ customerName: currentCustomer?.name || '', phone: currentCustomer?.phone || '', favGame: custSettingsSafeGame(), date: snap.date || getCairoDateStr(), time: snap.time || '19:00', bookedDevices: [{ id: 1, type: snap.deviceType === 'PS4' ? 'PS4' : 'PS5', mode: snap.mode === 'multi' ? 'multi' : 'single', duration: Number(snap.duration || 60), preferredDeviceId: '' }], selectedSnacks: {}, snackSugars: {}, promoCode: '', appliedPromo: null });
+}
+navigate(targetPage);
+};
+const custSettingsSafeGame = () => '';
 const offlineFallbackReply = (q) => {
 const t = (q || '').toLowerCase(), openM = matches.filter(m => m.status === 'open'), openCh = challenges.filter(c => c.status === 'waiting');
+const actOff = (offers || []).filter(o => o.active !== false && (!(o.expires_at || o.expiresAt) || Number(o.expires_at || o.expiresAt) > Date.now()));
 if (/ادارة|مدير|اسرار|باسورد|كاشير|admin|pin|secret|دخل|ارباح|بيانات عملاء/i.test(t)) return { text: L("🔒 بيانات الإدارة والحسابات الداخلية سرية تماماً ولا أستطيع مشاركتها.", "🔒 Admin data & other accounts are strictly private.", lang) };
+if (/عامل|ازيك|اخبار|كويس|تمام|سلام|اهلا|مرحبا|صباح|مساء|يا صاحبي|hi|hello|hey|how are/i.test(t) && !/احجز|حجز|عرض|باقة|حفلة|ماتش|توقع|تحدي|book|offer|bundle/i.test(t)) return { text: L("الحمد لله يا صاحبي زي الفل! منور TWIX، قولي تحب نجهزلك شاشة، نشوف العروض، ولا ندردش؟ 😎🎮", "Doing awesome, buddy! Welcome to TWIX — want to book, check offers, or chat? 😎🎮", lang), actionPage: null };
 if (/توقع|ماتش|مبارا|predict|match/i.test(t)) return { text: openM.length ? (L("⚽ الماتشات المفتوحة للتوقع: ", "⚽ Open Matches: ", lang) + openM.slice(0, 2).map(m => (m.team_a || m.teamA) + " vs " + (m.team_b || m.teamB) + " (" + m.time + ")").join(' | ') + L(" — توقع نتيجة منطقية وسجّلها!", " — Try realistic scores!", lang)) : L("⚽ لا توجد مباريات مفتوحة للتوقع حالياً.", "⚽ No open matches right now.", lang), actionPage: 'predictions' };
 if (/تحدي|خصم|لاعب|زعيم|challenge|boss/i.test(t)) return { text: openCh.length ? (L("⚔️ تحديات مفتوحة الآن: ", "⚔️ Open Challenges: ", lang) + openCh.slice(0, 2).map(c => (c.player_name || c.playerName) + " (" + c.game + ")").join('، ')) : L("👑 عرش الزعيم مفتوح أو تقدر تنشئ تحدي جديد في الساحة!", "👑 Boss throne or open challenges await in Arena!", lang), actionPage: 'challenges' };
-if (/احجز|حجز|حفلة|book|party/i.test(t)) { const defD = getCairoDateStr(); setAiBookingDraft({ bookingType: /حفلة|party/i.test(t) ? 'party' : 'normal', deviceType: /4|ps4/i.test(t) ? 'PS4' : 'PS5', mode: /ملتي|4|multi/i.test(t) ? 'multi' : 'single', duration: /حفلة|party/i.test(t) ? 180 : 60, date: defD, time: '19:00', attendeesCount: 10 }); return { text: L("🎮 جهّزتلك نموذج الحجز تحت مباشرة! حدد طريقة الدفع ودوس إرسال للمدير.", "🎮 Prepared your booking form below! Choose payment method and submit to Manager.", lang) }; }
-if (/باقة|ارخص|عرض|deal|pack|bundle|offer/i.test(t)) return { text: L("💸 الباقات الشهرية بتوفر لـ 20% (80ج/س PS5 و56.5ج/س PS4)، والباقات التوفيرية بتدي خصم 5%–12%!", "💸 Monthly packs save up to 20% & Bundles give 5%–12% off!", lang), actionPage: 'bundles' };
+if (/عرض|عروض|offer/i.test(t)) {
+if (actOff.length > 0) { const dr = { bookingType: 'offer', offerId: actOff[0].id, offerTitle: actOff[0].title, date: getCairoDateStr(), time: '19:00' }; setAiBookingDraft(dr); return { text: L("🔥 جهّزتلك نموذج حجز العرض تحت مباشرة (", "🔥 Offer booking ready below (", lang) + actOff[0].title + " — " + actOff[0].price + L("ج)! تقدر تعدله أو تفتح صفحة الحجز.", " EGP)! Adjust or open Booking.", lang), actionPage: 'booking', draftSnapshot: dr }; }
+return { text: L("💸 مفيش عروض سريعة دلوقتي، بس تقدر تستفيد من الباقات التوفيرية والشهرية!", "💸 No flash offers right now, check Bundles & Monthly Packs!", lang), actionPage: 'bundles' };
+}
+if (/باقة|باقات|شهرية|ارخص|توفير|deal|pack|bundle/i.test(t)) {
+if (/احجز|اشتر|عايز|book|buy/i.test(t)) { const dr = { bookingType: /شهرية|pack/i.test(t) ? 'monthly_pack' : 'bundle', deviceType: /4|ps4/i.test(t) ? 'PS4' : 'PS5', date: getCairoDateStr(), time: '19:00' }; setAiBookingDraft(dr); return { text: L("🎁 جهّزتلك نموذج حجز الباقة تحت مباشرة! أو افتح صفحة الباقات كلها.", "🎁 Bundle form ready below! Or open Bundles page.", lang), actionPage: 'bundles', draftSnapshot: dr }; }
+return { text: L("💸 الباقات الشهرية بتوفر لـ 20% (80ج/س PS5 و56.5ج/س PS4)، والباقات التوفيرية بتدي خصم 5%–12%!", "💸 Monthly packs save up to 20% & Bundles give 5%–12% off!", lang), actionPage: 'bundles' };
+}
+if (/احجز|حجز|حفلة|book|party/i.test(t)) { const isP = /حفلة|party/i.test(t); const dr = { bookingType: isP ? 'party' : 'normal', deviceType: /4|ps4/i.test(t) ? 'PS4' : 'PS5', mode: /ملتي|4|multi/i.test(t) ? 'multi' : 'single', duration: isP ? 180 : 60, date: getCairoDateStr(), time: '19:00', attendeesCount: 10 }; setAiBookingDraft(dr); return { text: L("🎮 جهّزتلك نموذج الحجز تحت مباشرة! تقدر تعدل بياناته أو تفتح صفحة الحجز.", "🎮 Booking form ready below! Edit or open Booking page.", lang), actionPage: isP ? 'parties' : 'booking', draftSnapshot: dr }; }
 if (/فاضي|متاح|شاشة|free|screen/i.test(t)) return { text: freeDevs.length ? (L("🟢 متاح الآن (", "🟢 Free now (", lang) + freeDevs.length + "): " + freeDevs.map(d => (lang === 'en' ? (d.name_en || d.nameEn || d.name) : d.name)).join('، ')) : L("🔴 الصالة مزدحمة الآن — انضم لقائمة الانتظار.", "🔴 Full now — join Waitlist.", lang), actionPage: 'booking' };
-return { text: L("🤖 المساعد جاهز لمساعدتك في الحجز والتوقعات والتحديات!", "🤖 AI assistant ready to help with booking and challenges!", lang) };
+return { text: L("تحت أمرك يا صاحبي! قولي عايز تحجز شاشة، عرض، ولا تتفرج على الباقات؟ 🎮", "At your service! Want to book a screen, offer, or check bundles? 🎮", lang), actionPage: null };
 };
 const sendToAI = async ({ text = '', audioBase64 = null, durationSec = 0 } = {}) => {
 const q = (text || aiQuery).trim(), imgSend = aiImgRef.current;
