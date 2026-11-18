@@ -192,47 +192,80 @@ img.src = e.target.result;
 reader.readAsDataURL(file);
 });
 }
-async function uploadToSupabaseStorage(fileBlob, bucket = 'twix-public', folder = 'uploads') {
-if (!sb) throw new Error('Supabase client not initialized');
-const ext = fileBlob.type?.includes('png') ? 'png' : (fileBlob.type?.includes('webm') ? 'webm' : (fileBlob.type?.includes('mp4') ? 'mp4' : 'jpg'));
-const filename = folder + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 7) + '.' + ext;
-const { error } = await sb.storage.from(bucket).upload(filename, fileBlob, { cacheControl: '3600', upsert: false });
-if (error) throw error;
-if (bucket === 'twix-public') { const { data: pub } = sb.storage.from(bucket).getPublicUrl(filename); return { path: filename, url: pub.publicUrl }; }
-return { path: filename, url: '' };
+function uploadToSupabaseStorage(fileBlob, bucket = 'twix-public', folder = 'uploads', onPct = null) {
+const ext = fileBlob.type?.includes('png') ? 'png' : (fileBlob.type?.includes('mp4') ? 'mp4' : (fileBlob.type?.includes('webm') ? 'webm' : (fileBlob.type?.includes('ogg') ? 'ogg' : 'jpg')));
+return twixApi('/media/sign-upload', { bucket, folder, ext, sizeBytes: fileBlob.size || 0 }).then(sig => new Promise((resolve, reject) => {
+const xhr = new XMLHttpRequest(); xhr.open('PUT', sig.signedUrl);
+xhr.setRequestHeader('Content-Type', fileBlob.type || 'application/octet-stream');
+if (xhr.upload && onPct) xhr.upload.onprogress = (ev) => { if (ev.lengthComputable) onPct(Math.round((ev.loaded * 100) / ev.total)); };
+xhr.onload = () => (xhr.status >= 200 && xhr.status < 300) ? resolve({ path: sig.path, url: sig.publicUrl || '' }) : reject(new Error('فشل الرفع (' + xhr.status + ')'));
+xhr.onerror = () => reject(new Error('انقطع الاتصال أثناء الرفع'));
+xhr.send(fileBlob);
+}));
 }
 async function getPrivateMediaUrl(path, customerPhone = '', adminSecret = '', idCardPhone = '') {
 if (!path && !idCardPhone) return null;
 if (!idCardPhone && (/^https?:\/\//i.test(path) || String(path).startsWith('data:'))) return path;
-try {
-const res = await fetch(AI_WORKER_URL + '/signed-url', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path, bucket: 'twix-private', customerPhone, adminSecret, idCardPhone }) });
-if (!res.ok) return null; const d = await res.json(); return d?.signedUrl || null;
-} catch { return null; }
+try { const d = await twixApi('/signed-url', { path, bucket: 'twix-private', customerPhone, adminSecret, idCardPhone }, { adminSecret }); return d?.signedUrl || null; } catch { return null; }
 }
-function PrivateImg({ src, phone = '', adminSecret = '', idCardPhone = '', className = '' }) {
+function PrivateImg({ src, phone = '', adminSecret = '', idCardPhone = '', className = '', zoomable = true }) {
 const [url, setUrl] = useState(() => (!idCardPhone && src && (/^https?:\/\//i.test(src) || src.startsWith('data:'))) ? src : '');
 useEffect(() => {
-if (idCardPhone && adminSecret) { getPrivateMediaUrl('', '', adminSecret, idCardPhone).then(u => { if (u) setUrl(u); }); return; }
+if (idCardPhone && (adminSecret || getAdmTok())) { getPrivateMediaUrl('', '', adminSecret, idCardPhone).then(u => u && setUrl(u)); return; }
 if (!src) { setUrl(''); return; }
 if (/^https?:\/\//i.test(src) || src.startsWith('data:')) { setUrl(src); return; }
-getPrivateMediaUrl(src, phone, adminSecret).then(u => { if (u) setUrl(u); });
+getPrivateMediaUrl(src, phone, adminSecret).then(u => u && setUrl(u));
 }, [src, phone, adminSecret, idCardPhone]);
 if (!url) return null;
-return <img src={url} alt="" className={className} />;
+return <img src={url} alt="" onClick={() => zoomable && window.__twixLightbox?.(url)} className={(zoomable ? 'cursor-zoom-in ' : '') + className} />;
 }
-function FilePickerButton({ onPick, label = 'اختيار صورة 📸', className = '', maxDim = 640, disabled = false, bucket = 'twix-public', folder = 'general', asBase64 = false }) {
-const ref = useRef(null); const [busy, setBusy] = useState(false);
-const handleFile = async (e) => {
-const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; setBusy(true);
-try {
-const blob = await compressImageFile(f, maxDim), h = await hashBlobSha256(blob);
-if (asBase64) { const rd = new FileReader(); rd.onloadend = () => { if (rd.result) onPick(rd.result, h); setBusy(false); }; rd.readAsDataURL(blob); return; }
-const up = await uploadToSupabaseStorage(blob, bucket, folder);
-onPick(up.url || up.path, h, URL.createObjectURL(blob));
-} catch (err) { window.__twixAlert && window.__twixAlert(err?.message || 'تعذر رفع الصورة.'); }
-finally { if (!asBase64) setBusy(false); }
+function PrivateVideo({ src, phone = '', adminSecret = '', className = 'max-h-48 rounded-xl w-full bg-black' }) {
+const [url, setUrl] = useState('');
+useEffect(() => { if (src) getPrivateMediaUrl(src, phone, adminSecret).then(u => u && setUrl(u)); }, [src, phone, adminSecret]);
+if (!url) return <div className="p-3 bg-black/50 rounded-xl text-[10px] text-neutral-400">⏳ جاري تحميل الفيديو...</div>;
+return <video src={url} controls playsInline preload="metadata" className={className} />;
+}
+  function ImageCropModal({ file, onDone, onCancel }) {
+const [zoom, setZoom] = useState(1.2), [off, setOff] = useState({ x: 0, y: 0 }), [url] = useState(() => URL.createObjectURL(file));
+const dragRef = useRef(null), imgRef = useRef(null);
+useEffect(() => () => URL.revokeObjectURL(url), [url]);
+const exportCrop = () => {
+const c = document.createElement('canvas'); c.width = 400; c.height = 400; const ctx = c.getContext('2d'), im = imgRef.current; if (!im) return;
+const s = Math.max(400 / im.naturalWidth, 400 / im.naturalHeight) * zoom, w = im.naturalWidth * s, h = im.naturalHeight * s;
+ctx.fillStyle = '#080808'; ctx.fillRect(0, 0, 400, 400); ctx.drawImage(im, (400 - w) / 2 + off.x, (400 - h) / 2 + off.y, w, h);
+c.toBlob(b => b && onDone(b), 'image/jpeg', 0.8);
 };
-return (<><input ref={ref} type="file" accept="image/*" className="hidden" onChange={handleFile} /><button type="button" disabled={disabled || busy} onClick={() => { if (ref.current) { ref.current.value = ''; ref.current.click(); } }} className={className || 'w-full py-2.5 px-3 bg-neutral-950 border border-dashed border-amber-500/50 text-amber-300 font-bold rounded-xl text-[11px]'}>{busy ? '⏳...' : label}</button></>);
+return (
+<div className="fixed inset-0 z-[95] flex items-center justify-center bg-black/90 p-4 text-xs"><div className="bg-neutral-900 border-2 border-amber-500 rounded-3xl p-4 max-w-xs w-full space-y-3 text-center">
+<strong className="text-amber-400 block">✂️ قص وضبط الصورة</strong>
+<div onPointerDown={e => dragRef.current = { x: e.clientX - off.x, y: e.clientY - off.y }} onPointerMove={e => { if (dragRef.current) setOff({ x: e.clientX - dragRef.current.x, y: e.clientY - dragRef.current.y }); }} onPointerUp={() => dragRef.current = null} className="w-56 h-56 mx-auto rounded-full overflow-hidden border-2 border-amber-500 bg-black relative touch-none cursor-grab">
+<img ref={imgRef} src={url} alt="" draggable={false} style={{ transform: `translate(${off.x}px, ${off.y}px) scale(${zoom})` }} className="w-full h-full object-contain pointer-events-none select-none" />
+</div>
+<input type="range" min={1} max={3} step={0.05} value={zoom} onChange={e => setZoom(Number(e.target.value))} className="w-full accent-amber-500" />
+<div className="flex gap-2"><button type="button" onClick={onCancel} className="flex-1 py-2 bg-neutral-800 rounded-xl font-bold">إلغاء</button><button type="button" onClick={exportCrop} className="flex-1 py-2 bg-amber-500 text-black font-black rounded-xl">قص وحفظ ✓</button></div>
+</div></div>
+);
+}
+function FilePickerButton({ onPick, label = 'اختيار صورة 📸', className = '', maxDim = 640, disabled = false, bucket = 'twix-public', folder = 'general', asBase64 = false, allowVideo = false, useCrop = false }) {
+const ref = useRef(null); const [pct, setPct] = useState(-1); const [cropFile, setCropFile] = useState(null);
+const uploadBlob = async (blob, isVid = false, previewUrl = '') => {
+setPct(1);
+try {
+const h = isVid ? '' : await hashBlobSha256(blob);
+if (asBase64 && !isVid) { const rd = new FileReader(); rd.onloadend = () => { if (rd.result) onPick(rd.result, h, previewUrl, 'image', blob.size); setPct(-1); }; rd.readAsDataURL(blob); return; }
+const up = await uploadToSupabaseStorage(blob, bucket, folder, setPct);
+onPick(up.url || up.path, h, previewUrl || URL.createObjectURL(blob), isVid ? 'video' : 'image', blob.size);
+} catch (err) { window.__twixAlert?.(err?.message || 'تعذر رفع الملف.'); } finally { if (!asBase64 || isVid) setPct(-1); }
+};
+const handleFile = async (e) => {
+const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
+if (f.type.startsWith('video/')) { if (!allowVideo) return window.__twixAlert?.('مسموح بالصور فقط هنا.'); if (f.size > 20971520) return window.__twixAlert?.('حجم الفيديو أكبر من 20 ميجا.'); return uploadBlob(f, true, URL.createObjectURL(f)); }
+if (useCrop && !asBase64) return setCropFile(f);
+try { const blob = await compressImageFile(f, maxDim); await uploadBlob(blob, false, URL.createObjectURL(blob)); } catch (err) { window.__twixAlert?.(err?.message || 'تعذر ضغط الصورة.'); }
+};
+return (<><input ref={ref} type="file" accept={allowVideo ? 'image/*,video/*' : 'image/*'} className="hidden" onChange={handleFile} />
+<button type="button" disabled={disabled || pct >= 0} onClick={() => ref.current && (ref.current.value = '', ref.current.click())} className={className || 'w-full py-2.5 px-3 bg-neutral-950 border border-dashed border-amber-500/50 text-amber-300 font-bold rounded-xl text-[11px]'}>{pct >= 0 ? ('⏳ ' + pct + '%') : label}</button>
+{cropFile && <ImageCropModal file={cropFile} onCancel={() => setCropFile(null)} onDone={b => { setCropFile(null); uploadBlob(b, false, URL.createObjectURL(b)); }} />}</>);
 }
 function getDeviceFingerprint() {
 const sig = screen.width + "x" + screen.height + "-" + screen.colorDepth + "-" + (navigator.platform || '') + "-" + (navigator.hardwareConcurrency || 2) + "-" + (Intl.DateTimeFormat().resolvedOptions().timeZone || '');
