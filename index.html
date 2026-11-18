@@ -2138,43 +2138,43 @@ try { const r = await confirmBooking(found, { checkInNow: true }); showAlert(r.m
 catch (e) { lockedRef.current = false; showAlert(e?.message || 'Error'); }
 };
 useEffect(() => {
-let alive = true;
+let alive = true, wl = null; reqWakeLock().then(w => wl = w);
 (async () => {
 stopCam(); setCamErr('');
-if (!navigator.mediaDevices?.getUserMedia) return setCamErr(L('المتصفح لا يدعم تشغيل الكاميرا هنا.', 'Camera unsupported in this browser.', lang));
+if (!navigator.mediaDevices?.getUserMedia) return setCamErr(L('المتصفح لا يدعم تشغيل الكاميرا هنا.', 'Camera unsupported.', lang));
 try {
 const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing } });
 if (!alive) { stream.getTracks().forEach(t => t.stop()); return; }
 streamRef.current = stream; const v = videoRef.current; if (!v) return; v.srcObject = stream; await v.play();
-const tick = () => {
+const detector = ('BarcodeDetector' in window) ? new window.BarcodeDetector({ formats: ['qr_code'] }) : null;
+const tick = async () => {
 if (!alive || lockedRef.current) return;
-const c = canvasRef.current;
-if (v.readyState >= 2 && c && window.jsQR) {
-c.width = v.videoWidth || 320; c.height = v.videoHeight || 240;
+if (v.readyState >= 2) {
+if (detector) {
+try { const bcs = await detector.detect(v); if (bcs?.[0]?.rawValue) { handleDecoded(bcs[0].rawValue); return; } } catch {}
+} else if (canvasRef.current && window.jsQR) {
+const c = canvasRef.current; c.width = v.videoWidth || 320; c.height = v.videoHeight || 240;
 const ctx = c.getContext('2d'); ctx.drawImage(v, 0, 0, c.width, c.height);
-const img = ctx.getImageData(0, 0, c.width, c.height), hit = window.jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' });
+const img = ctx.getImageData(0, 0, c.width, c.height), hit = window.jsQR(img.data, img.width, img.height);
 if (hit?.data) { handleDecoded(hit.data); return; }
 }
+}
 rafRef.current = requestAnimationFrame(tick);
 };
 rafRef.current = requestAnimationFrame(tick);
-} catch { setCamErr(L('اسمح للمتصفح بإذن الكاميرا 🔒 أو اكتب الكود يدوياً.', 'Allow camera permission 🔒 or type code below.', lang)); }
+} catch { setCamErr(L('اسمح للمتصفح بإذن الكاميرا 🔒', 'Allow camera permission 🔒', lang)); }
 })();
-return () => { alive = false; stopCam(); };
+return () => { alive = false; stopCam(); wl?.release?.().catch(() => {}); };
 }, [facing]);
-const scanFromFile = (e) => {
-const f = e.target.files?.[0]; e.target.value = ''; if (!f || !window.jsQR) return;
-const rd = new FileReader(); rd.onload = ev => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const ctx = c.getContext('2d'); ctx.drawImage(im, 0, 0); const d = ctx.getImageData(0, 0, c.width, c.height), hit = window.jsQR(d.data, d.width, d.height); if (hit?.data) handleDecoded(hit.data); else showAlert(L('لم يتم قراءة QR من الصورة.', 'Could not decode QR from image.', lang)); }; im.src = ev.target.result; }; rd.readAsDataURL(f);
-};
 return (
 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4 text-xs"><div className="bg-neutral-900 border-2 border-purple-500 rounded-3xl p-5 max-w-sm w-full space-y-3 text-center">
-<div className="flex justify-between items-center"><strong className="text-purple-300 text-sm">📷 {L('سكانر تفعيل الحجز عبر QR', 'QR Check-In Scanner', lang)}</strong><button onClick={() => { stopCam(); onClose(); }}>✕</button></div>
+<div className="flex justify-between items-center"><strong className="text-purple-300 text-sm">📷 {L('سكانر تفعيل الحجز السريع', 'Fast QR Scanner', lang)}</strong><button onClick={() => { stopCam(); onClose(); }}>✕</button></div>
 <div className="relative w-64 h-64 mx-auto rounded-2xl overflow-hidden bg-black border-2 border-dashed border-purple-500/50 flex items-center justify-center"><video ref={videoRef} autoPlay playsInline muted className="w-full h-full object-cover" /><canvas ref={canvasRef} className="hidden" /><div className="absolute inset-0 pointer-events-none border-2 border-amber-400/80 m-6 rounded-2xl animate-pulse" />{camErr && <p className="absolute inset-x-3 bg-black/90 p-2 rounded-xl text-[10px] text-rose-300 font-bold">{camErr}</p>}</div>
-<div className="flex justify-center gap-2"><button type="button" onClick={() => setFacing(f => f === 'environment' ? 'user' : 'environment')} className="px-3 py-1.5 bg-neutral-800 text-cyan-300 rounded-xl font-bold text-[10px]">🔄 {L('قلب الكاميرا', 'Flip Cam', lang)}</button><label className="px-3 py-1.5 bg-neutral-800 text-amber-300 rounded-xl font-bold text-[10px] cursor-pointer">🖼️ {L('مسح من صورة', 'Scan Photo', lang)}<input type="file" accept="image/*" className="hidden" onChange={scanFromFile} /></label></div>
-<form onSubmit={e => { e.preventDefault(); handleDecoded(manualCode); }} className="flex gap-1.5"><input value={manualCode} onChange={e => setManualCode(e.target.value)} placeholder={L('أو اكتب كود TX- يدوياً...', 'Or type TX- code...', lang)} className="flex-1 bg-neutral-950 border border-neutral-800 p-2 rounded-xl text-white font-mono uppercase" /><button className="px-3 bg-purple-600 text-white font-black rounded-xl">{L('تفعيل', 'Verify', lang)}</button></form>
+<div className="flex justify-center gap-2"><button type="button" onClick={() => setFacing(f => f === 'environment' ? 'user' : 'environment')} className="px-3 py-1.5 bg-neutral-800 text-cyan-300 rounded-xl font-bold text-[10px]">🔄 {L('قلب الكاميرا', 'Flip Cam', lang)}</button></div>
+<form onSubmit={e => { e.preventDefault(); handleDecoded(manualCode); }} className="flex gap-1.5"><input value={manualCode} onChange={e => setManualCode(e.target.value)} placeholder="أو اكتب كود TX- يدوياً..." className="flex-1 bg-neutral-950 border border-neutral-800 p-2 rounded-xl text-white font-mono uppercase" /><button className="px-3 bg-purple-600 text-white font-black rounded-xl">تفعيل</button></form>
 </div></div>
 );
-}
+  }
 function AdminQRPrintModal({ devices, config, onClose, lang }) {
 const { toast } = useTwixUI(); const [cTitle, setCTitle] = useState(''), [cSub, setCSub] = useState(''), [cUrl, setCUrl] = useState('');
 const customQRs = config.customQRs || [], base = window.location.origin + window.location.pathname;
