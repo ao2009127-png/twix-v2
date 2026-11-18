@@ -2102,83 +2102,25 @@ return (<div key={b.id} className="p-3.5 bg-neutral-950 rounded-2xl border borde
 </div>
 );
   }
-  function createAdminHandlers({ adminShift, activeShiftKey, todayStr, config, pricing, devices, now }) {
+  function createAdminHandlers({ adminShift, todayStr }) {
 const updateCustomerPhoneAndMigrate = async (oldPhone, newPhone, extra = {}) => {
-if (!sb) return; const oldPh = String(oldPhone || '').trim(), newPh = String(newPhone || '').trim();
-if (!validateEgyptianPhone(newPh)) throw new Error('رقم الهاتف الجديد غير صحيح.');
-const { data: res } = await sb.rpc('migrate_customer_phone', { p_old: oldPh, p_new: newPh });
-if (!res || !res.ok) {
-if (res?.error === 'NEW_PHONE_EXISTS') throw new Error('الرقم الجديد مسجل لعميل آخر!');
-throw new Error('فشل نقل حساب العميل.');
-}
-if (Object.keys(extra).length) await sb.from('customers').update(extra).eq('phone', newPh);
-logSystemEvent(adminShift, 'CHANGE_PHONE', oldPh + " -> " + newPh);
+return twixApi('/admin', { action: 'dossier_edit', phone: oldPhone, newPhone, upd: extra });
 };
 const confirmBooking = async (b, { checkInNow = false, makeupToday = false } = {}) => {
-if (!b || !sb) throw new Error('الحجز غير موجود');
-const isPack = !!(b.is_pack_order || b.isPackOrder);
-if (isPack) {
-if (b.status === 'confirmed') return { ok: true, msg: 'الباقة مؤكدة بالفعل' };
-const dType = b.pack_device_type || b.packDeviceType || 'PS5', pHours = Number(b.pack_hours ?? b.packHours ?? 0), vDays = Number(b.pack_valid_days ?? b.packValidDays ?? 30), expMs = Date.now() + vDays * 86400000;
-const { error: rpcE } = await sb.rpc('adjust_customer_booking_resources', { p_phone: b.phone, p_wal_delta: 0, p_ps5_delta: dType === 'PS5' ? pHours : 0, p_ps4_delta: dType === 'PS4' ? pHours : 0, p_reason: "تفعيل باقة ساعات (" + dType + ")", p_notif_title: "✅ تم تفعيل باقة الساعات الشهرية!", p_notif_body: "+" + pHours + "س (" + dType + ")", p_spent_add: Number(b.total_cost ?? b.totalCost ?? 0), p_date: todayStr, p_time: getCairoTimeStr(), p_ps5_exp: dType === 'PS5' ? expMs : null, p_ps4_exp: dType === 'PS4' ? expMs : null });
-if (rpcE) throw new Error(rpcE.message || 'فشل تفعيل باقة العميل');
-await sb.from('bookings').update({ status: 'confirmed', rewarded_stats: true, timer_status: 'finished' }).eq('id', b.id);
-logSystemEvent(adminShift, 'CONFIRM_PACK', b.ref); playNotificationSound('cash'); return { ok: true, msg: "✅ تم تفعيل باقة " + (b.customer_name || b.customerName) };
-}
-const reqDevs = Array.isArray(b.booked_devices || b.bookedDevices) && (b.booked_devices || b.bookedDevices).length ? (b.booked_devices || b.bookedDevices) : [{ type: (b.devices_summary || b.devicesSummary || '').includes('PS5') ? 'PS5' : 'PS4', mode: 'single', duration: Number(b.duration || 30) }];
-const nowT = new Date().toLocaleTimeString('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit', hour12: false });
-const assigned = b.assigned_device_ids || b.assignedDeviceIds;
-let chk = await findAvailableDevicesForSlot(makeupToday ? todayStr : b.date, makeupToday ? nowT : b.time, reqDevs, devices, b.id, (!makeupToday && assigned?.length) ? assigned : null);
-if (!chk.ok && assigned?.length) chk = await findAvailableDevicesForSlot(makeupToday ? todayStr : b.date, makeupToday ? nowT : b.time, reqDevs, devices, b.id, null);
-if (!chk.ok) throw new Error(chk.error);
-const shouldRun = checkInNow || makeupToday || (b.date === todayStr && parseCairoSlotMs(b.date, b.time) <= Date.now() && (parseCairoSlotMs(b.date, b.time) + Number(b.duration || 30) * 60000) > Date.now());
-const isParty = !!(b.is_party || b.isParty);
-const upd = { status: 'confirmed', assigned_device_ids: isParty ? devices.filter(d => d.status !== 'maintenance').map(d => d.id) : chk.assignedIds, checked_in: !!(checkInNow || makeupToday), compensated_today: !!makeupToday, actual_start_ms: (checkInNow || makeupToday) ? Date.now() : (b.actual_start_ms || b.actualStartMs || null), timer_status: shouldRun ? 'running' : 'scheduled', timer_anchor_ms: shouldRun ? Date.now() : null, remaining_sec_at_anchor: shouldRun ? Number(b.duration || 30) * 60 : null };
-if (!b.rewarded_stats && !b.rewardedStats && b.phone) {
-const mins = Number(b.duration || 30), xpAdd = Math.round(mins * 1.5), hrsAdd = Number((mins / 60).toFixed(2));
-const prepDed = Number(b.prepaid_hours_deducted ?? b.prepaidHoursDeducted ?? 0), cashSpent = prepDed > 0 ? Number(b.remaining_cash_to_transfer ?? b.remainingCashToTransfer ?? 0) : Number(b.total_cost ?? b.totalCost ?? 0);
-await sb.rpc('adjust_customer_booking_resources', { p_phone: b.phone, p_hours_add: hrsAdd, p_xp_add: xpAdd, p_spent_add: cashSpent, p_notif_title: "✅ تم تأكيد حجزك (" + b.ref + ")", p_notif_body: (b.devices_summary || b.devicesSummary) + " — " + b.date + " " + formatTime12(b.time, 'ar'), p_date: todayStr, p_time: getCairoTimeStr() });
-await updatePublicRankXP(b.phone, b.customer_name || b.customerName, xpAdd); upd.rewarded_stats = true;
-}
-await sb.from('bookings').update(upd).eq('id', b.id); logSystemEvent(adminShift, makeupToday ? 'MAKEUP_TODAY' : 'CONFIRM_BOOKING', b.ref); playNotificationSound('cash');
-return { ok: true, msg: "✅ تم تأكيد وتفعيل " + (b.customer_name || b.customerName) + " (" + b.ref + ")" };
+const r = await twixApi('/admin', { action: 'confirm_booking', id: b.id, checkInNow, makeupToday });
+playNotificationSound('cash'); return r;
 };
 const rejectBooking = async (b, { refundCashToWallet = false, reason = '' } = {}) => {
-if (!b || b.status === 'rejected' || !sb) return;
-await sb.from('bookings').update({ status: 'rejected', timer_status: 'finished', rejected_reason: reason || (refundCashToWallet ? 'إلغاء مع رد المبلغ للمحفظة' : 'رفض التحويل/الإيصال') }).eq('id', b.id);
-const cId = b.coupon_id || b.couponId;
-if (cId && b.phone) { const { data: cp } = await sb.from('coupons').select('used_by').eq('id', cId).maybeSingle(); if (cp) await sb.from('coupons').update({ used_by: (cp.used_by || []).filter(p => p !== b.phone) }).eq('id', cId).catch(() => {}); }
-if (b.phone) {
-const walBack = Number(b.wallet_deduction ?? b.walletDeduction ?? 0) + (refundCashToWallet ? Number(b.remaining_cash_to_transfer ?? b.remainingCashToTransfer ?? 0) : 0);
-const ps5B = Number(b.prepaid_ps5_deducted ?? b.prepaidPS5Deducted ?? 0), ps4B = Number(b.prepaid_ps4_deducted ?? b.prepaidPS4Deducted ?? 0), mins = Number(b.duration || 30);
-const isRew = !!(b.rewarded_stats || b.rewardedStats);
-const pCode = b.promo_code_used || b.promoCodeUsed;
-await sb.rpc('adjust_customer_booking_resources', { p_phone: b.phone, p_wal_delta: walBack, p_ps5_delta: ps5B, p_ps4_delta: ps4B, p_hours_add: isRew ? -Number((mins / 60).toFixed(2)) : 0, p_xp_add: isRew ? -Math.round(mins * 1.5) : 0, p_reason: "رد حجز " + b.ref, p_notif_title: "❌ تم إلغاء/رفض الحجز (" + b.ref + ")", p_notif_body: (reason ? reason + " | " : "") + (walBack > 0 ? ("تم رد " + walBack + "ج للمحفظة") : ''), p_rem_promo: pCode || '', p_date: todayStr, p_time: getCairoTimeStr() });
-if (isRew) await updatePublicRankXP(b.phone, b.customer_name || b.customerName, -Math.round(mins * 1.5));
-}
-const selSnacks = b.selected_snacks || b.selectedSnacks;
-if (selSnacks) { const rev = {}; Object.entries(selSnacks).forEach(([k, q]) => { if (q > 0) rev[k] = Number(q); }); await atomicAdjustSnackStock(rev).catch(() => {}); }
-logSystemEvent(adminShift, 'REJECT_BOOKING', b.ref); playNotificationSound('alert');
+const r = await twixApi('/admin', { action: 'reject_booking', id: b.id, refundCashToWallet, reason });
+playNotificationSound('alert'); return r;
 };
 const controlTimer = async (b, action, deltaMins = 0, addFee = false) => {
-if (!sb) return; const ti = getBookingTimerInfo(b, now), upd = {};
-if (action === 'start') { upd.checked_in = true; upd.actual_start_ms = Date.now(); upd.timer_status = 'running'; upd.timer_anchor_ms = Date.now(); upd.remaining_sec_at_anchor = Number(b.duration || 30) * 60; }
-else if (action === 'pause') { upd.timer_status = 'paused'; upd.remaining_sec_on_pause = ti.remainingSec; }
-else if (action === 'resume') { upd.timer_status = 'running'; upd.timer_anchor_ms = Date.now(); upd.remaining_sec_at_anchor = Number(b.remaining_sec_on_pause ?? b.remainingSecOnPause ?? ti.remainingSec); }
-else if (action === 'adjust') {
-const newDur = Math.max(15, Number(b.duration || 30) + deltaMins), newRem = Math.max(60, ti.remainingSec + deltaMins * 60);
-upd.duration = newDur;
-if ((b.timer_status || b.timerStatus) === 'paused') upd.remaining_sec_on_pause = newRem; else { upd.timer_status = 'running'; upd.timer_anchor_ms = Date.now(); upd.remaining_sec_at_anchor = newRem; }
-if (addFee && deltaMins > 0) { const dt = b.booked_devices?.[0]?.type || ((b.devices_summary || '').includes('PS5') ? 'PS5' : 'PS4'), md = b.booked_devices?.[0]?.mode || 'single', fee = calcDevicePrice(pricing, dt, md, deltaMins); upd.total_cost = Number(b.total_cost ?? b.totalCost ?? 0) + fee; upd.remaining_cash_to_transfer = Number(b.remaining_cash_to_transfer ?? b.remainingCashToTransfer ?? 0) + fee; }
-} else if (action === 'finish') upd.timer_status = 'finished';
-await sb.from('bookings').update(upd).eq('id', b.id); if (b.phone) pushCustomerMeta(b.phone, { notifTitle: "⏱️ تحديث وقت حجزك (" + b.ref + ")", notifBody: action === 'start' ? 'تم تشغيل الشاشة الآن!' : (action === 'adjust' ? ("تعديل الوقت (" + (deltaMins > 0 ? "+" : "") + deltaMins + "د)") : action) });
-logSystemEvent(adminShift, "TIMER_" + action.toUpperCase(), b.ref); playNotificationSound('click');
+const r = await twixApi('/admin', { action: 'timer_control', id: b.id, timerAction: action, deltaMins, addFee });
+playNotificationSound('click'); return r;
 };
 const approveGift = async (g, sDate, sTime, vDays = 7) => {
-if (!sb) return; const exp = Date.now() + Number(vDays || 7) * 86400000;
-const { error } = await sb.rpc('approve_gift_atomic', { p_gift_id: g.id, p_admin: adminShift, p_sdate: sDate || todayStr, p_stime: sTime || '18:00', p_exp: exp, p_date: todayStr, p_time: getCairoTimeStr() });
-if (error) throw new Error(error.message || 'فشل اعتماد الهدية');
-logSystemEvent(adminShift, 'APPROVE_GIFT', g.customer_phone || g.customerPhone); playNotificationSound('cash');
+const r = await twixApi('/admin', { action: 'gift_review', id: g.id, approve: true, date: sDate, time: sTime, validDays: vDays });
+playNotificationSound('cash'); return r;
 };
 return { updateCustomerPhoneAndMigrate, confirmBooking, rejectBooking, controlTimer, approveGift };
   }
