@@ -3429,5 +3429,16 @@ return <TwixUIProvider lang={custSettings.lang === 'en' ? 'en' : 'ar'}><AppInner
 ReactDOM.createRoot(document.getElementById('root')).render(<AppErrorBoundary><App /></AppErrorBoundary>);
 window.__twixBootOk = true;
 </script>
+<script>
+try {
+if (typeof React === 'undefined' || typeof ReactDOM === 'undefined' || typeof Babel === 'undefined') {
+throw new Error('مكتبات التشغيل لم تتحمل: React=' + typeof React + ' Babel=' + typeof Babel);
+}
+var __twixCompiled = Babel.transform(document.getElementById('twix-jsx-src').textContent, { presets: ['react'] }).code;
+(0, eval)(__twixCompiled);
+} catch (e) {
+window.__twixShowBootErr((e && e.message ? e.message : String(e)));
+}
+</script>
 </body>
 </html>  
