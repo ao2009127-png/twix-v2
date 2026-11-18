@@ -2083,14 +2083,14 @@ const avaUrl = currentCustomer.avatar_url || currentCustomer.avatarUrl, waPh = c
 const myRef = currentCustomer.my_referral_code || currentCustomer.myReferralCode || 'TX-VIP';
 const onCancelClick = async (b) => {
 if (busy) return;
-if (!(await showConfirm(L("تأكيد إلغاء الحجز (" + b.ref + ")؟", "Confirm cancelling booking (" + b.ref + ")?", lang), '', true))) return;
+if (!(await showConfirm(L("تأكيد إلغاء الحجز (" + b.ref + ")؟", "Cancel booking (" + b.ref + ")?", lang), '', true))) return;
 setBusy(true);
 try {
-const r = await executeCustomerCancellation({ b, config, lang });
+const r = await twixApi('/bookings/cancel', { bookingId: b.id });
 playNotificationSound('cash');
 const msg = (r.refundedWal > 0 ? (L("✅ تم استرجاع " + r.refundedWal + " ج في رصيدك بالبرنامج.\n", "✅ Refunded " + r.refundedWal + " EGP to App Wallet.\n", lang)) : '') + (r.extPending > 0 ? (L("⚠️ المتبقي لك " + r.extPending + " ج (تحويل خارجي) — تواصل مع المدير عبر الشات أو الواتساب الآن!", "⚠️ Remaining " + r.extPending + " EGP (e-wallet) — contact Manager via Chat or WhatsApp!", lang)) : (r.autoDone ? L('تم الإلغاء بنجاح.', 'Cancelled cleanly.', lang) : L('تم إرسال طلب الإلغاء لموافقة المدير.', 'Cancel request sent for Admin review.', lang)));
 showAlert(msg, L('حالة الإلغاء والاسترداد', 'Cancellation & Refund Status', lang));
-} finally { setBusy(false); }
+} catch (err) { showAlert(err?.message || 'Error'); } finally { setBusy(false); }
 };
 return (
 <div className="max-w-4xl mx-auto py-6 space-y-5 text-xs">
