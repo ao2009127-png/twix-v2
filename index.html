@@ -977,49 +977,41 @@ setBookedDevices(p => p.map(d => d.id === devId ? { ...d, type: newType, preferr
 };
 const handleUpdateSnackQty = (sn, delta) => { const nxt = (selectedSnacks[sn.id] || 0) + delta; if (nxt > (sn.stock ?? 0)) return toast(L("المتاح حالياً (" + (sn.stock ?? 0) + ") فقط.", "Only (" + (sn.stock ?? 0) + ") left.", lang), 'err'); playNotificationSound('click'); setSelectedSnacks(p => ({ ...p, [sn.id]: Math.max(0, nxt) })); };
 const joinWaitlist = async () => {
-if (name.trim().split(/\s+/).length < 2 || !validateEgyptianPhone(phone) || !sb) return showAlert(L('اكتب الاسم ثنائياً ورقم موبايل مصري صحيح أولاً.', 'Enter full name & valid phone first.', lang));
-await sb.from('waitlist').insert({ id: "wl-" + Date.now(), customer_name: name.trim(), phone: phone.trim(), whatsapp_phone: currentCustomer?.whatsapp_phone || currentCustomer?.whatsappPhone || phone.trim(), date, preferred_time: time, device_type: bookedDevices[0]?.type || 'PS5', status: 'waiting' });
-playNotificationSound('cash'); showAlert(L('🔔 تم تسجيلك في قائمة الانتظار! الإدارة هتتواصل معاك أول ما شاشة تفضى.', '🔔 Added to Waitlist! Management will contact you as soon as a screen frees up.', lang));
+if (!currentCustomer) return showAlert(L('سجل دخولك أولاً للانضمام لقائمة الانتظار.', 'Sign in first to join waitlist.', lang));
+try { await twixApi('/bookings/waitlist', { date, time, deviceType: bookedDevices[0]?.type || 'PS5' }); playNotificationSound('cash'); showAlert(L('🔔 تم تسجيلك في قائمة الانتظار!', '🔔 Added to Waitlist!', lang)); } catch (err) { showAlert(err?.message || 'Error'); }
 };
 const calcSingleDevCost = (d) => { const pDev = d.preferredDeviceId ? devices.find(x => x.id === d.preferredDeviceId) : null; return calcDevicePrice(pricing, d.type, d.mode, d.duration, 0, pDev?.custom_pricing || pDev?.customPricing); };
 const rawDevCost = isOfferMode ? Number(selectedOffer.price || 0) : bookedDevices.reduce((s, d) => s + calcSingleDevCost(d), 0);
 const hhDiscount = !isOfferMode && isHappyHourAt(config, Number((time || '17:00').split(':')[0])) ? Math.round(rawDevCost * (Number(config.happyHour?.discountPercent || 15) / 100)) : 0;
 const totalDevicesCost = Math.max(0, rawDevCost - hhDiscount), totalSnacksCost = snacksMenu.reduce((s, sn) => s + ((selectedSnacks[sn.id] || 0) * sn.price), 0);
-const subTotal = totalDevicesCost + totalSnacksCost, promoDiscount = appliedPromo ? (appliedPromo.fixedAmount ? Math.min(subTotal, Number(appliedPromo.fixedAmount)) : Math.round(subTotal * (Number(appliedPromo.percent || 5) / 100))) : 0, finalTotalCost = Math.max(0, subTotal - promoDiscount);
-const applyPromoCode = async () => {
-const code = promoCode.trim().toUpperCase(); if (!code || !sb) return;
-if ((currentCustomer?.used_promos || currentCustomer?.usedPromos || []).includes(code) || localStorage.getItem("twix_promo_" + code)) return showAlert(L('تم استخدام هذا الكود مسبقاً.', 'Promo already used.', lang));
+const subTotal = totalDevicesCost + totalSnacksCost, promoDiscount = appliedPromo ? Math.round(subTotal * (Number(appliedPromo.percent || 0) / 100)) : 0, finalTotalCost = Math.max(0, subTotal - promoDiscount);
+const applyPromoCode = () => {
+const code = promoCode.trim().toUpperCase(); if (!code) return;
+if ((currentCustomer?.used_promos || []).includes(code) || localStorage.getItem("twix_promo_" + code)) return showAlert(L('تم استخدام هذا الكود مسبقاً.', 'Promo already used.', lang));
 const pub = (config.promoCodes || []).find(c => c.code.toUpperCase() === code && c.active !== false);
-if (pub) { setAppliedPromo({ code, percent: Number(pub.percent || 5), isTargeted: false }); playNotificationSound('cash'); return toast(L("تم تطبيق خصم " + pub.percent + "%!", "Applied " + pub.percent + "% off!", lang)); }
-const { data: cp } = await sb.from('coupons').select('*').eq('code', code).maybeSingle();
-if (!cp) return showAlert(L('كود الخصم غير صحيح.', 'Invalid code.', lang));
-if (cp.active === false || (cp.expires_at && Date.now() > Number(cp.expires_at))) return showAlert(L('انتهى هذا الكوبون.', 'Coupon expired.', lang));
-if (cp.target_phone && cp.target_phone !== phone.trim()) return showAlert(L('هذا الكوبون مخصص لرقم آخر.', 'Coupon reserved for another phone.', lang));
-if ((cp.used_by || []).includes(phone.trim())) return showAlert(L('استخدمت هذا الكوبون من قبل.', 'Coupon already used.', lang));
-setAppliedPromo({ code, percent: Number(cp.percent || 0), fixedAmount: Number(cp.fixed_amount || 0), couponId: cp.id, isTargeted: true }); playNotificationSound('cash'); toast(L('🎉 تم تطبيق الكوبون!', '🎉 Coupon applied!', lang));
+setAppliedPromo({ code, percent: Number(pub?.percent || 0), pendingServer: !pub }); playNotificationSound('cash');
+toast(pub ? L("تم تطبيق خصم " + pub.percent + "%!", "Applied " + pub.percent + "%!", lang) : L('سيتم التحقق من الكوبون وتطبيقه عند الدفع ✓', 'Coupon will apply on checkout ✓', lang));
 };
 const handleSubmit = async (e) => {
-e.preventDefault(); if (busy || !sb) return; setErrorMsg('');
+e.preventDefault(); if (busy) return; setErrorMsg(''); setSlotAlts(null);
+const cleanPh = normalizeDigits(phone).trim();
 if (name.trim().split(/\s+/).length < 2) return setErrorMsg(L('اكتب اسمك واسم والدك ثنائياً.', 'Enter your first and last name.', lang));
-if (!validateEgyptianPhone(phone)) return setErrorMsg(L('اكتب رقم هاتف مصري صحيح (11 رقماً).', 'Enter valid 11-digit Egyptian phone.', lang));
+if (!validateEgyptianPhone(cleanPh)) return setErrorMsg(L('اكتب رقم هاتف مصري صحيح (11 رقماً).', 'Enter valid 11-digit Egyptian phone.', lang));
 if (!policyChecked) return setErrorMsg(L('يجب الموافقة على شروط الصالة.', 'Please accept lounge terms.', lang));
-const slotMs = parseCairoSlotMs(date, time);
-if (date === getCairoDateStr() && slotMs < Date.now() - 10 * 60000) return setErrorMsg(L('الميعاد المختار قد انتهى اليوم.', 'Selected slot has already passed.', lang));
+const openH = Number(config.openHour ?? 12), closeH = Number(config.closeHour ?? 24), hr = Number((time || '17:00').split(':')[0]), mn = Number((time || '17:00').split(':')[1] || 0);
+if (date === getCairoDateStr() && parseCairoSlotMs(date, time) < Date.now() - 10 * 60000) return setErrorMsg(L('الميعاد المختار قد انتهى اليوم.', 'Selected slot passed.', lang));
+if (hr < openH && !(closeH > 24 && hr < (closeH - 24))) return setErrorMsg(L('الصالة مغلقة في ساعات الصباح قبل ' + formatHour12(openH, lang), 'Lounge closed before ' + formatHour12(openH, lang), lang));
 const effDevs = isOfferMode ? [{ id: 1, type: selectedOffer.device_type || selectedOffer.deviceType || 'PS5', mode: selectedOffer.mode || 'single', duration: Number(selectedOffer.duration || 60), preferredDeviceId: '' }] : bookedDevices;
-const maxDur = Math.max(...effDevs.map(d => Number(d.duration || 30))), endHr = Number((time || '17:00').split(':')[0]) + (Number((time || '17:00').split(':')[1] || 0) / 60) + (maxDur / 60);
-if (endHr > Number(config.closeHour ?? 24) + 0.25 && Number(time.split(':')[0]) >= Number(config.openHour ?? 12)) return setErrorMsg(L('المدة المختارة تتخطى ساعة إغلاق الصالة (' + formatHour12(config.closeHour ?? 24, lang) + ').', 'Duration exceeds closing time (' + formatHour12(config.closeHour ?? 24, lang) + ').', lang));
-if (isOfferMode && (selectedOffer.expires_at || selectedOffer.expiresAt) && Date.now() > Number(selectedOffer.expires_at || selectedOffer.expiresAt)) return setErrorMsg(L('انتهى وقت هذا العرض.', 'This offer expired.', lang));
-for (const sn of snacksMenu) { if ((selectedSnacks[sn.id] || 0) > Number(sn.stock ?? 0)) return setErrorMsg("[" + (lang === 'en' ? (sn.name_en || sn.nameEn || sn.name) : sn.name) + "] " + L('نقصت الكمية المتاحة!', 'out of stock!', lang)); }
+const maxDur = Math.max(...effDevs.map(d => Number(d.duration || 30))), endHr = (hr >= openH ? hr : hr + 24) + (mn / 60) + (maxDur / 60);
+if (endHr > closeH + 0.25) return setErrorMsg(L('المدة تتخطى ساعة إغلاق الصالة (' + formatHour12(closeH, lang) + ').', 'Duration exceeds closing time.', lang));
 setBusy(true);
 try {
-const { data: custDoc } = await sb.from('customers').select('status').eq('phone', phone.trim()).maybeSingle();
-if (custDoc && custDoc.status === 'banned') { setBusy(false); return setErrorMsg(L('هذا الرقم محظور من الحجز.', 'This account is banned.', lang)); }
 const chk = await findAvailableDevicesForSlot(date, time, effDevs, devices);
-if (!chk.ok) { setBusy(false); return setErrorMsg(chk.error); }
-const devSum = isOfferMode ? [(lang === 'en' ? (selectedOffer.title_en || selectedOffer.titleEn || selectedOffer.title) : selectedOffer.title) + " (" + (selectedOffer.device_type || 'PS5') + " - " + maxDur + "m)"] : effDevs.map((d, idx) => "#" + (idx + 1) + ": " + d.type + " (" + (d.mode === 'multi' ? L('ملتي', 'Multi', lang) : L('فردي', 'Solo', lang)) + ") " + d.duration + L('د', 'm', lang));
+if (!chk.ok) { setSlotAlts({ altTimes: chk.altTimes || [], altDevices: chk.altDevices || [] }); setBusy(false); return setErrorMsg(chk.error); }
+const devSum = isOfferMode ? [selectedOffer.title + " (" + effDevs[0].type + ")"] : effDevs.map((d, idx) => "#" + (idx + 1) + ": " + d.type + " (" + (d.mode === 'multi' ? L('ملتي', 'Multi', lang) : L('فردي', 'Solo', lang)) + ") " + d.duration + L('د', 'm', lang));
 const snkSum = []; snacksMenu.forEach(s => { const q = selectedSnacks[s.id] || 0; if (q > 0) { const sugObj = SUGAR_OPTIONS.find(o => o.id === (snackSugars[s.id] || custSettings?.prefSugar || 'medium')); snkSum.push((lang === 'en' ? (s.name_en || s.nameEn || s.name) : s.name) + " x" + q + ((s.has_sugar_option ?? s.hasSugarOption) ? (" [" + (lang === 'en' ? sugObj?.labelEn : sugObj?.label) + "]") : '')); } });
-setBookingDraft({ customerName: name.trim(), phone: phone.trim(), favGame: favGame.trim(), date, time, bookedDevices: effDevs, selectedSnacks, snackSugars, promoCode, appliedPromo });
-setPendingBooking({ id: "bk-" + Date.now() + "-" + Math.random().toString(36).slice(2, 4), ref: "TX-" + Math.floor(100000 + Math.random() * 900000), customerName: name.trim(), phone: phone.trim(), whatsappPhone: currentCustomer?.whatsapp_phone || currentCustomer?.whatsappPhone || phone.trim(), favGame: favGame.trim(), date, time, duration: maxDur, bookedDevices: effDevs, assignedDeviceIds: chk.assignedIds, offerId: selectedOffer?.id || null, offerTitle: selectedOffer?.title || null, totalDevicesCost, selectedSnacks, totalSnacksCost, happyHourDiscount: hhDiscount, promoDiscount, promoCodeUsed: appliedPromo?.code || null, couponId: appliedPromo?.couponId || null, totalCost: finalTotalCost, devicesSummary: devSum.join(' | '), snacksSummary: snkSum.join('، ') || (isOfferMode ? selectedOffer.detail : L('جلسة فقط', 'Session only', lang)), status: 'awaiting_payment' });
+setBookingDraft({ customerName: name.trim(), phone: cleanPh, favGame: favGame.trim(), date, time, bookedDevices: effDevs, selectedSnacks, snackSugars, promoCode, appliedPromo });
+setPendingBooking({ id: "bk-" + Date.now(), ref: "TX-" + Date.now().toString(36).toUpperCase().slice(-5), bookingType: isOfferMode ? 'offer' : 'normal', customerName: name.trim(), phone: cleanPh, favGame: favGame.trim(), date, time, duration: maxDur, bookedDevices: effDevs, offerId: selectedOffer?.id || null, offerTitle: selectedOffer?.title || null, totalDevicesCost, selectedSnacks, totalSnacksCost, happyHourDiscount: hhDiscount, promoDiscount, promoCode: appliedPromo?.code || promoCode.trim(), totalCost: finalTotalCost, devicesSummary: devSum.join(' | '), snacksSummary: snkSum.join('، ') || (isOfferMode ? selectedOffer.detail : L('جلسة فقط', 'Session only', lang)) });
 setBusy(false); navigate('payment');
 } catch { setBusy(false); setErrorMsg(L('تعذر فحص المواعيد.', 'Slot check failed.', lang)); }
 };
