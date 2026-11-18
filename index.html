@@ -1170,21 +1170,19 @@ const activeDevs = devices.filter(d => d.status !== 'maintenance');
 const hourlyRate = activeDevs.reduce((s, d) => { const cp = d.custom_pricing || d.customPricing; return s + (cp?.enabled ? Number(cp.multi60 || 120) : (pricing[d.type] || DEFAULT_PRICING.PS4).multi.perHour); }, 0);
 const devicesCost = hourlyRate * partyDurationHours, partyTax = Number(config.partyTax || 200), total = devicesCost + partyTax;
 const submitParty = async (e) => {
-e.preventDefault(); if (busy || !sb) return; setErrorMsg('');
-if (partyName.trim().split(/\s+/).length < 2) return setErrorMsg(L('اكتب اسم المسؤول ثنائياً.', 'Enter full organizer name.', lang));
-if (!validateEgyptianPhone(partyPhone)) return setErrorMsg(L('اكتب رقم مصري صحيح.', 'Enter valid Egyptian phone.', lang));
-if (!partyReason.trim()) return setErrorMsg(L('يرجى توضيح سبب الحفلة.', 'Specify party occasion.', lang));
-if (Number(attendeesCount) < 1 || Number(attendeesCount) > maxGuests) return setErrorMsg(L("الحد الأقصى لحفلة الصالة هو " + maxGuests + " فرداً.", "Maximum party capacity is " + maxGuests + " guests.", lang));
-if (partyDate === getCairoDateStr() && parseCairoSlotMs(partyDate, partyStartTime) < Date.now() - 10 * 60000) return setErrorMsg(L('الميعاد المختار انتهى اليوم.', 'Selected slot passed.', lang));
+e.preventDefault(); if (busy) return; setErrorMsg('');
+const cleanPh = normalizeDigits(partyPhone).trim();
+if (partyName.trim().split(/\s+/).length < 2) return setErrorMsg(L('اكتب اسم المسؤول ثنائياً.', 'Enter full name.', lang));
+if (!validateEgyptianPhone(cleanPh)) return setErrorMsg(L('اكتب رقم مصري صحيح.', 'Enter valid phone.', lang));
+if (!partyReason.trim()) return setErrorMsg(L('يرجى توضيح سبب الحفلة.', 'Specify occasion.', lang));
+if (Number(attendeesCount) < 1 || Number(attendeesCount) > maxGuests) return setErrorMsg(L("الحد الأقصى هو " + maxGuests + " فرداً.", "Max is " + maxGuests, lang));
 setBusy(true);
 try {
-const { data: cDoc } = await sb.from('customers').select('status').eq('phone', partyPhone.trim()).maybeSingle();
-if (cDoc && cDoc.status === 'banned') { setBusy(false); return setErrorMsg(L('هذا الرقم محظور.', 'Account banned.', lang)); }
-const chk = await findAvailableDevicesForSlot(partyDate, partyStartTime, activeDevs.map(d => ({ id: d.id, type: d.type, mode: 'multi', duration: partyDurationHours * 60 })), devices);
-setBusy(false);
-if (!chk.ok) return setErrorMsg(L('تعارض مواعيد في هذا التوقيت.', 'Time conflict in this slot.', lang));
-setPendingBooking({ id: "party-" + Date.now(), ref: "TX-PARTY-" + Math.floor(1000 + Math.random() * 9000), customerName: partyName.trim(), phone: partyPhone.trim(), whatsappPhone: currentCustomer?.whatsapp_phone || currentCustomer?.whatsappPhone || partyPhone.trim(), date: partyDate, time: partyStartTime, duration: partyDurationHours * 60, isParty: true, assignedDeviceIds: activeDevs.map(d => d.id), devicesSummary: L("حجز الصالة بالكامل (", "Full Lounge Party (", lang) + activeDevs.length + L(" شاشات) لمدة ", " screens) for ", lang) + partyDurationHours + L("س", "h", lang), snacksSummary: partyReason.trim() + " — " + attendeesCount + " " + L('أفراد', 'guests', lang), totalDevicesCost: devicesCost, totalSnacksCost: partyTax, promoDiscount: 0, totalCost: total, status: 'awaiting_payment' });
-navigate('payment');
+const reqDevs = activeDevs.map(d => ({ id: d.id, type: d.type, mode: 'multi', duration: partyDurationHours * 60, preferredDeviceId: d.id }));
+const chk = await findAvailableDevicesForSlot(partyDate, partyStartTime, reqDevs, devices);
+if (!chk.ok) { setBusy(false); return setErrorMsg(chk.error); }
+setPendingBooking({ id: "party-" + Date.now(), bookingType: 'party', isParty: true, partyHours: partyDurationHours, attendeesCount, customerName: partyName.trim(), phone: cleanPh, date: partyDate, time: partyStartTime, duration: partyDurationHours * 60, bookedDevices: reqDevs, devicesSummary: L("حفلة الصالة بالكامل (", "Full Lounge Party (", lang) + partyDurationHours + "h)", snacksSummary: partyReason.trim() + " — " + attendeesCount + " فرد", totalDevicesCost: devicesCost, totalCost: total });
+setBusy(false); navigate('payment');
 } catch { setBusy(false); setErrorMsg(L('تعذر فحص المواعيد.', 'Slot check failed.', lang)); }
 };
 return (
