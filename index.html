@@ -84,7 +84,7 @@ window.addEventListener('error', function(ev) { if (!window.__twixBootOk && ev.m
 window.addEventListener('unhandledrejection', function(ev) { if (!window.__twixBootOk) window.__twixShowBootErr(ev.reason && ev.reason.message ? ev.reason.message : 'تعذر الاتصال بالسيرفر'); });
 setTimeout(function() { if (!window.__twixBootOk) window.__twixShowBootErr(typeof React === 'undefined' ? 'لم تتحمل مكتبات React من الإنترنت' : 'انتهت مهلة التشغيل'); }, 15000);
 </script>
-<script type="text/babel">
+<script type="text/twix-jsx" id="twix-jsx-src">
 const { useState, useEffect, useRef, useContext, createContext } = React;
 const SUPABASE_URL = "https://hqdsukcdzrbcdqztwehr.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_DDX3YwNvve7XY3krCMwLCg_D1lvRfQq";
