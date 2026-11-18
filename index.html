@@ -522,7 +522,7 @@ const showAlert = (msg, title = '') => openDlg({ mode: 'alert', msg, title: titl
 const showConfirm = (msg, title = '', danger = false) => openDlg({ mode: 'confirm', msg, title: title || L('تأكيد الإجراء', 'Confirm', lang), danger });
 const showDoubleConfirm = (msg, msg2 = '', title = '') => openDlg({ mode: 'double', msg, msg2: msg2 || L('هل أنت متأكد تماماً؟ لا يمكن التراجع بعد التنفيذ.', 'Are you completely sure? This cannot be undone.', lang), title: title || L('تأكيد مزدوج للأمان ⚠️', 'Double Confirmation ⚠️', lang) });
 const showPrompt = (msg, defVal = '', title = '') => openDlg({ mode: 'prompt', msg, defVal, title: title || L('إدخال بيانات', 'Input Required', lang) });
-useEffect(() => { window.__twixAlert = (m) => showAlert(m); }, [lang]);
+useEffect(() => { window.__twixAlert = (m) => showAlert(m); window.__twixLightbox = (u) => setLbUrl(u || ''); }, [lang]);
 const close = (val) => { const r = dlg?.resolve; setDlg(null); setStep2(false); r && r(val); };
 return (
 <TwixUIContext.Provider value={{ toast, showAlert, showConfirm, showDoubleConfirm, showPrompt }}>
