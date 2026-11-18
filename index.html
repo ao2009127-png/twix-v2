@@ -1478,11 +1478,7 @@ try { localStreamRef.current?.getTracks().forEach(t => t.stop()); } catch {}
 localStreamRef.current = null; setJoined(false); setSharing(false); setSpeakingMap({});
 };
 
-const syncCall = async (action, mode = 'video') => {
-if (!sb || !activeCode) return null;
-const { data } = await sb.rpc('sync_squad_call_participant', { p_code: activeCode, p_action: action, p_key: myKey, p_name: myName, p_mode: mode, p_sid: 'live' });
-return data || null;
-};
+
 
 useEffect(() => {
 const onExit = () => { if (joinedRef.current) syncCall('leave'); };
