@@ -538,61 +538,54 @@ constructor(p) { super(p); this.state = { hasError: false, errMsg: '' }; }
 static getDerivedStateFromError(err) { return { hasError: true, errMsg: err?.message || 'خطأ غير متوقع' }; }
 render() { if (this.state.hasError) return <div className="min-h-screen flex items-center justify-center p-6 bg-[#080808] text-white text-center"><div className="max-w-md w-full bg-neutral-900 border border-rose-500/50 rounded-3xl p-6 space-y-4"><div className="text-4xl">⚠️</div><h2 className="text-lg font-black text-rose-400">حدث خطأ مؤقت</h2><p className="text-xs text-neutral-400 font-mono bg-neutral-950 p-3 rounded-xl">{this.state.errMsg}</p><button onClick={() => window.location.reload()} className="w-full py-2.5 bg-amber-500 text-black font-black rounded-xl text-xs">إعادة تحميل ↻</button></div></div>; return this.props.children; }
 }
-  function VoiceMicButton({ onSendAudio, onRecordingChange, disabled, lang = 'ar', asBase64 = false }) {
-const [rec, setRec] = useState(false); const [secs, setSecs] = useState(0);
-const mrRef = useRef(null); const streamRef = useRef(null); const timerRef = useRef(null);
-const cancelRef = useRef(false); const secRef = useRef(0); const cbRef = useRef(onSendAudio);
-const { showAlert } = useTwixUI();
-useEffect(() => { cbRef.current = onSendAudio; }, [onSendAudio]);
+  function VoiceMicButton({ onSendAudio, onRecordingChange, disabled, lang = 'ar', asBase64 = false, folder = 'audio' }) {
+const [rec, setRec] = useState(false); const [secs, setSecs] = useState(0); const [preview, setPreview] = useState(null); const [upPct, setUpPct] = useState(-1);
+const mrRef = useRef(null); const streamRef = useRef(null); const timerRef = useRef(null); const cancelRef = useRef(false); const secRef = useRef(0);
 useEffect(() => () => { clearInterval(timerRef.current); try { streamRef.current?.getTracks().forEach(t => t.stop()); } catch {} }, []);
-const stopAll = (cancelled = false) => {
-cancelRef.current = cancelled; clearInterval(timerRef.current); setRec(false); onRecordingChange && onRecordingChange(false);
-try { if (mrRef.current && mrRef.current.state === 'recording') mrRef.current.stop(); } catch {}
-};
+const stopRec = (cancelled = false) => { cancelRef.current = cancelled; clearInterval(timerRef.current); setRec(false); onRecordingChange?.(false); try { if (mrRef.current?.state === 'recording') mrRef.current.stop(); } catch {} };
 const startRec = async () => {
 if (disabled || rec) return;
-if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return showAlert(L('المتصفح لا يدعم تسجيل الصوت.', 'Browser does not support audio recording.', lang));
+if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return window.__twixAlert?.(L('المتصفح لا يدعم التسجيل.', 'Recording unsupported.', lang));
 try {
-const stream = await navigator.mediaDevices.getUserMedia({ audio: true }); streamRef.current = stream;
-const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'].find(m => MediaRecorder.isTypeSupported?.(m)) || '';
+const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); streamRef.current = stream;
+const mime = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg'].find(m => MediaRecorder.isTypeSupported?.(m)) || '';
 const mr = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream), chunks = [];
 cancelRef.current = false; secRef.current = 0; setSecs(0);
-mr.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
-mr.onstop = async () => {
-try { stream.getTracks().forEach(t => t.stop()); } catch {}
-if (cancelRef.current || !chunks.length) return;
-const blob = new Blob(chunks, { type: mr.mimeType || mime || 'audio/webm' });
-if (asBase64) { const rd = new FileReader(); rd.onloadend = () => { if (rd.result && cbRef.current) cbRef.current({ audioBase64: rd.result, durationSec: Math.max(1, secRef.current) }); }; rd.readAsDataURL(blob); return; }
-const up = await uploadToSupabaseStorage(blob, 'twix-private', 'audio');
-if (cbRef.current) cbRef.current({ audioPath: up.path, durationSec: Math.max(1, secRef.current) });
+mr.ondataavailable = (e) => { if (e.data?.size > 0) chunks.push(e.data); };
+mr.onstop = () => { try { stream.getTracks().forEach(t => t.stop()); } catch {} if (cancelRef.current || !chunks.length) return; const blob = new Blob(chunks, { type: mr.mimeType || mime || 'audio/webm' }); setPreview({ blob, url: URL.createObjectURL(blob), dur: Math.max(1, secRef.current) }); };
+mrRef.current = mr; mr.start(500); setRec(true); onRecordingChange?.(true);
+timerRef.current = setInterval(() => { secRef.current += 1; setSecs(secRef.current); if (secRef.current >= 45) stopRec(false); }, 1000);
+} catch { window.__twixAlert?.(L('اسمح للمتصفح بصلاحية الميكروفون.', 'Allow mic permission.', lang)); }
 };
-mrRef.current = mr; mr.start(1000); setRec(true); onRecordingChange && onRecordingChange(true);
-timerRef.current = setInterval(() => { secRef.current += 1; setSecs(secRef.current); if (secRef.current >= 45) stopAll(false); }, 1000);
-} catch { showAlert(L('اسمح للمتصفح بصلاحية الميكروفون أولاً.', 'Please allow microphone permission first.', lang)); }
+const sendPrev = async () => {
+if (!preview || upPct >= 0) return; setUpPct(1);
+try {
+if (asBase64) { const rd = new FileReader(); rd.onloadend = () => { if (rd.result) onSendAudio({ audioBase64: rd.result, durationSec: preview.dur }); URL.revokeObjectURL(preview.url); setPreview(null); setUpPct(-1); }; rd.readAsDataURL(preview.blob); return; }
+const up = await uploadToSupabaseStorage(preview.blob, 'twix-private', folder, setUpPct);
+onSendAudio({ audioPath: up.path, durationSec: preview.dur }); URL.revokeObjectURL(preview.url); setPreview(null);
+} catch (e) { window.__twixAlert?.(e?.message || 'فشل إرسال الصوت'); } finally { if (!asBase64) setUpPct(-1); }
 };
-if (rec) return (
-<div className="flex items-center gap-1 bg-rose-950/90 border border-rose-500 rounded-xl px-2 py-1">
-<span className="text-rose-300 font-mono text-[10px] font-black animate-pulse">● 0:{String(secs).padStart(2, '0')}</span>
-<button type="button" onClick={() => stopAll(true)} title={L('إلغاء التسجيل', 'Cancel', lang)} className="px-1.5 py-0.5 bg-neutral-800 text-rose-300 rounded-lg text-[10px] font-bold">🗑️</button>
-<button type="button" onClick={() => stopAll(false)} className="px-2 py-0.5 bg-emerald-500 text-black rounded-lg text-[10px] font-black">✓</button>
-</div>
-);
-return <button type="button" onClick={startRec} disabled={disabled} className="px-2.5 py-1.5 rounded-xl font-black text-xs bg-neutral-800 text-amber-300" title={L('تسجيل صوتي', 'Voice Note', lang)}>🎤</button>;
-}
-function AudioPlayerBubble({ src, audioPath, durationSec = 0, dark = true, customerPhone = '', adminSecret = '' }) {
+if (preview) return (<div className="flex items-center gap-1.5 bg-neutral-900 border border-amber-500/50 rounded-xl px-2 py-1"><audio src={preview.url} controls className="h-7 w-32" /><button type="button" onClick={() => { URL.revokeObjectURL(preview.url); setPreview(null); }} className="px-1.5 py-1 bg-rose-600/30 text-rose-300 rounded-lg text-[10px]">🗑️</button><button type="button" disabled={upPct >= 0} onClick={sendPrev} className="px-2 py-1 bg-emerald-500 text-black rounded-lg text-[10px] font-black">{upPct >= 0 ? (upPct + '%') : '✓'}</button></div>);
+if (rec) return (<div className="flex items-center gap-1 bg-rose-950/90 border border-rose-500 rounded-xl px-2 py-1"><span className="text-rose-300 font-mono text-[10px] font-black animate-pulse">● 0:{String(secs).padStart(2, '0')}</span><button type="button" onClick={() => stopRec(true)} className="px-1.5 py-0.5 bg-neutral-800 text-rose-300 rounded-lg text-[10px]">🗑️</button><button type="button" onClick={() => stopRec(false)} className="px-2 py-0.5 bg-amber-500 text-black rounded-lg text-[10px] font-black">⏹️</button></div>);
+return <button type="button" onClick={startRec} disabled={disabled} className="px-2.5 py-1.5 rounded-xl font-black text-xs bg-neutral-800 text-amber-300">🎤</button>;
+  }
+  function AudioPlayerBubble({ src, audioPath, durationSec = 0, dark = true, customerPhone = '', adminSecret = '' }) {
 const [playing, setPlaying] = useState(false); const [cur, setCur] = useState(0); const [dur, setDur] = useState(Number(durationSec || 0)); const [spd, setSpd] = useState(1);
 const [realSrc, setRealSrc] = useState(src || ''); const audRef = useRef(null);
-useEffect(() => {
-if (src) { setRealSrc(src); return; }
-if (audioPath) { getPrivateMediaUrl(audioPath, customerPhone, adminSecret).then(u => { if (u) setRealSrc(u); }); }
-}, [src, audioPath, customerPhone, adminSecret]);
+useEffect(() => { if (src) { setRealSrc(src); return; } if (audioPath) getPrivateMediaUrl(audioPath, customerPhone, adminSecret).then(u => u && setRealSrc(u)); }, [src, audioPath, customerPhone, adminSecret]);
 const fmt = (s) => { const n = Math.max(0, Math.round(Number(s) || 0)); return Math.floor(n / 60) + ":" + String(n % 60).padStart(2, '0'); };
 const toggle = () => { const a = audRef.current; if (!a || !realSrc) return; if (playing) { a.pause(); setPlaying(false); } else { a.playbackRate = spd; a.play().then(() => setPlaying(true)).catch(() => {}); } };
-const cycleSpd = () => { const nxt = spd === 1 ? 1.5 : (spd === 1.5 ? 2 : 1); setSpd(nxt); if (audRef.current) audRef.current.playbackRate = nxt; };
-const pct = dur > 0 ? Math.min(100, Math.round((cur / dur) * 100)) : 0;
+const onMeta = (e) => { const d = e.target.duration; if (d === Infinity) { e.target.currentTime = 1e101; setTimeout(() => { if (audRef.current) audRef.current.currentTime = 0; }, 120); } else if (isFinite(d) && d > 0) setDur(Math.round(d)); };
+const seek = (v) => { const a = audRef.current; if (a) { a.currentTime = Number(v); setCur(Number(v)); } };
 return (
-<div className={"flex items-center gap-2 px-2.5 py-1.5 rounded-xl min-w-[180px] " + (dark ? 'bg-black/40 border border-neutral-700 text-white' : 'bg-black/20 border border-black/20 text-black')}>
-<audio ref={audRef} src={realSrc} preload="metadata" onLoadedMetadata={e => { if (isFinite(e.target.duration) && e.target.duration > 0) setDur(Math.round(e.target.duration)); }} onTimeUpdate={e => setCur(e.target.currentTime || 0)} onEnded={() => { setPlaying(false); setCur(0); }} />
+<div className={"flex items-center gap-2 px-2.5 py-1.5 rounded-xl min-w-[190px] " + (dark ? 'bg-black/40 border border-neutral-700 text-white' : 'bg-black/20 border border-black/20 text-black')}>
+<audio ref={audRef} src={realSrc} preload="metadata" onLoadedMetadata={onMeta} onDurationChange={onMeta} onTimeUpdate={e => setCur(e.target.currentTime || 0)} onEnded={() => { setPlaying(false); setCur(0); }} />
+<button type="button" onClick={toggle} className="w-7 h-7 rounded-full bg-amber-500 text-black font-black flex items-center justify-center shrink-0 text-xs">{playing ? '⏸' : '▶'}</button>
+<div className="flex-1 space-y-0.5"><input type="range" min={0} max={Math.max(1, dur)} value={Math.min(Math.max(1, dur), Math.floor(cur))} onChange={e => seek(e.target.value)} className="w-full h-1.5 accent-amber-400 cursor-pointer" /><div className="flex justify-between text-[9px] font-mono opacity-80"><span>{playing ? fmt(cur) : fmt(dur)}</span><span>🎤</span></div></div>
+<button type="button" onClick={() => { const n = spd === 1 ? 1.5 : (spd === 1.5 ? 2 : 1); setSpd(n); if (audRef.current) audRef.current.playbackRate = n; }} className="px-1.5 py-0.5 rounded bg-neutral-800 text-amber-300 font-mono text-[9px] font-black shrink-0">{spd}x</button>
+</div>
+);
+  }
 <button type="button" onClick={toggle} className="w-7 h-7 rounded-full bg-amber-500 text-black font-black flex items-center justify-center shrink-0 text-xs">{playing ? '⏸' : '▶'}</button>
 <div className="flex-1 space-y-1"><div className="h-1.5 rounded-full bg-neutral-700/60 overflow-hidden"><div className="h-full bg-amber-400" style={{ width: pct + "%" }} /></div><div className="flex justify-between text-[9px] font-mono opacity-80"><span>{playing ? fmt(cur) : fmt(dur)}</span><span>🎤</span></div></div>
 <button type="button" onClick={cycleSpd} className="px-1.5 py-0.5 rounded bg-neutral-800 text-amber-300 font-mono text-[9px] font-black shrink-0">{spd}x</button>
