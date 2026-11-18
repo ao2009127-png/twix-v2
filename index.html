@@ -635,26 +635,6 @@ else { const hh = isHappyHourAt(config, Number((bTime || '17:00').split(':')[0])
 const cWal = Number(currentCustomer?.wallet_balance ?? 0);
 const walletMap = [{ id: 'vodafone', name: L('فودافون كاش', 'Vodafone Cash', lang), num: config.wallets?.vodafone || config.phone }, { id: 'instapay', name: 'InstaPay', num: config.wallets?.instapay }, { id: 'orange', name: 'Orange', num: config.wallets?.orange }, { id: 'etisalat', name: 'Etisalat', num: config.wallets?.etisalat }, { id: 'wepay', name: 'WE Pay', num: config.wallets?.wepay }].filter(w => (w.num || '').trim());
 const [wType, setWType] = useState(walletMap[0]?.id || 'vodafone');
-} else if (matchedPack) {
-effDType = (matchedPack.device_type || matchedPack.deviceType || 'PS5') === 'PS4' ? 'PS4' : 'PS5';
-effMode = 'single';
-effDur = Number(matchedPack.hours || 5) * 60;
-totalCost = Number(matchedPack.price || 0);
-devSum = lang === 'en' ? (matchedPack.name_en || matchedPack.nameEn || matchedPack.name) : matchedPack.name;
-} else if (bType === 'party') {
-const hrs = Math.max(2, Math.round(dur / 60)), hrRate = activeDevs.reduce((s, d) => { const cp = d.custom_pricing || d.customPricing; return s + (cp?.enabled ? Number(cp.multi60 || 120) : (pricing[d.type] || DEFAULT_PRICING.PS4).multi.perHour); }, 0);
-effDType = 'PS5'; effMode = 'multi'; effDur = hrs * 60;
-totalCost = hrRate * hrs + Number(config.partyTax || 200);
-devSum = L("حفلة الصالة كاملة (", "Full Party (", lang) + hrs + "h)";
-} else {
-hhDisc = isHappyHourAt(config, Number((bTime || '17:00').split(':')[0])) ? Math.round(totalCost * (Number(config.happyHour?.discountPercent || 15) / 100)) : 0;
-totalCost = Math.max(0, totalCost - hhDisc);
-}
-const cWal = Number(currentCustomer?.wallet_balance ?? currentCustomer?.walletBalance ?? 0), nowMs = Date.now();
-const getPrep = (t, src = currentCustomer) => { if (!src) return 0; const sH = Number(t === 'PS5' ? (src.prepaid_ps5_hours ?? src.prepaidPS5Hours ?? -1) : (src.prepaid_ps4_hours ?? src.prepaidPS4Hours ?? -1)), sE = t === 'PS5' ? (src.prepaid_ps5_exp || src.prepaidPS5Exp) : (src.prepaid_ps4_exp || src.prepaidPS4Exp); if (sH >= 0) return (!sE || Number(sE) > nowMs) ? sH : 0; if ((src.prepaid_device_type || src.prepaidDeviceType) === t && (!(src.prepaid_expires_at || src.prepaidExpiresAt) || Number(src.prepaid_expires_at || src.prepaidExpiresAt) > nowMs)) return Number(src.prepaid_hours || src.prepaidHours || 0); return 0; };
-const prepAvail = bType !== 'party' && bType !== 'monthly_pack' ? getPrep(effDType) : 0, durH = Number((effDur / 60).toFixed(2)), prepUse = Number(Math.min(prepAvail, durH).toFixed(2));
-const walletMap = [{ id: 'vodafone', name: L('فودافون كاش', 'Vodafone Cash', lang), num: config.wallets?.vodafone || config.phone }, { id: 'instapay', name: 'InstaPay', num: config.wallets?.instapay }, { id: 'orange', name: 'Orange', num: config.wallets?.orange }, { id: 'etisalat', name: 'Etisalat', num: config.wallets?.etisalat }, { id: 'wepay', name: 'WE Pay', num: config.wallets?.wepay }].filter(w => (w.num || '').trim());
-const [wType, setWType] = useState(walletMap[0]?.id || 'vodafone');
 const walDed = payMethod === 'wallet_full' ? totalCost : (payMethod === 'hybrid' ? Math.max(1, Math.min(Math.min(cWal, totalCost - 1), hybridWal || Math.floor(totalCost / 2))) : 0);
 const remCash = payMethod === 'prepaid_hours' ? 0 : Math.max(0, totalCost - walDed);
 const submitAIOrder = async () => {
