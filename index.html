@@ -939,18 +939,20 @@ return (
   }
   function BookingPage({ navigate, config, pricing, devices, snacksMenu, currentCustomer, setPendingBooking, bookingDraft, setBookingDraft, selectedOffer, setSelectedOffer, custSettings, waitlist, liveSessions, lang }) {
 const { showAlert, toast } = useTwixUI();
-const [name, setName] = useState(bookingDraft?.customerName || currentCustomer?.name || '');
-const [phone, setPhone] = useState(bookingDraft?.phone || currentCustomer?.phone || '');
-const [favGame, setFavGame] = useState(bookingDraft?.favGame || custSettings?.prefGame || '');
-const [date, setDate] = useState(bookingDraft?.date || getCairoDateStr());
-const [time, setTime] = useState(bookingDraft?.time || '17:00');
+const savedD = bookingDraft || safeJSONParse('twix_booking_draft_v1', null);
+const [name, setName] = useState(savedD?.customerName || currentCustomer?.name || '');
+const [phone, setPhone] = useState(savedD?.phone || currentCustomer?.phone || '');
+const [favGame, setFavGame] = useState(savedD?.favGame || custSettings?.prefGame || '');
+const [date, setDate] = useState(savedD?.date || getCairoDateStr());
+const [time, setTime] = useState(savedD?.time || '17:00');
 const activeDevs = devices.filter(d => d.status !== 'maintenance'), maxPS5 = activeDevs.filter(d => d.type === 'PS5').length, maxPS4 = activeDevs.filter(d => d.type === 'PS4').length;
-const [slotFree, setSlotFree] = useState({ PS5: maxPS5, PS4: maxPS4 }), [daySchedule, setDaySchedule] = useState([]);
-const [bookedDevices, setBookedDevices] = useState(() => bookingDraft?.bookedDevices || [{ id: 1, type: (custSettings?.prefDevice === 'PS4' && maxPS4 > 0) ? 'PS4' : (maxPS5 > 0 ? 'PS5' : 'PS4'), mode: custSettings?.prefMode === 'multi' ? 'multi' : 'single', duration: 30, preferredDeviceId: '' }]);
-const [selectedSnacks, setSelectedSnacks] = useState(() => bookingDraft?.selectedSnacks || {});
-const [snackSugars, setSnackSugars] = useState(() => bookingDraft?.snackSugars || {});
-const [promoCode, setPromoCode] = useState(bookingDraft?.promoCode || ''), [appliedPromo, setAppliedPromo] = useState(bookingDraft?.appliedPromo || null);
+const [slotFree, setSlotFree] = useState({ PS5: maxPS5, PS4: maxPS4 }), [daySchedule, setDaySchedule] = useState([]), [slotAlts, setSlotAlts] = useState(null);
+const [bookedDevices, setBookedDevices] = useState(() => savedD?.bookedDevices || [{ id: 1, type: (custSettings?.prefDevice === 'PS4' && maxPS4 > 0) ? 'PS4' : (maxPS5 > 0 ? 'PS5' : 'PS4'), mode: custSettings?.prefMode === 'multi' ? 'multi' : 'single', duration: 30, preferredDeviceId: '' }]);
+const [selectedSnacks, setSelectedSnacks] = useState(() => savedD?.selectedSnacks || {});
+const [snackSugars, setSnackSugars] = useState(() => savedD?.snackSugars || {});
+const [promoCode, setPromoCode] = useState(savedD?.promoCode || ''), [appliedPromo, setAppliedPromo] = useState(savedD?.appliedPromo || null);
 const [policyChecked, setPolicyChecked] = useState(false), [errorMsg, setErrorMsg] = useState(''), [busy, setBusy] = useState(false);
+useEffect(() => { safeSetStorage('twix_booking_draft_v1', { customerName: name, phone, favGame, date, time, bookedDevices, selectedSnacks, snackSugars, promoCode }); }, [name, phone, favGame, date, time, bookedDevices, selectedSnacks, snackSugars, promoCode]);
 const countPS5 = bookedDevices.filter(d => d.type === 'PS5').length, countPS4 = bookedDevices.filter(d => d.type === 'PS4').length, isOfferMode = !!selectedOffer;
 useEffect(() => {
 let alive = true;
