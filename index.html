@@ -911,22 +911,21 @@ return (<div className="max-w-4xl mx-auto py-6 space-y-5 text-xs"><h1 className=
   }
   async function fetchBookingDaySchedule(date, activeDevs, liveSessions, config) {
 if (!sb) return [];
-const [s1, s2] = await Promise.all([sb.from('bookings').select('*').eq('date', date), sb.from('bookings').select('*').eq('date', getPrevDateStr(date))]);
-const bks = [], nowMs = Date.now(), today = getCairoDateStr(new Date(nowMs));
-const pushB = (o) => { if (['confirmed', 'awaiting_admin_approval'].includes(o.status) && !o.is_pack_order && !o.isPackOrder && (o.timer_status || o.timerStatus) !== 'finished' && getBookingNoShowState(o, nowMs) === 'normal') bks.push(o); };
-(s1.data || []).forEach(pushB); (s2.data || []).forEach(pushB);
+const { data: rawBks } = await sb.rpc('get_busy_slots', { p_date: date, p_prev: getPrevDateStr(date) });
+const nowMs = Date.now(), today = getCairoDateStr(new Date(nowMs));
+const bks = (Array.isArray(rawBks) ? rawBks : []).filter(o => ['confirmed', 'awaiting_admin_approval'].includes(o.status) && !o.is_pack_order && o.timer_status !== 'finished' && getBookingNoShowState(o, nowMs) === 'normal');
 const startH = Number(config.openHour ?? 12), endH = Number(config.closeHour ?? 24), rows = [];
 for (let h = startH; h <= endH; h++) {
 const dayOff = h >= 24 ? 86400000 : 0, hNorm = h % 24, tStr = String(hNorm).padStart(2, '0') + ':00', sm = parseCairoSlotMs(date, tStr) + dayOff, usedSet = new Set();
 activeDevs.forEach(d => {
-bks.forEach(o => { const os = o.actual_start_ms || o.actualStartMs || parseCairoSlotMs(o.date, o.time), oe = os + Number(o.duration || 30) * 60000; if (os <= sm + 1800000 && oe > sm && (o.is_party || o.isParty || (o.assigned_device_ids || o.assignedDeviceIds || []).includes(d.id))) usedSet.add(d.id); });
+bks.forEach(o => { const os = o.actual_start_ms || parseCairoSlotMs(o.date, o.time), oe = o.timer_status === 'paused' ? nowMs + Number(o.remaining_sec_on_pause || 1800) * 1000 : (os + Number(o.duration || 30) * 60000); if (os <= sm + 1800000 && oe > sm && (o.is_party || (o.assigned_device_ids || []).includes(d.id))) usedSet.add(d.id); });
 });
-if (date === today && sm <= nowMs + 240 * 60000) (liveSessions || []).forEach(ls => { const sEnd = ls.target_mins ? (new Date(ls.start_time).getTime() + ls.target_mins * 60000) : (nowMs + 180 * 60000); if ((ls.device_id || ls.deviceId) && sEnd > sm) usedSet.add(ls.device_id || ls.deviceId); });
-let unmappedBusy = 0; bks.forEach(o => { if (!o.is_party && !o.isParty && !(o.assigned_device_ids || o.assignedDeviceIds || []).length) { const os = parseCairoSlotMs(o.date, o.time), oe = os + Number(o.duration || 30) * 60000; if (os <= sm + 1800000 && oe > sm) unmappedBusy += ((o.booked_devices || o.bookedDevices)?.length || 1); } });
-rows.push({ h, hNorm, tStr, isCloseSlot: h === endH && endH >= 24, free: Math.max(0, activeDevs.length - usedSet.size - unmappedBusy) });
+if (date === today && sm <= nowMs + 240 * 60000) (liveSessions || []).forEach(ls => { const sEnd = ls.is_paused ? nowMs + 7200000 : (ls.target_mins ? new Date(ls.start_time).getTime() + ls.target_mins * 60000 : nowMs + 180 * 60000); if ((ls.device_id || ls.deviceId) && sEnd > sm) usedSet.add(ls.device_id || ls.deviceId); });
+const f5 = activeDevs.filter(d => d.type === 'PS5' && !usedSet.has(d.id)).length, f4 = activeDevs.filter(d => d.type === 'PS4' && !usedSet.has(d.id)).length;
+rows.push({ h, hNorm, tStr, isCloseSlot: h === endH && endH >= 24, free: f5 + f4, f5, f4 });
 }
 return rows;
-}
+  }
 function BookingSnacksAndPromo({ snacksMenu, selectedSnacks, handleUpdateSnackQty, snackSugars, setSnackSugars, custSettings, isOfferMode, promoCode, setPromoCode, applyPromoCode, totalSnacksCost, lang }) {
 return (
 <>
