@@ -1478,7 +1478,12 @@ try { localStreamRef.current?.getTracks().forEach(t => t.stop()); } catch {}
 localStreamRef.current = null; setJoined(false); setSharing(false); setSpeakingMap({});
 };
 
-
+const syncCall = async (action, mode = 'video') => twixApi('/squad', { action: 'call_sync', code: activeCode, callAction: action, mode }).catch(() => null);
+const getIce = async () => {
+try { const d = await twixApi('/turn-credentials', null, { method: 'GET' }); return d.iceServers || [{ urls: 'stun:stun.l.google.com:19302' }]; }
+catch { return [{ urls: 'stun:stun.l.google.com:19302' }]; }
+};
+const sendSig = (toK, type, data) => twixApi('/squad', { action: 'call_sig', code: activeCode, toKey: toK, type, data }).catch(() => {});
 
 useEffect(() => {
 const onExit = () => { if (joinedRef.current) syncCall('leave'); };
@@ -1504,8 +1509,6 @@ const ch = sb.channel('sq-call-realtime-' + activeCode).on('postgres_changes', {
 return () => { sb.removeChannel(ch); };
 }, [activeCode, groupMuted]);
 
-const getIce = () => [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }];
-const sendSig = (toK, type, data) => sb && sb.from('squad_call_signals').insert({ squad_code: activeCode, call_session_id: 'live', from_key: myKey, to_key: toK, type, data }).catch(() => {});
 
 const makePeer = async (peerKey, isInitiator) => {
 if (peersRef.current[peerKey]) return peersRef.current[peerKey];
