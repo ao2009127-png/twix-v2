@@ -90,6 +90,26 @@ const SUPABASE_URL = "https://hqdsukcdzrbcdqztwehr.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_DDX3YwNvve7XY3krCMwLCg_D1lvRfQq";
 const sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 const AI_WORKER_URL = "https://twixair.ao5533441100.workers.dev";
+  const normalizeDigits = (s) => String(s || '').replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 1632)).replace(/[\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) - 1776));
+const getCustTok = () => { try { return localStorage.getItem('twix_cust_token') || ''; } catch { return ''; } };
+const setCustTok = (t) => { try { if (t) localStorage.setItem('twix_cust_token', t); else localStorage.removeItem('twix_cust_token'); } catch {} };
+const getAdmTok = () => { try { return sessionStorage.getItem('twix_adm_token') || ''; } catch { return ''; } };
+const setAdmTok = (t) => { try { if (t) sessionStorage.setItem('twix_adm_token', t); else sessionStorage.removeItem('twix_adm_token'); } catch {} };
+async function twixApi(path, body = null, { method = 'POST', adminSecret = '' } = {}) {
+const headers = { 'Content-Type': 'application/json', 'X-Twix-Fp': getDeviceFingerprint().fp };
+const ct = getCustTok(), at = adminSecret || getAdmTok();
+if (ct) headers['Authorization'] = 'Bearer ' + ct;
+if (at) headers['X-Twix-Admin'] = at;
+const opts = { method, headers };
+if (method !== 'GET' && body !== null) opts.body = JSON.stringify(body);
+const res = await fetch(AI_WORKER_URL + path, opts);
+const data = await res.json().catch(() => ({}));
+if (!res.ok) throw new Error(data?.error || ('HTTP ' + res.status));
+return data;
+}
+const reqWakeLock = async () => { try { return await navigator.wakeLock?.request?.('screen'); } catch { return null; } };
+const osSyncLogin = (alias) => { try { if (alias) window.OneSignalDeferred?.push(os => os.login?.(alias)); } catch {} };
+const osSyncLogout = () => { try { window.OneSignalDeferred?.push(os => os.logout?.()); } catch {} };
   if (sb) {
 try {
 const patchB = (b) => { let p = Object.getPrototypeOf(b); while (p && p !== Object.prototype) { if (p.then && !p.catch) { p.catch = function(fn) { return this.then(null, fn); }; } p = Object.getPrototypeOf(p); } };
