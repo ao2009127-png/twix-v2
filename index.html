@@ -95,16 +95,18 @@ const getCustTok = () => { try { return localStorage.getItem('twix_cust_token') 
 const setCustTok = (t) => { try { if (t) localStorage.setItem('twix_cust_token', t); else localStorage.removeItem('twix_cust_token'); } catch {} };
 const getAdmTok = () => { try { return sessionStorage.getItem('twix_adm_token') || ''; } catch { return ''; } };
 const setAdmTok = (t) => { try { if (t) sessionStorage.setItem('twix_adm_token', t); else sessionStorage.removeItem('twix_adm_token'); } catch {} };
-async function twixApi(path, body = null, { method = 'POST', adminSecret = '' } = {}) {
+async function twixApi(path, body = null, { method = 'POST', adminSecret = '', skipAuth = false } = {}) {
 const headers = { 'Content-Type': 'application/json', 'X-Twix-Fp': getDeviceFingerprint().fp };
+if (!skipAuth) {
 const ct = getCustTok(), at = adminSecret || getAdmTok();
 if (ct) headers['Authorization'] = 'Bearer ' + ct;
 if (at) headers['X-Twix-Admin'] = at;
+}
 const opts = { method, headers };
 if (method !== 'GET' && body !== null) opts.body = JSON.stringify(body);
 const res = await fetch(AI_WORKER_URL + path, opts);
 const data = await res.json().catch(() => ({}));
-if (!res.ok) throw new Error(data?.error || ('HTTP ' + res.status));
+if (!res.ok) { const e = new Error(data?.error || ('HTTP ' + res.status)); e.status = res.status; throw e; }
 return data;
 }
 const reqWakeLock = async () => { try { return await navigator.wakeLock?.request?.('screen'); } catch { return null; } };
