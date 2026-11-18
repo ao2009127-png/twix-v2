@@ -80,7 +80,7 @@ if (m) m.textContent = 'تعذر تشغيل الواجهة — تحقق من ا�
 if (e && msg) e.textContent = String(msg);
 if (a) a.style.display = 'flex';
 };
-window.addEventListener('error', function(ev) { if (!window.__twixBootOk) window.__twixShowBootErr((ev.error && ev.error.message ? ev.error.message : ev.message) + ' (L:' + (ev.lineno || 0) + ')'); });
+window.addEventListener('error', function(ev) { if (!window.__twixBootOk && ev.message && ev.message !== 'Script error.') window.__twixShowBootErr((ev.error && ev.error.message ? ev.error.message : ev.message) + ' (L:' + (ev.lineno || 0) + ')'); });
 window.addEventListener('unhandledrejection', function(ev) { if (!window.__twixBootOk) window.__twixShowBootErr(ev.reason && ev.reason.message ? ev.reason.message : 'تعذر الاتصال بالسيرفر'); });
 setTimeout(function() { if (!window.__twixBootOk) window.__twixShowBootErr(typeof React === 'undefined' ? 'لم تتحمل مكتبات React من الإنترنت' : 'انتهت مهلة التشغيل'); }, 15000);
 </script>
