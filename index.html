@@ -2017,26 +2017,13 @@ const val = m.metric === 'level_step' ? curLvl : Number((stats[m.metric] || 0).t
 return { tier, key: m.id + "@t" + tier, goal, val: Math.min(val, goal), rawVal: val, pct, ready: val >= goal };
 };
 const verifyAndClaim = async (m, info) => {
-if (busyId || !sb) return; setBusyId(m.id);
+if (busyId) return; setBusyId(m.id);
 try {
-const reward = Math.min(10, Number(m.giftAmount ?? config.rewardsConfig?.achievementPerTier ?? 3));
-let aiOk = true;
-try {
-const res = await fetch(AI_WORKER_URL + "/verify-achievement", { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: currentCustomer.phone, missionId: m.id, tier: info.tier, metric: m.metric, verifiedValue: info.rawVal, requiredGoal: info.goal, reward }) });
-if (res.ok) { const d = await res.json(); if (d && d.approved === false) aiOk = false; }
-} catch {}
-if (!aiOk) return showAlert(L('⚠️ لم يعتمد AI الإنجاز بعد — أكمل الجلسات الفعلية أولاً.', '⚠️ AI audit could not verify completed sessions yet.', lang));
-const { data: ok } = await sb.rpc('claim_achievement_atomic', { p_phone: currentCustomer.phone, p_key: info.key, p_xp: Number(m.xpReward || 40), p_reward: reward, p_title: m.title, p_date: getCairoDateStr(), p_time: getCairoTimeStr(), p_mkey: getCairoMonthKey() });
-if (ok) {
-logSystemEvent('AI الإنجازات', 'ACHIEVEMENT_GRANT', currentCustomer.phone + ": " + m.id + " T" + info.tier + " (+" + reward + "ج)");
-playNotificationSound('cash'); toast(L("🎉 مبروك! تم إضافة +" + reward + "ج لمحفظتك وفتح المستوى #" + (info.tier + 1), "🎉 +" + reward + " EGP added & Tier #" + (info.tier + 1) + " unlocked!", lang));
-}
-} finally { setBusyId(''); }
+const res = await twixApi('/achievements/claim', { missionId: m.id });
+playNotificationSound('cash');
+toast(L("🎉 مبروك! تم إضافة +" + res.reward + "ج لمحفظتك وفتح المستوى #" + (res.tier + 1), "🎉 +" + res.reward + " EGP added!", lang));
+} catch (err) { showAlert(err?.message || L('⚠️ أكمل الجلسات الفعلية المطلوبة أولاً.', 'Complete sessions first.', lang)); } finally { setBusyId(''); }
 };
-return (
-<div className="bg-neutral-900 border border-amber-500/30 p-5 rounded-3xl space-y-3"><h3 className="font-black text-amber-400 text-sm">🎯 {L('الإنجازات اللانهائية (1←∞) بتدقيق الـ AI:', 'Infinite Achievements (1→∞) AI-Verified:', lang)}</h3><div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">{(missions || []).filter(m => m.active !== false).map(m => { const inf = evalTier(m); return (<div key={m.id} className={"p-3 rounded-2xl border space-y-2 " + (inf.ready ? 'bg-amber-500/15 border-amber-500' : 'bg-neutral-950 border-neutral-800')}><div className="flex justify-between items-start gap-2"><div><strong className="text-white block">{lang === 'en' ? (m.titleEn || m.title) : m.title} <span className="text-amber-400 font-mono">#{inf.tier}</span></strong><span className="text-[10px] text-neutral-400 block">{lang === 'en' ? (m.descEn || m.desc) : m.desc}</span></div><span className="text-[10px] font-mono text-cyan-300 font-bold shrink-0">{inf.val}/{inf.goal}</span></div><div className="w-full h-2 bg-neutral-900 rounded-full overflow-hidden"><div className="h-full bg-gradient-to-r from-amber-500 to-emerald-400" style={{ width: inf.pct + "%" }} /></div><div className="flex justify-between items-center text-[10px]"><span className="text-emerald-400 font-bold">+{m.xpReward} XP • +{Math.min(10, Number(m.giftAmount ?? config.rewardsConfig?.achievementPerTier ?? 3))} {L('ج', 'EGP', lang)}</span>{inf.ready ? <button disabled={busyId === m.id} onClick={() => verifyAndClaim(m, inf)} className="px-3 py-1 bg-amber-500 text-black font-black rounded-xl">{busyId === m.id ? '⏳' : L('استلام بالتدقيق 🤖', 'Claim (AI) 🤖', lang)}</button> : <span className="text-neutral-500 font-mono">{inf.pct}%</span>}</div></div>); })}</div></div>
-);
-}
 async function executeCustomerCancellation({ b, config, lang }) {
 const cutoffMins = Number(config.autoCancelMinutes || 60), slotMs = parseCairoSlotMs(b.date, b.time), minsLeft = Math.floor((slotMs - Date.now()) / 60000);
 const walPaid = Number(b.wallet_deduction ?? b.walletDeduction ?? 0), extPaid = Number(b.remaining_cash_to_transfer ?? b.remainingCashToTransfer ?? 0);
