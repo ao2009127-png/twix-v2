@@ -3198,7 +3198,7 @@ return (
   }
   function AppInner({ custSettings, setCustSettings }) {
 const { showAlert, showConfirm, toast } = useTwixUI();
-const VALID_PAGES = ['home', 'booking', 'payment', 'bundles', 'parties', 'challenges', 'predictions', 'wheel', 'squad_hub', 'memories', 'in_lounge', 'hall_of_fame', 'guide', 'reviews', 'account', 'settings', 'tv', 'admin'];
+const VALID_PAGES = ['home', 'booking', 'payment', 'bundles', 'parties', 'channel', 'challenges', 'predictions', 'wheel', 'squad_hub', 'memories', 'in_lounge', 'hall_of_fame', 'guide', 'reviews', 'account', 'settings', 'tv', 'admin'];
 const [page, setPage] = useState(() => { const h = (window.location.hash || '').replace('#', ''); return (VALID_PAGES.includes(h) && h !== 'admin') ? h : 'home'; });
 const [mobileMenu, setMobileMenu] = useState(false), [now, setNow] = useState(Date.now()), [todayStr, setTodayStr] = useState(() => getCairoDateStr());
 const [isOnline, setIsOnline] = useState(() => navigator.onLine !== false), [globalFrozen, setGlobalFrozen] = useState(false), [screensFrozen, setScreensFrozen] = useState(false);
