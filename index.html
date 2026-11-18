@@ -558,12 +558,6 @@ return (
 </div>
 );
   }
-<button type="button" onClick={toggle} className="w-7 h-7 rounded-full bg-amber-500 text-black font-black flex items-center justify-center shrink-0 text-xs">{playing ? '⏸' : '▶'}</button>
-<div className="flex-1 space-y-1"><div className="h-1.5 rounded-full bg-neutral-700/60 overflow-hidden"><div className="h-full bg-amber-400" style={{ width: pct + "%" }} /></div><div className="flex justify-between text-[9px] font-mono opacity-80"><span>{playing ? fmt(cur) : fmt(dur)}</span><span>🎤</span></div></div>
-<button type="button" onClick={cycleSpd} className="px-1.5 py-0.5 rounded bg-neutral-800 text-amber-300 font-mono text-[9px] font-black shrink-0">{spd}x</button>
-</div>
-);
-  }
   function LiveTimerBadge({ booking, className = '' }) {
 const [tNow, setTNow] = useState(Date.now());
 useEffect(() => { const iv = setInterval(() => setTNow(Date.now()), 1000); return () => clearInterval(iv); }, []);
