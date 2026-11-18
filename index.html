@@ -1047,25 +1047,26 @@ return (
 );
 }
 function PaymentPage({ navigate, config, pricing, pendingBooking, setPendingBooking, setBookingDraft, devices, currentCustomer, offers, lang }) {
-const bk = pendingBooking, { toast } = useTwixUI(), customerWallet = Number(currentCustomer?.wallet_balance ?? currentCustomer?.walletBalance ?? 0), nowMs = Date.now();
-const getPrepaid = (c, type) => { if (!c) return 0; const sH = Number(type === 'PS5' ? (c.prepaid_ps5_hours ?? c.prepaidPS5Hours ?? -1) : (c.prepaid_ps4_hours ?? c.prepaidPS4Hours ?? -1)), sE = type === 'PS5' ? (c.prepaid_ps5_exp || c.prepaidPS5Exp) : (c.prepaid_ps4_exp || c.prepaidPS4Exp); if (sH >= 0) return (!sE || Number(sE) > nowMs) ? sH : 0; if ((c.prepaid_device_type || c.prepaidDeviceType) === type && (!(c.prepaid_expires_at || c.prepaidExpiresAt) || Number(c.prepaid_expires_at || c.prepaidExpiresAt) > nowMs)) return Number(c.prepaid_hours || c.prepaidHours || 0); return 0; };
-const availPS5 = getPrepaid(currentCustomer, 'PS5'), availPS4 = getPrepaid(currentCustomer, 'PS4');
+const bk = pendingBooking, { toast } = useTwixUI(), customerWallet = Number(currentCustomer?.wallet_balance ?? 0), nowMs = Date.now();
+const getPrep = (type) => { if (!currentCustomer) return 0; const sH = Number(type === 'PS5' ? (currentCustomer.prepaid_ps5_hours ?? -1) : (currentCustomer.prepaid_ps4_hours ?? -1)), sE = type === 'PS5' ? currentCustomer.prepaid_ps5_exp : currentCustomer.prepaid_ps4_exp; return (sH >= 0 && (!sE || Number(sE) > nowMs)) ? sH : 0; };
+const availPS5 = getPrep('PS5'), availPS4 = getPrep('PS4');
 const needPS5 = !bk?.isParty && !bk?.isPackOrder ? (bk?.bookedDevices || []).filter(d => d.type === 'PS5').reduce((s, d) => s + Number(d.duration || 30) / 60, 0) : 0;
 const needPS4 = !bk?.isParty && !bk?.isPackOrder ? (bk?.bookedDevices || []).filter(d => d.type === 'PS4').reduce((s, d) => s + Number(d.duration || 30) / 60, 0) : 0;
-const usePS5 = Number(Math.min(availPS5, needPS5).toFixed(2)), usePS4 = Number(Math.min(availPS4, needPS4).toFixed(2)), prepaidCanApply = !!(currentCustomer && !bk?.isParty && !bk?.isPackOrder && (usePS5 > 0 || usePS4 > 0));
-const remUncoveredCost = (bk?.bookedDevices || []).reduce((s, d) => { const durH = Number(d.duration || 30) / 60, r = pricing[d.type] || DEFAULT_PRICING.PS4; return s + (d.mode === 'multi' ? ((r.multi.perHour - r.single.perHour) * durH) : 0); }, 0) + Math.round(Math.max(0, needPS5 - usePS5) * (pricing.PS5?.single?.perHour || 100) + Math.max(0, needPS4 - usePS4) * (pricing.PS4?.single?.perHour || 70));
-const prepaidExtraDue = prepaidCanApply ? (Number(bk?.totalSnacksCost || 0) + Math.round(remUncoveredCost)) : 0;
+const usePS5 = Number(Math.min(availPS5, needPS5).toFixed(2)), usePS4 = Number(Math.min(availPS4, needPS4).toFixed(2));
+const prepaidCanApply = !!(currentCustomer && !bk?.isParty && !bk?.isPackOrder && bk?.bookingType !== 'offer' && (usePS5 > 0 || usePS4 > 0));
 const walletMap = [{ id: 'vodafone', name: L('فودافون كاش', 'Vodafone Cash', lang), num: config.wallets?.vodafone || config.phone }, { id: 'instapay', name: 'InstaPay', num: config.wallets?.instapay }, { id: 'orange', name: 'Orange Cash', num: config.wallets?.orange }, { id: 'etisalat', name: 'Etisalat Cash', num: config.wallets?.etisalat }, { id: 'wepay', name: 'WE Pay', num: config.wallets?.wepay }].filter(w => (w.num || '').trim());
-const [paymentMethod, setPaymentMethod] = useState(() => (prepaidCanApply && prepaidExtraDue === 0) ? 'prepaid_hours' : (bk && customerWallet >= bk.totalCost && bk.totalCost > 0 ? 'wallet_full' : (bk && customerWallet > 0 && customerWallet < bk.totalCost ? 'hybrid' : 'cash_full')));
-const [hybridWalInput, setHybridWalInput] = useState(() => !bk ? 0 : (customerWallet < bk.totalCost ? customerWallet : Math.max(1, Math.floor(bk.totalCost / 2)))), [selectedWalletType, setSelectedWalletType] = useState(walletMap[0]?.id || 'vodafone');
+const [paymentMethod, setPaymentMethod] = useState(() => (prepaidCanApply) ? 'prepaid_hours' : (bk && customerWallet >= bk.totalCost && bk.totalCost > 0 ? 'wallet_full' : (bk && customerWallet > 0 && customerWallet < bk.totalCost ? 'hybrid' : 'cash_full')));
+const [hybridWalInput, setHybridWalInput] = useState(() => !bk ? 0 : Math.min(customerWallet, Math.max(1, Math.floor(bk.totalCost / 2))));
+const [selectedWalletType, setSelectedWalletType] = useState(walletMap[0]?.id || 'vodafone');
 const [senderPhone, setSenderPhone] = useState(bk?.phone || currentCustomer?.phone || ''), [senderWalletName, setSenderWalletName] = useState(bk?.customerName || '');
-const [receiptScreenshot, setReceiptScreenshot] = useState(null), [receiptHash, setReceiptHash] = useState(''), [copiedNumber, setCopiedNumber] = useState(false), [isSubmitting, setIsSubmitting] = useState(false), [submittedBk, setSubmittedBk] = useState(null), [errorMsg, setErrorMsg] = useState('');
+const [receiptScreenshot, setReceiptScreenshot] = useState(null), [receiptHash, setReceiptHash] = useState(''), [receiptPreviewB64, setReceiptPreviewB64] = useState('');
+const [copiedNumber, setCopiedNumber] = useState(false), [isSubmitting, setIsSubmitting] = useState(false), [submittedBk, setSubmittedBk] = useState(null), [errorMsg, setErrorMsg] = useState('');
 if (submittedBk) return <PaymentSuccessView submittedBk={submittedBk} config={config} navigate={navigate} lang={lang} />;
 if (!bk) return <div className="text-center py-20 space-y-3 text-xs"><p className="text-neutral-400">{L('لا يوجد حجز معلق.', 'No pending booking.', lang)}</p><button onClick={() => navigate('booking')} className="bg-amber-500 text-black font-bold px-4 py-2 rounded-xl">{L('صفحة الحجز 🎮', 'Booking Page 🎮', lang)}</button></div>;
 let walletDeduction = 0, remainingCashToTransfer = bk.totalCost;
-if (paymentMethod === 'prepaid_hours') { if (customerWallet >= prepaidExtraDue) { walletDeduction = prepaidExtraDue; remainingCashToTransfer = 0; } else { walletDeduction = customerWallet; remainingCashToTransfer = Math.max(0, prepaidExtraDue - customerWallet); } }
-else if (paymentMethod === 'wallet_full') { walletDeduction = bk.totalCost; remainingCashToTransfer = 0; }
-else if (paymentMethod === 'hybrid') { const maxH = Math.max(1, Math.min(customerWallet, bk.totalCost - 1)); walletDeduction = Math.max(1, Math.min(maxH, Number(hybridWalInput || 1))); remainingCashToTransfer = Math.max(0, bk.totalCost - walletDeduction); }
+if (paymentMethod === 'wallet_full') { walletDeduction = bk.totalCost; remainingCashToTransfer = 0; }
+else if (paymentMethod === 'hybrid') { const mx = Math.max(1, Math.min(customerWallet, bk.totalCost - 1)); walletDeduction = Math.max(1, Math.min(mx, Number(hybridWalInput || 1))); remainingCashToTransfer = Math.max(0, bk.totalCost - walletDeduction); }
+else if (paymentMethod === 'prepaid_hours') { remainingCashToTransfer = 0; }
 const targetWalletNum = (walletMap.find(w => w.id === selectedWalletType)?.num) || config.phone;
 const handleExecutePayment = async () => {
 if (isSubmitting || !sb) return; setErrorMsg(''); if (config.maintenanceClosed?.active) return setErrorMsg(L(config.maintenanceClosed.message, config.maintenanceClosed.messageEn, lang));
