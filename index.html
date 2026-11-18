@@ -1069,32 +1069,15 @@ else if (paymentMethod === 'hybrid') { const mx = Math.max(1, Math.min(customerW
 else if (paymentMethod === 'prepaid_hours') { remainingCashToTransfer = 0; }
 const targetWalletNum = (walletMap.find(w => w.id === selectedWalletType)?.num) || config.phone;
 const handleExecutePayment = async () => {
-if (isSubmitting || !sb) return; setErrorMsg(''); if (config.maintenanceClosed?.active) return setErrorMsg(L(config.maintenanceClosed.message, config.maintenanceClosed.messageEn, lang));
-const senderOk = selectedWalletType === 'instapay' ? senderPhone.trim().length >= 3 : validateEgyptianPhone(senderPhone);
-if (remainingCashToTransfer > 0 && (!senderOk || !receiptScreenshot)) return setErrorMsg(L('أدخل بيانات المحول منه وأرفق سكرين الإيصال.', 'Enter sender details & attach transfer receipt.', lang));
-if (paymentMethod === 'hybrid' && (customerWallet <= 0 || bk.totalCost < 2)) return setErrorMsg(L('الدفع الهجين غير متاح لهذا المبلغ.', 'Hybrid unavailable for this amount.', lang));
-setIsSubmitting(true); let stockDeducted = null, resDeducted = false;
+if (isSubmitting) return; setErrorMsg('');
+const cleanSender = normalizeDigits(senderPhone).trim();
+const senderOk = selectedWalletType === 'instapay' ? cleanSender.length >= 3 : validateEgyptianPhone(cleanSender);
+if (remainingCashToTransfer > 0 && (!senderOk || !receiptScreenshot)) return setErrorMsg(L('أدخل بيانات المحول منه وأرفق سكرين الإيصال.', 'Enter sender details & attach receipt.', lang));
+setIsSubmitting(true);
 try {
-if (bk.offerId) { const lo = (offers || []).find(o => o.id === bk.offerId); const expMs = lo?.expires_at || lo?.expiresAt; if (!lo || lo.active === false || (expMs && Date.now() > Number(expMs))) throw new Error(L('انتهى العرض للتو.', 'Offer just expired.', lang)); }
-if (!bk.isPackOrder && !bk.isParty && Array.isArray(bk.bookedDevices)) { const chk = await findAvailableDevicesForSlot(bk.date, bk.time, bk.bookedDevices, devices); if (!chk.ok) throw new Error(chk.error); bk.assignedDeviceIds = chk.assignedIds; }
-if (bk.selectedSnacks && Object.values(bk.selectedSnacks).some(q => q > 0)) { const deltaMap = {}; Object.entries(bk.selectedSnacks).forEach(([k, q]) => { if (q > 0) deltaMap[k] = -Number(q); }); await atomicAdjustSnackStock(deltaMap); stockDeducted = deltaMap; }
-if (currentCustomer && (walletDeduction > 0 || (paymentMethod === 'prepaid_hours' && (usePS5 > 0 || usePS4 > 0)) || bk.promoCodeUsed)) {
-const { error: rpcErr } = await sb.rpc('adjust_customer_booking_resources', { p_phone: currentCustomer.phone, p_wal_delta: -walletDeduction, p_ps5_delta: (paymentMethod === 'prepaid_hours' && usePS5 > 0) ? -usePS5 : 0, p_ps4_delta: (paymentMethod === 'prepaid_hours' && usePS4 > 0) ? -usePS4 : 0, p_reason: "حجز معلق (" + bk.ref + ")", p_add_promo: bk.promoCodeUsed || '', p_date: getCairoDateStr(), p_time: getCairoTimeStr() });
-if (rpcErr) throw new Error(rpcErr.message || L('رصيدك لا يكفي.', 'Insufficient balance.', lang)); resDeducted = true;
-}
-const dupOf = receiptHash ? await checkDuplicateReceiptHash(receiptHash) : '';
-const finalData = { id: bk.id, ref: bk.ref, customer_name: bk.customerName, phone: bk.phone, whatsapp_phone: currentCustomer?.whatsapp_phone || currentCustomer?.whatsappPhone || bk.phone, fav_game: bk.favGame || '', date: bk.date, time: bk.time, duration: bk.duration, is_party: !!bk.isParty, is_pack_order: !!bk.isPackOrder, pack_id: bk.packId || null, pack_hours: bk.packHours || null, pack_device_type: bk.packDeviceType || null, pack_valid_days: bk.packValidDays || 30, booked_devices: bk.bookedDevices || [], assigned_device_ids: bk.assignedDeviceIds || [], offer_id: bk.offerId || null, offer_title: bk.offerTitle || null, devices_summary: bk.devicesSummary || '', snacks_summary: bk.snacksSummary || '', selected_snacks: bk.selectedSnacks || {}, total_devices_cost: bk.totalDevicesCost || 0, total_snacks_cost: bk.totalSnacksCost || 0, happy_hour_discount: bk.happyHourDiscount || 0, promo_discount: bk.promoDiscount || 0, promo_code_used: bk.promoCodeUsed || null, coupon_id: bk.couponId || null, total_cost: bk.totalCost, payment_method: paymentMethod, wallet_deduction: walletDeduction, prepaid_ps5_deducted: (paymentMethod === 'prepaid_hours' && usePS5 > 0) ? usePS5 : 0, prepaid_ps4_deducted: (paymentMethod === 'prepaid_hours' && usePS4 > 0) ? usePS4 : 0, prepaid_hours_deducted: Number((usePS5 + usePS4).toFixed(2)), remaining_cash_to_transfer: remainingCashToTransfer, sender_phone: remainingCashToTransfer > 0 ? senderPhone.trim() : bk.phone, sender_wallet_name: remainingCashToTransfer > 0 ? senderWalletName.trim() : bk.customerName, selected_wallet_type: remainingCashToTransfer > 0 ? selectedWalletType : paymentMethod, receipt_path: receiptScreenshot || '', receipt_hash: receiptHash || '', duplicate_receipt_of: dupOf || '', status: 'awaiting_admin_approval', timer_status: 'inactive' };
-const { error: insErr } = await sb.from('bookings').insert(finalData); if (insErr) throw insErr;
-if (!bk.isPackOrder && !bk.isParty && Array.isArray(bk.bookedDevices)) { const reChk = await findAvailableDevicesForSlot(bk.date, bk.time, bk.bookedDevices, devices, finalData.id, bk.assignedDeviceIds); if (!reChk.ok) { await sb.from('bookings').delete().eq('id', finalData.id); throw new Error(L('تم حجز الشاشة في نفس الثانية من عميل آخر!', 'Slot just taken! Pick another.', lang)); } }
-if (bk.couponId) { const { data: cpRow } = await sb.from('coupons').select('used_by').eq('id', bk.couponId).maybeSingle(); if (cpRow) await sb.from('coupons').update({ used_by: [...new Set([...(cpRow.used_by || []), bk.phone])] }).eq('id', bk.couponId).catch(() => {}); }
-if (bk.promoCodeUsed) safeSetStorage("twix_promo_" + bk.promoCodeUsed, 'true');
-logSystemEvent(finalData.customer_name, 'NEW_BOOKING_PENDING', finalData.ref + " | " + finalData.total_cost + "ج");
-setSubmittedBk(finalData); setPendingBooking(null); setBookingDraft(null); playNotificationSound('cash'); toast(L('تم إرسال الطلب للمدير!', 'Request sent to Manager!', lang));
-} catch (err) {
-if (stockDeducted) { const rev = {}; Object.entries(stockDeducted).forEach(([k, v]) => rev[k] = -v); atomicAdjustSnackStock(rev).catch(() => {}); }
-if (resDeducted && currentCustomer) sb.rpc('adjust_customer_booking_resources', { p_phone: currentCustomer.phone, p_wal_delta: walletDeduction, p_ps5_delta: (paymentMethod === 'prepaid_hours' && usePS5 > 0) ? usePS5 : 0, p_ps4_delta: (paymentMethod === 'prepaid_hours' && usePS4 > 0) ? usePS4 : 0, p_reason: "استرجاع فشل حفظ " + bk.ref, p_rem_promo: bk.promoCodeUsed || '', p_date: getCairoDateStr(), p_time: getCairoTimeStr() }).catch(() => {});
-setErrorMsg(err?.message || L('تعذر حفظ الحجز.', 'Booking save failed.', lang));
-} finally { setIsSubmitting(false); }
+const res = await twixApi('/bookings/create', { bookingType: bk.isPackOrder ? 'monthly_pack' : (bk.isParty ? 'party' : (bk.offerId ? 'offer' : 'normal')), packId: bk.packId, partyHours: Math.max(2, Math.round(Number(bk.duration || 180) / 60)), attendeesCount: bk.attendeesCount || 10, offerId: bk.offerId, customerName: bk.customerName, phone: normalizeDigits(bk.phone).trim(), favGame: bk.favGame, date: bk.date, time: bk.time, bookedDevices: bk.bookedDevices, selectedSnacks: bk.selectedSnacks, snacksSummary: bk.snacksSummary, promoCode: bk.promoCode, paymentMethod, hybridWalletAmount: walletDeduction, senderPhone: cleanSender, senderWalletName: senderWalletName.trim(), walletType: selectedWalletType, receiptPath: receiptScreenshot, receiptHash, receiptPreviewB64 });
+setSubmittedBk(res.booking); setPendingBooking(null); setBookingDraft(null); playNotificationSound('cash'); toast(L('تم إرسال الطلب للمدير!', 'Request sent to Manager!', lang));
+} catch (err) { setErrorMsg(err?.message || L('تعذر تأكيد الحجز.', 'Checkout failed.', lang)); } finally { setIsSubmitting(false); }
 };
 return (
 <div className="max-w-md mx-auto py-6 space-y-4 text-xs"><div className="bg-neutral-900 border border-neutral-800 p-6 rounded-3xl space-y-4">
