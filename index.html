@@ -3289,10 +3289,24 @@ const ch = sb.channel('public-site-sync')
 return () => { sb.removeChannel(ch); };
 }, [todayStr]);
 useEffect(() => {
-const p = new URLSearchParams(window.location.search), offId = p.get('offer'), pg = p.get('page'), dv = p.get('device'), rf = p.get('ref');
-if (rf) safeSetStorage('twix_pending_ref_param', rf.toUpperCase()); if (dv) setQrDevicePref(dv);
-if (offId && offers.length) { const f = offers.find(o => o.id === offId && o.active !== false && (!(o.expires_at || o.expiresAt) || Number(o.expires_at || o.expiresAt) > Date.now())); if (f) { setSelectedOffer(f); setPage('booking'); window.location.hash = '#booking'; } else showAlert(L('هذا العرض انتهى وقته.', 'This offer expired.', lang)); window.history.replaceState({}, '', window.location.pathname + window.location.hash); }
-else if (pg && VALID_PAGES.includes(pg) && pg !== 'admin') { setPage(pg); window.location.hash = '#' + pg; window.history.replaceState({}, '', window.location.pathname + window.location.hash); }
+const p = new URLSearchParams(window.location.search), offId = p.get('offer'), pg = p.get('page'), dv = p.get('device'), rf = p.get('ref'), tk = p.get('ticket');
+if (rf) safeSetStorage('twix_pending_ref_param', rf.toUpperCase());
+if (dv) setQrDevicePref(dv);
+if (tk) {
+sb.from('bookings').select('*').eq('ref', tk.toUpperCase()).maybeSingle().then(r => {
+if (r.data) setBookingQRTarget(r.data);
+else showAlert(L('التذكرة غير موجودة أو منتهية.', 'Ticket not found.', lang));
+});
+window.history.replaceState({}, '', window.location.pathname + window.location.hash);
+} else if (offId && offers.length) {
+const f = offers.find(o => o.id === offId && o.active !== false && (!(o.expires_at || o.expiresAt) || Number(o.expires_at || o.expiresAt) > Date.now()));
+if (f) { setSelectedOffer(f); setPage('booking'); window.location.hash = '#booking'; }
+else showAlert(L('هذا العرض انتهى وقته.', 'This offer expired.', lang));
+window.history.replaceState({}, '', window.location.pathname + window.location.hash);
+} else if (pg && VALID_PAGES.includes(pg) && pg !== 'admin') {
+setPage(pg); window.location.hash = '#' + pg;
+window.history.replaceState({}, '', window.location.pathname + window.location.hash);
+}
 }, [offers.length]);
 useEffect(() => {
 if (!currentCustomer?.phone || !sb) { setMyBookings([]); setMyGifts([]); return; }
