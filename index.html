@@ -1873,22 +1873,21 @@ const { showAlert, toast } = useTwixUI(); const [tab, setTab] = useState('review
 const [author, setAuthor] = useState(currentCustomer?.name || ''); const [stars, setStars] = useState(5);
 const [comment, setComment] = useState(''); const [wish, setWish] = useState(''); const [busy, setBusy] = useState(false);
 const addRev = async (e) => {
-e.preventDefault(); if (busy || !comment.trim() || !sb) return;
-if (hasLocalProfanity(comment) || hasLocalProfanity(author)) return showAlert(L('⚠️ ألفاظ غير لائقة!', '⚠️ Inappropriate words!', lang));
-setBusy(true); const id = "rev-" + Date.now();
+e.preventDefault(); if (busy || !comment.trim()) return;
+if (!currentCustomer) return showAlert(L('سجل دخولك أولاً لإضافة تقييم.', 'Sign in first.', lang));
+setBusy(true);
 try {
-await sb.from('reviews').insert({ id, author: currentCustomer ? currentCustomer.name : (author.trim() || L('لاعب', 'Player', lang)), verified: !!currentCustomer, rating: Number(stars), comment: comment.trim(), moderated: false, date: getCairoDateStr() });
+await twixApi('/community/post', { type: 'review', rating: Number(stars), text: comment.trim() });
 setComment(''); playNotificationSound('cash'); toast(L('تم نشر التقييم!', 'Review posted!', lang));
-} finally { setBusy(false); }
+} catch (err) { showAlert(err?.message || 'Error'); } finally { setBusy(false); }
 };
 const addSug = async (e) => {
-e.preventDefault(); if (busy || !wish.trim() || !sb) return;
-if (hasLocalProfanity(wish)) return showAlert(L('⚠️ ألفاظ غير لائقة!', '⚠️ Inappropriate words!', lang));
-setBusy(true); const id = "sug-" + Date.now();
+e.preventDefault(); if (busy || !wish.trim()) return;
+setBusy(true);
 try {
-await sb.from('suggestions').insert({ id, author: currentCustomer?.name || author.trim() || L('لاعب', 'Player', lang), wish: wish.trim(), date: getCairoDateStr() });
+await twixApi('/community/post', { type: 'suggestion', wish: wish.trim() });
 setWish(''); playNotificationSound('cash'); toast(L('وصل مقترحك للإدارة!', 'Sent to Management!', lang));
-} finally { setBusy(false); }
+} catch (err) { showAlert(err?.message || 'Error'); } finally { setBusy(false); }
 };
 return (
 <div className="max-w-2xl mx-auto py-6 space-y-6 text-xs">
