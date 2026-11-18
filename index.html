@@ -1314,27 +1314,22 @@ const [spinDeg, setSpinDeg] = useState(0);
 const [spinOutcome, setSpinOutcome] = useState(null);
 const { showAlert, toast } = useTwixUI();
 const segs = (wheelSegments && wheelSegments.length) ? wheelSegments : DEFAULT_WHEEL_SEGMENTS;
-const handleSpin = () => {
-if (!currentCustomer) return showAlert(L("سجل الدخول أولاً لحفظ جوائزك!", "Sign in first to save prizes!", lang));
-if (isSpinning || !sb) return;
-const { hw } = getDeviceFingerprint(), spinKey = "twix_last_spin_" + hw;
-const last = Math.max(Number(currentCustomer.last_wheel_spin || currentCustomer.lastWheelSpin || 0), Number(localStorage.getItem(spinKey) || 0));
-if (Date.now() - last < 86400000) return showAlert(L("لك لفة واحدة كل 24 ساعة! متبقي " + Math.ceil((86400000 - (Date.now() - last)) / 3600000) + " ساعة.", "1 spin every 24h! Wait " + Math.ceil((86400000 - (Date.now() - last)) / 3600000) + "h.", lang));
+const handleSpin = async () => {
+if (!currentCustomer) return showAlert(L("سجل الدخول أولاً!", "Sign in first!", lang));
+if (isSpinning) return;
+const { hw, fp } = getDeviceFingerprint();
 setIsSpinning(true); setSpinOutcome(null);
-const totalProb = segs.reduce((s, x) => s + Number(x.prob || 0), 0) || 100, rand = Math.random() * totalProb;
-let cum = 0, pickIdx = 0;
-for (let i = 0; i < segs.length; i++) { cum += Number(segs[i].prob || 0); if (rand <= cum) { pickIdx = i; break; } }
-const picked = segs[pickIdx], sliceDeg = 360 / segs.length;
+try {
+const res = await twixApi('/wheel/spin', { hw, fp });
+const pickIdx = Number(res.pickIdx || 0), sliceDeg = 360 / segs.length;
 setSpinDeg(p => p + 1800 + (360 - (pickIdx * sliceDeg + sliceDeg / 2) - (p % 360)));
-setTimeout(async () => {
-setIsSpinning(false); setSpinOutcome(picked); const nowTs = Date.now(); safeSetStorage(spinKey, String(nowTs));
-await sb.from('customers').update({ last_wheel_spin: nowTs }).eq('phone', currentCustomer.phone);
-setCurrentCustomer(p => p ? { ...p, last_wheel_spin: nowTs, lastWheelSpin: nowTs } : p);
-if (picked.type !== 'none') {
-await submitGiftRequest({ customerPhone: currentCustomer.phone, customerName: currentCustomer.name, sourceType: 'wheel', title: "🎡 " + picked.label, titleEn: "🎡 " + (picked.labelEn || picked.label), rewardType: picked.type, amount: Number(picked.rewardVal || 0), uniqueKey: "wheel-" + currentCustomer.phone + "-" + nowTs });
-playNotificationSound('cash'); toast(L("🎉 كسبت! تم إرسال الجائزة للمدير.", "🎉 Won! Sent to Manager.", lang));
-} else playNotificationSound('click');
+setTimeout(() => {
+setIsSpinning(false); setSpinOutcome(res.picked);
+setCurrentCustomer(p => p ? { ...p, last_wheel_spin: res.lastSpin } : p);
+if (res.picked?.type !== 'none') { playNotificationSound('cash'); toast(L("🎉 مبروك! جائزتك بانتظار المدير.", "🎉 Won! Pending Admin.", lang)); }
+else playNotificationSound('click');
 }, 2600);
+} catch (err) { setIsSpinning(false); showAlert(err?.message || L("لفة واحدة كل 24 ساعة!", "1 spin every 24h!", lang)); }
 };
 const wheelGifts = (myGifts || []).filter(g => (g.source_type || g.sourceType) === 'wheel');
 return (
