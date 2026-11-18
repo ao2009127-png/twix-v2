@@ -136,21 +136,13 @@ return utcGuess - (cairoAsUtc - utcGuess);
 const safeJSONParse = (k, f, store = localStorage) => { try { const r = store.getItem(k); if (!r) return f; const p = JSON.parse(r); return (p === null || p === undefined) ? f : p; } catch { return f; } };
 const safeSetStorage = (k, v, store = localStorage) => { try { store.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); } catch {} };
 const safeUrl = (u, fb = '#') => { const s = String(u || '').trim(); return (/^https?:\/\//i.test(s) || /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(s)) ? s : fb; };
-const validateEgyptianPhone = (p) => /^01[0125][0-9]{8}$/.test((p || '').trim());
-const formatWhatsAppNum = (p) => { const c = String(p || '').replace(/\D/g, ''); if (c.startsWith('201') && c.length === 12) return c; if (c.startsWith('01') && c.length === 11) return '2' + c; return c; };
+const validateEgyptianPhone = (p) => /^01[0125][0-9]{8}$/.test(normalizeDigits(p).trim());
+const formatWhatsAppNum = (p) => { const c = normalizeDigits(p).replace(/\D/g, ''); if (c.startsWith('201') && c.length === 12) return c; if (c.startsWith('01') && c.length === 11) return '2' + c; return c; };
 const sha256Raw = async (txt) => { try { const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(txt || ''))); return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join(''); } catch { return String(txt || '').slice(0, 24); } };
 const sha256Hex = async (txt) => "sha256:" + await sha256Raw("TWIX_SALT_" + (txt || '').trim());
 const hashBlobSha256 = async (blob) => { try { const buf = await blob.arrayBuffer(); const h = await crypto.subtle.digest('SHA-256', buf); return Array.from(new Uint8Array(h)).map(b => b.toString(16).padStart(2, '0')).join(''); } catch { return ''; } };
-const checkDuplicateReceiptHash = async (hash) => {
-if (!hash || !sb) return '';
-try {
-const [r1, r2] = await Promise.all([sb.from('bookings').select('ref').eq('receipt_hash', hash).limit(1), sb.from('wallet_requests').select('id').eq('receipt_hash', hash).limit(1)]);
-if (r1.data?.[0]?.ref) return r1.data[0].ref;
-if (r2.data?.[0]?.id) return r2.data[0].id;
-} catch {}
-return '';
-};
-const logSystemEvent = async (actor, actionType, detail) => { try { if (!sb) return; await sb.from('admin_logs').insert({ id: "log-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6), actor, action_type: actionType, detail, time: getCairoTimeStr(), date: getCairoDateStr() }); } catch {} };
+const checkDuplicateReceiptHash = async () => '';
+const logSystemEvent = async () => {};
 const BAD_WORDS = ['شرموط', 'متناك', 'خول', 'عرص', 'لبوة', 'منيك', 'بضان', 'زبي', 'كسم', 'fuck', 'bitch', 'shit'];
 const hasLocalProfanity = (txt) => { const clean = (txt || '').toLowerCase().trim(); return BAD_WORDS.some(w => new RegExp("(^|\\s)" + w + "|" + w + "($|\\s)", 'i').test(clean) || (w.length > 3 && clean.includes(w))); };
 const L = (ar, en, lang = 'ar') => (lang === 'en' ? (en || ar) : ar);
