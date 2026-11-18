@@ -1115,29 +1115,25 @@ if (config.maintenanceClosed?.active) return <div className="max-w-md mx-auto py
 const activePacks = (monthlyPacks || []).filter(mp => mp.active !== false), activeBundles = (bundles || []).filter(b => b.active !== false);
 const handleBookMonthlyPack = async (mp) => {
 if (busy) return;
-if (!currentCustomer) return showAlert(L('⏳ باقات الساعات الشهرية تتطلب تسجيل الدخول بحسابك أولاً!', '⏳ Monthly packs require signing in first!', lang));
+if (!currentCustomer) return showAlert(L('⏳ باقات الساعات الشهرية تتطلب تسجيل الدخول أولاً!', 'Sign in first for Monthly Pack!', lang));
 setBusy(true);
 try {
-const dType = mp.device_type || mp.deviceType || 'PS5', vDays = Number(mp.valid_days ?? mp.validDays ?? 30), nm = lang === 'en' ? (mp.name_en || mp.nameEn || mp.name) : mp.name;
-setPendingBooking({ id: "pack-" + Date.now(), ref: "TX-PACK-" + Math.floor(1000 + Math.random() * 9000), customerName: currentCustomer.name, phone: currentCustomer.phone, whatsappPhone: currentCustomer?.whatsapp_phone || currentCustomer?.whatsappPhone || currentCustomer.phone, date: getCairoDateStr(), time: '12:00', duration: Number(mp.hours) * 60, isPackOrder: true, packId: mp.id, packName: mp.name, packHours: Number(mp.hours), packDeviceType: dType, packValidDays: vDays, devicesSummary: nm + " (" + mp.hours + "h / " + vDays + "d)", snacksSummary: "Monthly Pack (" + dType + ")", totalDevicesCost: Number(mp.price), totalSnacksCost: 0, totalCost: Number(mp.price), status: 'awaiting_payment' });
+const dType = mp.device_type || mp.deviceType || 'PS5', nm = lang === 'en' ? (mp.name_en || mp.name) : mp.name;
+setPendingBooking({ id: "pack-" + Date.now(), bookingType: 'monthly_pack', isPackOrder: true, packId: mp.id, customerName: currentCustomer.name, phone: currentCustomer.phone, date: getCairoDateStr(), time: '12:00', duration: Number(mp.hours) * 60, totalCost: Number(mp.price), devicesSummary: nm + " (" + dType + ")" });
 navigate('payment');
 } finally { setBusy(false); }
 };
 const handleBookBundle = async (b) => {
-if (busy || !sb) return; playNotificationSound('click');
-const nm = (currentCustomer?.name || guestName).trim(), ph = (currentCustomer?.phone || guestPhone).trim();
+if (busy) return; playNotificationSound('click');
+const nm = (currentCustomer?.name || guestName).trim(), ph = normalizeDigits(currentCustomer?.phone || guestPhone).trim();
 if (nm.split(/\s+/).length < 2) return showAlert(L('اكتب الاسم ثنائياً.', 'Enter full name.', lang));
-if (!validateEgyptianPhone(ph)) return showAlert(L('اكتب رقم موبايل مصري صحيح.', 'Enter valid Egyptian phone.', lang));
-if (date === getCairoDateStr() && parseCairoSlotMs(date, time) < Date.now() - 10 * 60000) return showAlert(L('الميعاد المختار انتهى اليوم.', 'Selected slot passed.', lang));
+if (!validateEgyptianPhone(ph)) return showAlert(L('اكتب رقم موبايل مصري صحيح.', 'Enter valid phone.', lang));
 setBusy(true);
-const { data: cDoc } = await sb.from('customers').select('status').eq('phone', ph).maybeSingle();
-if (cDoc && cDoc.status === 'banned') { setBusy(false); return showAlert(L('هذا الرقم محظور.', 'Account banned.', lang)); }
 const reqDev = [{ id: 1, type: selectedDevType, mode: b.mode, duration: b.hours * 60 }];
 const chk = await findAvailableDevicesForSlot(date, time, reqDev, devices); setBusy(false);
 if (!chk.ok) return showAlert(chk.error);
 const dPct = Number(b.discount_percent ?? b.discountPercent ?? 0), perHour = (pricing[selectedDevType] || DEFAULT_PRICING.PS5)[b.mode].perHour, raw = perHour * b.hours, disc = Math.round(raw * (dPct / 100));
-const bName = lang === 'en' ? (b.name_en || b.nameEn || b.name) : b.name, cond = lang === 'en' ? (b.cafeteria_condition_en || b.cafeteriaConditionEn || b.cafeteriaCondition) : (b.cafeteria_condition || b.cafeteriaCondition);
-setPendingBooking({ id: "bk-" + Date.now(), ref: "TX-BNDL-" + Math.floor(1000 + Math.random() * 9000), customerName: nm, phone: ph, whatsappPhone: currentCustomer?.whatsapp_phone || currentCustomer?.whatsappPhone || ph, date, time, duration: b.hours * 60, bookedDevices: reqDev, assignedDeviceIds: chk.assignedIds, devicesSummary: bName + " (" + selectedDevType + " - " + b.hours + "h)", snacksSummary: cond, totalDevicesCost: raw, totalSnacksCost: 0, promoDiscount: disc, totalCost: raw - disc, status: 'awaiting_payment' });
+setPendingBooking({ id: "bk-" + Date.now(), bookingType: 'bundle', bundleId: b.id, deviceType: selectedDevType, customerName: nm, phone: ph, date, time, duration: b.hours * 60, bookedDevices: reqDev, devicesSummary: (lang === 'en' ? (b.name_en || b.name) : b.name) + " (" + selectedDevType + ")", snacksSummary: b.cafeteria_condition || '', totalDevicesCost: raw, totalCost: raw - disc });
 navigate('payment');
 };
 return (
