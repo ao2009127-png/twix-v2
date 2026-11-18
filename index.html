@@ -1791,7 +1791,6 @@ return () => { sb.removeChannel(ch); };
 }, [tableScreenId, devices.length]);
 const senderLabel = (custSettings?.useNickname && custSettings?.nickname) ? custSettings.nickname : (currentCustomer?.name || L('زبون الطاولة', 'Table Guest', lang));
 const sendSvc = async (type, detail) => {
-const sendSvc = async (type, detail) => {
 const dev = devices.find(d => d.id === tableScreenId) || devices[0];
 try {
 await twixApi('/in-lounge', { deviceId: dev.id, screenName: dev.name, senderLabel, type, detail });
