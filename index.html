@@ -515,7 +515,7 @@ qi.onerror = () => resolve(c); qi.src = qrUrl;
 const TwixUIContext = createContext({ toast: () => {}, showAlert: async () => {}, showConfirm: async () => false, showDoubleConfirm: async () => false, showPrompt: async () => null });
 const useTwixUI = () => useContext(TwixUIContext);
 function TwixUIProvider({ lang = 'ar', children }) {
-const [toasts, setToasts] = useState([]); const [dlg, setDlg] = useState(null); const [step2, setStep2] = useState(false); const [pVal, setPVal] = useState('');
+const [toasts, setToasts] = useState([]); const [dlg, setDlg] = useState(null); const [step2, setStep2] = useState(false); const [pVal, setPVal] = useState(''); const [lbUrl, setLbUrl] = useState('');
 const toast = (msg, kind = 'ok') => { const id = Date.now() + Math.random(); setToasts(p => [...p.slice(-2), { id, msg, kind }]); setTimeout(() => setToasts(p => p.filter(t => t.id !== id)), 3500); };
 const openDlg = (spec) => new Promise(resolve => { setStep2(false); setPVal(spec.defVal || ''); setDlg({ ...spec, resolve }); });
 const showAlert = (msg, title = '') => openDlg({ mode: 'alert', msg, title: title || L('تنبيه', 'Notice', lang) });
