@@ -612,58 +612,35 @@ return (
 </div>
 );
 }
-  function CustomerAIDraftForm({ draft, setDraft, config, pricing, devices, bundles, monthlyPacks, offers, currentCustomer, onBooked, onOpenInPage, lang }) {
+function CustomerAIDraftForm({ draft, setDraft, config, pricing, devices, bundles, monthlyPacks, offers, currentCustomer, onBooked, onOpenInPage, lang }) {
 const { showAlert, toast } = useTwixUI();
 const activeOffers = (offers || []).filter(o => o.active !== false && (!(o.expires_at || o.expiresAt) || Number(o.expires_at || o.expiresAt) > Date.now()));
-const activeBundles = (bundles || []).filter(b => b.active !== false);
-const activePacks = (monthlyPacks || []).filter(m => m.active !== false);
+const activeBundles = (bundles || []).filter(b => b.active !== false), activePacks = (monthlyPacks || []).filter(m => m.active !== false);
 const detectInitType = (dr) => (dr?.offerId || dr?.offerTitle) ? 'offer' : ((dr?.bundleId || dr?.bundleName) ? 'bundle' : ((dr?.packId || dr?.packName) ? 'monthly_pack' : (dr?.bookingType || 'normal')));
 const [bType, setBType] = useState(() => detectInitType(draft));
 const [selOfferId, setSelOfferId] = useState(() => activeOffers.find(o => o.id === draft.offerId || (draft.offerTitle && (o.title || '').includes(draft.offerTitle)))?.id || activeOffers[0]?.id || '');
 const [selBundleId, setSelBundleId] = useState(() => activeBundles.find(b => b.id === draft.bundleId || (draft.bundleName && (b.name || '').includes(draft.bundleName)))?.id || activeBundles[0]?.id || '');
 const [selPackId, setSelPackId] = useState(() => activePacks.find(m => m.id === draft.packId || (draft.packName && (m.name || '').includes(draft.packName)))?.id || activePacks[0]?.id || '');
-const [dType, setDType] = useState(draft.deviceType === 'PS4' ? 'PS4' : 'PS5');
-const [mode, setMode] = useState(draft.mode === 'multi' ? 'multi' : 'single');
-const [dur, setDur] = useState(Number(draft.duration || 60));
-const [bDate, setBDate] = useState(draft.date || getCairoDateStr());
-const [bTime, setBTime] = useState(draft.time || '19:00');
-const [name, setName] = useState(draft.customerName || currentCustomer?.name || '');
-const [phone, setPhone] = useState(draft.phone || currentCustomer?.phone || '');
-const [payMethod, setPayMethod] = useState(draft.paymentMethod || 'cash_full');
-const [senderPh, setSenderPh] = useState(draft.senderPhone || currentCustomer?.phone || '');
-const [senderNm, setSenderNm] = useState(draft.senderWalletName || currentCustomer?.name || '');
-const [recImg, setRecImg] = useState(null); const [recHash, setRecHash] = useState(''); const [recPreview, setRecPreview] = useState('');
-const [hybridWal, setHybridWal] = useState(Number(draft.hybridWalletAmount || 0));
-const [busy, setBusy] = useState(false);
-useEffect(() => {
-setBType(detectInitType(draft));
-setDType(draft.deviceType === 'PS4' ? 'PS4' : 'PS5');
-setMode(draft.mode === 'multi' ? 'multi' : 'single');
-setDur(Number(draft.duration || 60));
-setBDate(draft.date || getCairoDateStr());
-setBTime(draft.time || '19:00');
-if (draft.offerId || draft.offerTitle) { const mo = activeOffers.find(o => o.id === draft.offerId || (draft.offerTitle && (o.title || '').includes(draft.offerTitle))); if (mo) setSelOfferId(mo.id); }
-if (draft.bundleId || draft.bundleName) { const mb = activeBundles.find(b => b.id === draft.bundleId || (draft.bundleName && (b.name || '').includes(draft.bundleName))); if (mb) setSelBundleId(mb.id); }
-if (draft.packId || draft.packName) { const mp = activePacks.find(m => m.id === draft.packId || (draft.packName && (m.name || '').includes(draft.packName))); if (mp) setSelPackId(mp.id); }
-}, [draft]);
+const [dType, setDType] = useState(draft.deviceType === 'PS4' ? 'PS4' : 'PS5'), [mode, setMode] = useState(draft.mode === 'multi' ? 'multi' : 'single');
+const [dur, setDur] = useState(Number(draft.duration || 60)), [bDate, setBDate] = useState(draft.date || getCairoDateStr()), [bTime, setBTime] = useState(draft.time || '19:00');
+const [name, setName] = useState(draft.customerName || currentCustomer?.name || ''), [phone, setPhone] = useState(draft.phone || currentCustomer?.phone || '');
+const [payMethod, setPayMethod] = useState(draft.paymentMethod || 'cash_full'), [promoCode, setPromoCode] = useState('');
+const [senderPh, setSenderPh] = useState(draft.senderPhone || currentCustomer?.phone || ''), [senderNm, setSenderNm] = useState(draft.senderWalletName || currentCustomer?.name || '');
+const [recImg, setRecImg] = useState(null), [recHash, setRecHash] = useState(''), [recB64, setRecB64] = useState(''), [hybridWal, setHybridWal] = useState(0), [busy, setBusy] = useState(false);
+useEffect(() => { setBType(detectInitType(draft)); setDType(draft.deviceType === 'PS4' ? 'PS4' : 'PS5'); setMode(draft.mode === 'multi' ? 'multi' : 'single'); setDur(Number(draft.duration || 60)); setBDate(draft.date || getCairoDateStr()); setBTime(draft.time || '19:00'); }, [draft]);
 const activeDevs = devices.filter(d => d.status !== 'maintenance');
 const matchedOffer = bType === 'offer' ? (activeOffers.find(o => o.id === selOfferId) || activeOffers[0] || null) : null;
 const matchedBundle = bType === 'bundle' ? (activeBundles.find(b => b.id === selBundleId) || activeBundles[0] || null) : null;
 const matchedPack = bType === 'monthly_pack' ? (activePacks.find(m => m.id === selPackId) || activePacks[0] || null) : null;
-let effDType = dType, effMode = mode, effDur = dur, totalCost = calcDevicePrice(pricing, dType, mode, dur), devSum = dType + " (" + (mode === 'multi' ? L('ملتي', 'Multi', lang) : L('فردي', 'Solo', lang)) + ") " + dur + L('د', 'm', lang), hhDisc = 0;
-if (matchedOffer) {
-effDType = (matchedOffer.device_type || matchedOffer.deviceType || dType) === 'PS4' ? 'PS4' : 'PS5';
-effMode = (matchedOffer.mode || mode) === 'multi' ? 'multi' : 'single';
-effDur = Number(matchedOffer.duration || 60);
-totalCost = Number(matchedOffer.price || 0);
-devSum = (lang === 'en' ? (matchedOffer.title_en || matchedOffer.titleEn || matchedOffer.title) : matchedOffer.title) + " (" + effDType + " • " + effDur + L('د', 'm', lang) + ")";
-} else if (matchedBundle) {
-effMode = matchedBundle.mode === 'multi' ? 'multi' : 'single';
-effDur = Number(matchedBundle.hours || 2) * 60;
-const dPct = Number(matchedBundle.discount_percent ?? matchedBundle.discountPercent ?? 0);
-const r = (pricing[effDType] || DEFAULT_PRICING.PS5)[effMode].perHour * Number(matchedBundle.hours || 2);
-totalCost = r - Math.round(r * (dPct / 100));
-devSum = (lang === 'en' ? (matchedBundle.name_en || matchedBundle.nameEn || matchedBundle.name) : matchedBundle.name) + " (" + effDType + " • " + matchedBundle.hours + "h)";
+let effDType = dType, effMode = mode, effDur = dur, totalCost = calcDevicePrice(pricing, dType, mode, dur), devSum = dType + " (" + mode + ") " + dur + L('د', 'm', lang);
+if (matchedOffer) { effDType = (matchedOffer.device_type || 'PS5') === 'PS4' ? 'PS4' : 'PS5'; effMode = matchedOffer.mode || 'single'; effDur = Number(matchedOffer.duration || 60); totalCost = Number(matchedOffer.price || 0); devSum = matchedOffer.title; }
+else if (matchedBundle) { effMode = matchedBundle.mode || 'single'; effDur = Number(matchedBundle.hours || 2) * 60; const dPct = Number(matchedBundle.discount_percent ?? matchedBundle.discountPercent ?? 0), r = (pricing[effDType] || DEFAULT_PRICING.PS5)[effMode].perHour * Number(matchedBundle.hours || 2); totalCost = r - Math.round(r * (dPct / 100)); devSum = matchedBundle.name; }
+else if (matchedPack) { effDType = matchedPack.device_type || 'PS5'; effDur = Number(matchedPack.hours || 5) * 60; totalCost = Number(matchedPack.price || 0); devSum = matchedPack.name; }
+else if (bType === 'party') { const hrs = Math.max(2, Math.round(dur / 60)), hrRate = activeDevs.reduce((s, d) => s + (d.custom_pricing?.enabled ? Number(d.custom_pricing.multi60 || 120) : (pricing[d.type] || DEFAULT_PRICING.PS4).multi.perHour), 0); effDur = hrs * 60; totalCost = hrRate * hrs + Number(config.partyTax || 200); devSum = L("حفلة (", "Party (", lang) + hrs + "h)"; }
+else { const hh = isHappyHourAt(config, Number((bTime || '17:00').split(':')[0])) ? Math.round(totalCost * (Number(config.happyHour?.discountPercent || 15) / 100)) : 0; totalCost = Math.max(0, totalCost - hh); }
+const cWal = Number(currentCustomer?.wallet_balance ?? 0);
+const walletMap = [{ id: 'vodafone', name: L('فودافون كاش', 'Vodafone Cash', lang), num: config.wallets?.vodafone || config.phone }, { id: 'instapay', name: 'InstaPay', num: config.wallets?.instapay }, { id: 'orange', name: 'Orange', num: config.wallets?.orange }, { id: 'etisalat', name: 'Etisalat', num: config.wallets?.etisalat }, { id: 'wepay', name: 'WE Pay', num: config.wallets?.wepay }].filter(w => (w.num || '').trim());
+const [wType, setWType] = useState(walletMap[0]?.id || 'vodafone');
 } else if (matchedPack) {
 effDType = (matchedPack.device_type || matchedPack.deviceType || 'PS5') === 'PS4' ? 'PS4' : 'PS5';
 effMode = 'single';
