@@ -1206,23 +1206,16 @@ const { showAlert, toast } = useTwixUI();
 const prizeAmt = Number(config.rewardsConfig?.prediction ?? 35);
 const handleSave = async (m, tA, tB) => {
 if (!currentCustomer) return showAlert(L('سجل دخولك أولاً لحفظ توقعك!', 'Sign in first to save your prediction!', lang));
-if (!sb || busyId) return;
-const closeMs = Number(m.close_at_ms || m.closeAtMs || 0);
-if (m.status !== 'open' || (closeMs && Date.now() >= closeMs)) return showAlert(L('تم إغلاق التوقعات لهذه المباراة!', 'Predictions closed!', lang));
+if (busyId) return;
 const myPred = m.predictions?.[currentCustomer.phone];
 const scoreA = Math.max(0, Math.min(20, Number(userPreds[m.id + "_a"] ?? myPred?.scoreA ?? 0)));
 const scoreB = Math.max(0, Math.min(20, Number(userPreds[m.id + "_b"] ?? myPred?.scoreB ?? 0)));
 setBusyId(m.id);
 try {
-const { data: latest } = await sb.from('matches').select('predictions, status, close_at_ms').eq('id', m.id).single();
-const lClose = Number(latest?.close_at_ms || closeMs || 0);
-if ((latest?.status || m.status) !== 'open' || (lClose && Date.now() >= lClose)) return showAlert(L('تم إغلاق التوقعات لهذه المباراة!', 'Predictions closed!', lang));
-const merged = { ...(latest?.predictions || m.predictions || {}), [currentCustomer.phone]: { scoreA, scoreB, customerName: currentCustomer.name } };
-const { error } = await sb.from('matches').update({ predictions: merged }).eq('id', m.id);
-if (error) throw error;
+await twixApi('/predictions/submit', { matchId: m.id, scoreA, scoreB });
 playNotificationSound('cash');
 toast(L("تم تسجيل توقعك: ", "Saved: ", lang) + tA + " " + scoreA + " - " + scoreB + " " + tB);
-} catch { showAlert(L('تعذر حفظ التوقع.', 'Failed to save prediction.', lang)); } finally { setBusyId(''); }
+} catch (err) { showAlert(err?.message || L('تعذر حفظ التوقع.', 'Failed.', lang)); } finally { setBusyId(''); }
 };
 return (
 <div className="max-w-3xl mx-auto py-6 space-y-6 text-xs">
