@@ -1831,32 +1831,28 @@ return () => { sb.removeChannel(ch); };
 }, [tableScreenId, devices.length]);
 const senderLabel = (custSettings?.useNickname && custSettings?.nickname) ? custSettings.nickname : (currentCustomer?.name || L('زبون الطاولة', 'Table Guest', lang));
 const sendSvc = async (type, detail) => {
-if (!sb) return;
-const dev = devices.find(d => d.id === tableScreenId) || devices[0], id = "req-" + Date.now() + "-" + Math.random().toString(36).slice(2, 5);
-await sb.from('in_lounge_requests').insert({ id, device_id: dev?.id || 'd1', screen_name: dev?.name || 'طاولة', customer_name: senderLabel, customer_phone: currentCustomer?.phone || '', type, detail, status: 'pending', prep_stage: 'received', time: getCairoTimeStr(new Date(), lang) });
-logSystemEvent(senderLabel, 'TABLE_REQUEST', (dev?.name || '') + ": " + detail); playNotificationSound('cash'); toast(L("✓ تم إرسال: ", "✓ Sent: ", lang) + detail);
+const sendSvc = async (type, detail) => {
+const dev = devices.find(d => d.id === tableScreenId) || devices[0];
+try {
+await twixApi('/in-lounge', { deviceId: dev.id, screenName: dev.name, senderLabel, type, detail });
+playNotificationSound('cash'); toast(L("✓ تم إرسال: ", "✓ Sent: ", lang) + detail);
+} catch (err) { showAlert(err?.message || 'Error'); }
 };
 const sendSnacks = async () => {
-if (busy || !sb) return;
-if (!currentCustomer && !qrDevicePref) return showAlert(L('يرجى مسح كود QR الطاولة في الصالة أو تسجيل الدخول أولاً لطلب الكافتيريا.', 'Please scan the table QR inside the lounge or sign in first.', lang));
-if (Date.now() - lastTableOrderRef.current < 15000) return showAlert(L('انتظر 15 ثانية قبل إرسال طلب جديد.', 'Please wait 15 seconds between orders.', lang));
-const items = [], deltaMap = {}; let total = 0;
+if (busy) return;
+const dev = devices.find(d => d.id === tableScreenId) || devices[0], items = [];
 snacksMenu.forEach(s => {
 const q = orderQty[s.id] || 0;
 if (q > 0) {
-total += q * s.price; deltaMap[s.id] = -q;
 const sugObj = SUGAR_OPTIONS.find(o => o.id === (sugarPick[s.id] || custSettings?.prefSugar || 'medium'));
-const hasSug = s.has_sugar_option ?? s.hasSugarOption;
-items.push({ id: s.id, name: s.name, qty: q, price: s.price, label: (lang === 'en' ? (s.name_en || s.nameEn || s.name) : s.name) + " x" + q + (hasSug ? (" [" + (lang === 'en' ? sugObj?.labelEn : sugObj?.label) + "]") : '') });
+items.push({ id: s.id, qty: q, label: (lang === 'en' ? (s.name_en || s.name) : s.name) + " x" + q + ((s.has_sugar_option ?? s.hasSugarOption) ? (" [" + (lang === 'en' ? sugObj?.labelEn : sugObj?.label) + "]") : '') });
 }
 });
 if (!items.length) return showAlert(L('اختر صنفاً واحداً على الأقل!', 'Select at least 1 item!', lang));
 setBusy(true);
 try {
-await atomicAdjustSnackStock(deltaMap);
-const dev = devices.find(d => d.id === tableScreenId) || devices[0], id = "req-" + Date.now() + "-" + Math.random().toString(36).slice(2, 5);
-await sb.from('in_lounge_requests').insert({ id, device_id: dev?.id || 'd1', screen_name: dev?.name || 'طاولة', customer_name: senderLabel, customer_phone: currentCustomer?.phone || '', type: 'cafeteria_order', detail: L("طلب كافتيريا (", "Cafeteria (", lang) + total + L("ج): ", " EGP): ", lang) + items.map(i => i.label).join('، '), snack_items: items, snack_delta_map: deltaMap, snack_total: total, status: 'pending', prep_stage: 'received', time: getCairoTimeStr(new Date(), lang) });
-lastTableOrderRef.current = Date.now(); setOrderQty({}); playNotificationSound('cash'); toast(L("✓ وصل طلبك (" + total + "ج)!", "✓ Order sent (" + total + " EGP)!", lang));
+await twixApi('/in-lounge', { deviceId: dev.id, screenName: dev.name, senderLabel, type: 'cafeteria_order', items });
+setOrderQty({}); playNotificationSound('cash'); toast(L("✓ وصل طلب الكافتيريا للكابتن!", "✓ Order sent!", lang));
 } catch (err) { showAlert(err?.message || 'Error'); } finally { setBusy(false); }
 };
 return (
