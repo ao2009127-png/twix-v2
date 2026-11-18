@@ -1257,42 +1257,25 @@ const url = currentCustomer ? getWhatsAppUrl('', 'share_rank', { level: lvlInfo.
 window.open(url, "_blank", "noopener,noreferrer");
 };
 const handleCreate = async (e) => {
-e.preventDefault(); if (busy || !sb) return;
-if (!cName.trim() || hasLocalProfanity(cName) || hasLocalProfanity(stake)) return showAlert(L('اكتب اسماً وشرطاً لائقاً.', 'Enter valid name & stake.', lang));
-if (!validateEgyptianPhone(cPhone)) return showAlert(L('رقم هاتف مصري غير صحيح.', 'Invalid Egyptian phone.', lang));
-setBusy(true); const id = "ch-" + Date.now();
+e.preventDefault(); if (busy) return;
+if (!currentCustomer) return showAlert(L('سجل دخولك أولاً لنشر التحدي.', 'Sign in first.', lang));
+if (hasLocalProfanity(stake)) return showAlert(L('ألفاظ غير لائقة.', 'Inappropriate words.', lang));
+setBusy(true);
 try {
-const { error } = await sb.from('challenges').insert({ id, player_name: cName.trim(), phone: cPhone.trim(), whatsapp_phone: currentCustomer?.whatsapp_phone || currentCustomer?.whatsappPhone || cPhone.trim(), game, stake, score: 0, is_boss: false, moderated: false, time: getCairoTimeStr(new Date(), lang), status: 'waiting' });
-if (error) throw error;
+await twixApi('/community/post', { type: 'challenge', game, stake: stake.trim() });
 playNotificationSound('cash'); toast(L('تم نشر التحدي!', 'Challenge posted!', lang));
-} catch { showAlert(L('تعذر نشر التحدي.', 'Failed to post challenge.', lang)); } finally { setBusy(false); }
+} catch (err) { showAlert(err?.message || 'Error'); } finally { setBusy(false); }
 };
 const joinTournament = async (t) => {
-if (!currentCustomer) return showAlert(L('سجل دخولك أولاً للاشتراك في البطولة!', 'Sign in first to join tournament!', lang));
-if (!sb || busy) return;
-const maxP = Number(t.max_players ?? t.maxPlayers ?? 16), appList = t.approved_players || t.approvedPlayers || [], pendList = t.pending_players || t.pendingPlayers || [];
-if (appList.some(p => p.phone === currentCustomer.phone) || pendList.some(p => p.phone === currentCustomer.phone)) return showAlert(L('أنت مسجل بالفعل في هذه البطولة!', 'Already registered!', lang));
-if (appList.length >= maxP) return showAlert(L('⛔ البطولة اكتملت بالكامل!', '⛔ Tournament is full!', lang));
-const fee = Number(t.entry_fee ?? t.entryFee ?? 0), curWal = Number(currentCustomer.wallet_balance ?? currentCustomer.walletBalance ?? 0);
-if (fee > 0 && curWal < fee) return showAlert(L("رصيد محفظتك (" + curWal + "ج) أقل من رسم الاشتراك (" + fee + "ج).", "Wallet balance (" + curWal + ") < Entry fee (" + fee + ").", lang));
-if (fee > 0 && !(await showConfirm(L("سيتم خصم وحجز " + fee + "ج من محفظتك لحين موافقة المدير. متأكد؟", "Hold " + fee + " EGP from wallet pending Admin approval?", lang)))) return;
-setBusy(true); let feeDeducted = false;
+if (!currentCustomer) return showAlert(L('سجل دخولك أولاً للاشتراك في البطولة!', 'Sign in first to join!', lang));
+if (busy) return;
+const fee = Number(t.entry_fee ?? t.entryFee ?? 0);
+if (fee > 0 && !(await showConfirm(L("سيتم خصم وحجز " + fee + "ج من محفظتك لمراجعة المدير. متأكد؟", "Hold " + fee + " EGP from wallet pending Admin approval?", lang)))) return;
+setBusy(true);
 try {
-if (fee > 0) {
-const { error: rpcErr } = await sb.rpc('adjust_customer_booking_resources', { p_phone: currentCustomer.phone, p_wal_delta: -fee, p_ps5_delta: 0, p_ps4_delta: 0, p_reason: "حجز اشتراك بطولة " + t.title, p_add_promo: '', p_date: getCairoDateStr(), p_time: getCairoTimeStr() });
-if (rpcErr) throw new Error(rpcErr.message || L('رصيد غير كافٍ', 'Insufficient wallet', lang));
-feeDeducted = true;
-}
-const { data: latestT } = await sb.from('tournaments').select('pending_players').eq('id', t.id).single();
-const curPend = latestT?.pending_players || pendList;
-const nextPend = [...curPend.filter(x => x.phone !== currentCustomer.phone), { phone: currentCustomer.phone, name: currentCustomer.name, feePaid: fee, requestedAt: new Date().toISOString() }];
-const { error: upErr } = await sb.from('tournaments').update({ pending_players: nextPend }).eq('id', t.id);
-if (upErr) throw upErr;
-playNotificationSound('cash'); toast(L('✓ تم إرسال طلب الاشتراك للمدير!', '✓ Join request sent to Manager!', lang));
-} catch (err) {
-if (feeDeducted) sb.rpc('adjust_customer_booking_resources', { p_phone: currentCustomer.phone, p_wal_delta: fee, p_ps5_delta: 0, p_ps4_delta: 0, p_reason: "استرجاع فشل اشتراك " + t.title, p_add_promo: '', p_date: getCairoDateStr(), p_time: getCairoTimeStr() }).catch(() => {});
-showAlert(err?.message || 'Error');
-} finally { setBusy(false); }
+await twixApi('/tournaments/join', { tournamentId: t.id });
+playNotificationSound('cash'); toast(L('✓ تم إرسال طلب الاشتراك للمدير!', '✓ Sent to Manager!', lang));
+} catch (err) { showAlert(err?.message || 'Error'); } finally { setBusy(false); }
 };
 return (
 <div className="max-w-4xl mx-auto py-6 space-y-5 text-xs">
