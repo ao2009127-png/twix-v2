@@ -17,7 +17,7 @@
 <script>
 window.OneSignalDeferred = window.OneSignalDeferred || [];
 window.OneSignalDeferred.push(async function(OneSignal) {
-try { await OneSignal.init({ appId: "275c2534-4e51-4ff3-9977-07004ddbba92" }); } catch(e){}
+try { await OneSignal.init({ appId: "275c2534-4e51-4ff3-9977-07004ddbba92", serviceWorkerParam: { scope: "/" }, serviceWorkerPath: "OneSignalSDKWorker.js" }); } catch(e){}
 });
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
