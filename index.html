@@ -441,37 +441,9 @@ if (nowMs > startMs + 10 * 60000 && nowMs <= endMs) return 'late_arrival';
 return 'normal';
 }
 async function findAvailableDevicesForSlot(date, time, requestedDevices, allDevices, excludeBookingId = null, preferredIds = null) {
-if (!sb) return { ok: true, assignedIds: [], freeByType: { PS5: 2, PS4: 2 } };
-const startMs = parseCairoSlotMs(date, time), prevDate = getPrevDateStr(date), today = getCairoDateStr();
-const [bRes1, bRes2, sRes] = await Promise.all([sb.from('bookings').select('*').eq('date', date), sb.from('bookings').select('*').eq('date', prevDate), sb.from('sessions').select('*')]);
-const bks1 = bRes1.data || [], bks2 = bRes2.data || [], sess = sRes.data || [];
-const occupiedIds = new Set(), sortedDevs = [...allDevices].sort((a, b) => Number(a.sort_order ?? a.sortOrder ?? 99) - Number(b.sort_order ?? b.sortOrder ?? 99));
-sortedDevs.forEach(d => { if (d.status === 'maintenance') occupiedIds.add(d.id); });
-const reqMaxEnd = startMs + Math.max(...(requestedDevices.length ? requestedDevices : [{ duration: 30 }]).map(x => Number(x.duration || 30))) * 60000;
-const checkDoc = (o) => {
-if (o.id === excludeBookingId || o.is_pack_order || o.isPackOrder || !['confirmed', 'awaiting_admin_approval'].includes(o.status) || (o.timer_status || o.timerStatus) === 'finished') return;
-if (o.status === 'confirmed' && getBookingNoShowState(o, Date.now()) !== 'normal') return;
-const os = o.actual_start_ms || o.actualStartMs || parseCairoSlotMs(o.date, o.time);
-const oe = (o.timer_status || o.timerStatus) === 'paused' ? Date.now() + Number(o.remaining_sec_on_pause || o.remainingSecOnPause || 1800) * 1000 : os + Number(o.duration || 30) * 60000;
-if (os < reqMaxEnd && oe > startMs) {
-if (o.is_party || o.isParty || (o.devices_summary || o.devicesSummary || '').includes('الصالة بالكامل')) sortedDevs.forEach(d => occupiedIds.add(d.id));
-else if (Array.isArray(o.assigned_device_ids || o.assignedDeviceIds) && (o.assigned_device_ids || o.assignedDeviceIds).length) (o.assigned_device_ids || o.assignedDeviceIds).forEach(id => occupiedIds.add(id));
-else {
-const devList = o.booked_devices || o.bookedDevices || [], p5 = devList.filter(x => x.type === 'PS5').length || ((o.devices_summary || '').includes('PS5') ? 1 : 0), p4 = devList.filter(x => x.type === 'PS4').length || ((o.devices_summary || '').includes('PS4') ? 1 : 0);
-sortedDevs.filter(d => d.type === 'PS5' && !occupiedIds.has(d.id)).slice(0, p5).forEach(d => occupiedIds.add(d.id));
-sortedDevs.filter(d => d.type === 'PS4' && !occupiedIds.has(d.id)).slice(0, p4).forEach(d => occupiedIds.add(d.id));
-}
-}
-};
-bks1.forEach(checkDoc); bks2.forEach(checkDoc);
-if (date === today && startMs <= Date.now() + 240 * 60000) sess.forEach(s => { const sEnd = s.target_mins ? (new Date(s.start_time).getTime() + s.target_mins * 60000) : (Date.now() + 180 * 60000); if ((s.device_id || s.deviceId) && sEnd > startMs) occupiedIds.add(s.device_id || s.deviceId); });
-const freeByType = { PS5: sortedDevs.filter(d => d.type === 'PS5' && !occupiedIds.has(d.id)).length, PS4: sortedDevs.filter(d => d.type === 'PS4' && !occupiedIds.has(d.id)).length }, assignedIds = [];
-if (Array.isArray(preferredIds) && preferredIds.length) {
-for (const pid of preferredIds) { const dev = sortedDevs.find(d => d.id === pid && !occupiedIds.has(d.id)); if (!dev) return { ok: false, freeByType, error: "الشاشة (" + (sortedDevs.find(d => d.id === pid)?.name || pid) + ") مشغولة أو محجوزة!" }; occupiedIds.add(dev.id); assignedIds.push(dev.id); }
-return { ok: true, assignedIds, freeByType };
-}
-for (const req of requestedDevices) { const free = (req.preferredDeviceId && sortedDevs.find(d => d.id === req.preferredDeviceId && !occupiedIds.has(d.id))) || sortedDevs.find(d => d.type === req.type && !occupiedIds.has(d.id)); if (!free) return { ok: false, freeByType, error: "جميع أجهزة " + req.type + " محجوزة في هذا التوقيت." }; occupiedIds.add(free.id); assignedIds.push(free.id); }
-return { ok: true, assignedIds, freeByType };
+try {
+return await twixApi('/slots/check', { date, time, requestedDevices, excludeId: excludeBookingId, preferredIds });
+} catch (e) { return { ok: false, freeByType: { PS5: 0, PS4: 0 }, error: e?.message || 'تعذر فحص المواعيد.' }; }
 }
   function getWhatsAppUrl(targetPhone, type, data = {}, lang = 'ar') {
 const num = formatWhatsAppNum(targetPhone); let msg = "";
