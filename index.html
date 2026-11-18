@@ -3081,25 +3081,38 @@ if (!adminShift) return (
 <div className="max-w-sm mx-auto py-16 px-4 space-y-4 text-xs text-center">
 <div className="w-16 h-16 bg-amber-500/10 border-2 border-amber-500/40 rounded-3xl flex items-center justify-center mx-auto text-3xl">🔒</div>
 <h1 className="text-xl font-black text-white">لوحة تحكم {config.loungeName}</h1>
-{pinError && <div className="p-2.5 bg-rose-500/10 border border-rose-500/40 text-rose-300 rounded-xl font-bold">⚠️ الرمز غير صحيح!</div>}
+{pinError && <div className="p-2.5 bg-rose-500/10 border border-rose-500/40 text-rose-300 rounded-xl font-bold text-[11px]">{pinErrMsg || '⚠️ الرمز غير صحيح!'}</div>}
 <form onSubmit={async e => {
   e.preventDefault();
-  const h = await sha256Hex(inputPin.trim());
+  if (!window.crypto?.subtle) {
+    const msg = '⚠️ افتح الموقع من الرابط الرسمي https://twix-lounge.ao5533441100.workers.dev';
+    setPinErrMsg(msg); setPinError(true); return showAlert(msg);
+  }
+  const h = await sha256Hex(normalizeDigits(inputPin).trim());
   try {
-    const res = await twixApi('/auth/admin-login', { pinHash: h });
+    const res = await twixApi('/auth/admin-login', { pinHash: h }, { skipAuth: true });
     setAdminShift(res.role);
     setAdmTok(res.adminToken);
     setAdminSecret(h);
     safeSetStorage('twix_admin_ai_secret', h, sessionStorage);
     osSyncLogin(res.pushAlias);
     setPinError(false);
+    setPinErrMsg('');
     setInputPin('');
     playNotificationSound('cash');
   } catch (err) {
+    const st = err?.status || 0, raw = String(err?.message || '');
+    let msg = '⚠️ خطأ (' + (st || 'اتصال') + '): ' + raw + ' | الرابط: ' + window.location.origin;
+    if (st === 429 || raw === 'LOCKED') msg = '⚠️ تم قفل الدخول مؤقتاً بعد 5 محاولات خاطئة!';
+    else if (st === 401) msg = '⚠️ السيرفر رفض الرمز (401): ' + raw;
+    else if (st === 403 || raw.includes('Failed to fetch')) msg = '⚠️ السيرفر رفض الرابط (' + window.location.origin + ') - افتح https://twix-lounge.ao5533441100.workers.dev';
+    else if (st === 404) msg = '⚠️ مسار /auth/admin-login مش موجود على twixair (404)';
+    else if (st >= 500) msg = '⚠️ خطأ في سيرفر twixair (' + st + '): ' + raw;
+    setPinErrMsg(msg);
     setPinError(true);
     setInputPin('');
     playNotificationSound('alert');
-    showAlert(err?.message === 'LOCKED' ? '⚠️ تم قفل الدخول مؤقتاً بعد 5 محاولات خاطئة!' : '⚠️ الرمز السري غير صحيح!');
+    showAlert(msg);
   }
 }} className="space-y-3">
   <div className="flex gap-2 items-center">
