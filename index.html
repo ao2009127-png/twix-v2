@@ -1028,6 +1028,7 @@ const needPS5 = !bk?.isParty && !bk?.isPackOrder ? (bk?.bookedDevices || []).fil
 const needPS4 = !bk?.isParty && !bk?.isPackOrder ? (bk?.bookedDevices || []).filter(d => d.type === 'PS4').reduce((s, d) => s + Number(d.duration || 30) / 60, 0) : 0;
 const usePS5 = Number(Math.min(availPS5, needPS5).toFixed(2)), usePS4 = Number(Math.min(availPS4, needPS4).toFixed(2));
 const prepaidCanApply = !!(currentCustomer && !bk?.isParty && !bk?.isPackOrder && bk?.bookingType !== 'offer' && (usePS5 > 0 || usePS4 > 0));
+const prepaidExtraDue = prepaidCanApply ? Number(bk?.totalSnacksCost || 0) : 0;
 const walletMap = [{ id: 'vodafone', name: L('فودافون كاش', 'Vodafone Cash', lang), num: config.wallets?.vodafone || config.phone }, { id: 'instapay', name: 'InstaPay', num: config.wallets?.instapay }, { id: 'orange', name: 'Orange Cash', num: config.wallets?.orange }, { id: 'etisalat', name: 'Etisalat Cash', num: config.wallets?.etisalat }, { id: 'wepay', name: 'WE Pay', num: config.wallets?.wepay }].filter(w => (w.num || '').trim());
 const [paymentMethod, setPaymentMethod] = useState(() => (prepaidCanApply) ? 'prepaid_hours' : (bk && customerWallet >= bk.totalCost && bk.totalCost > 0 ? 'wallet_full' : (bk && customerWallet > 0 && customerWallet < bk.totalCost ? 'hybrid' : 'cash_full')));
 const [hybridWalInput, setHybridWalInput] = useState(() => !bk ? 0 : Math.min(customerWallet, Math.max(1, Math.floor(bk.totalCost / 2))));
