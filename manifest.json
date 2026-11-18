@@ -1,13 +1,11 @@
 {
-  "name": "TWIX Gaming Lounge",
-  "short_name": "TWIX",
-  "description": "صالة ألعاب وبلايستيشن VIP وكافيه مدينة الشروق",
+  "name": "TWIX Gaming Lounge | VIP El Shorouk",
+  "short_name": "TWIX VIP",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
   "background_color": "#080808",
-  "theme_color": "#f59e0b",
+  "theme_color": "#080808",
   "dir": "rtl",
   "lang": "ar",
   "icons": [
