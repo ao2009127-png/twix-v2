@@ -2661,13 +2661,14 @@ return (
 <div className="p-3 bg-neutral-950 rounded-2xl border border-purple-500/40 space-y-2">
 <strong className="text-purple-400 block">🔑 تغيير أرقام الشفتات والمالك (دالة الأمان المشفرة):</strong>
 <form onSubmit={async e => {
-e.preventDefault(); if (!sb) return; const fd = e.target, target = fd.tShift.value, op = fd.oP.value.trim(), np = fd.nP.value.trim();
-if (np.length < 4) return showAlert('الرقم الجديد لا يقل عن 4 أرقام.');
-const oldHash = await sha256Hex(op), newHash = await sha256Hex(np);
-const { data: ok } = await sb.rpc('update_admin_pin', { p_old_hash: oldHash, p_target: target, p_new_hash: newHash });
-if (!ok) return showAlert('⚠️ رمز المالك أو الرمز القديم غير صحيح!');
-fd.reset(); playNotificationSound('cash'); toast('✓ تم تشفير وحفظ الرمز الجديد بنجاح!');
-}} className="grid grid-cols-1 sm:grid-cols-4 gap-1.5"><select name="tShift" className="bg-neutral-900 p-1.5 rounded text-amber-300 font-bold"><option value="shift_1">شِفت 1</option><option value="shift_2">شِفت 2</option><option value="master">رمز المالك</option></select><input required type="password" inputMode="numeric" name="oP" placeholder="الرمز الحالي" className="bg-neutral-900 p-1.5 rounded text-white text-center font-mono" /><input required type="password" inputMode="numeric" name="nP" placeholder="الجديد (4+)" className="bg-neutral-900 p-1.5 rounded text-emerald-400 text-center font-mono" /><button className="py-1.5 bg-purple-600 text-white font-black rounded-lg text-[10px]">تشفير وحفظ 🔒</button></form>
+  e.preventDefault(); const fd = e.target, target = fd.tShift.value, op = fd.oP.value.trim(), np = fd.nP.value.trim();
+  if (np.length < 4) return showAlert('الرقم الجديد لا يقل عن 4 أرقام.');
+  const oldHash = await sha256Hex(op), newHash = await sha256Hex(np);
+  const res = await twixApi('/admin', { action: 'pin_update', oldHash, target, newHash }, { adminSecret });
+  if (!res?.ok) return showAlert('⚠️ رمز المالك أو الرمز القديم غير صحيح!');
+  fd.reset(); playNotificationSound('cash'); toast('✓ تم تشفير وحفظ الرمز الجديد بنجاح!');
+}} className="grid grid-cols-1 sm:grid-cols-4 gap-1.5">
+<select name="tShift" className="bg-neutral-900 p-1.5 rounded text-amber-300 font-bold"><option value="shift_1">شِفت 1</option><option value="shift_2">شِفت 2</option><option value="master">رمز المالك</option></select><input required type="password" inputMode="numeric" name="oP" placeholder="الرمز الحالي" className="bg-neutral-900 p-1.5 rounded text-white text-center font-mono" /><input required type="password" inputMode="numeric" name="nP" placeholder="الجديد (4+)" className="bg-neutral-900 p-1.5 rounded text-emerald-400 text-center font-mono" /><button className="py-1.5 bg-purple-600 text-white font-black rounded-lg text-[10px]">تشفير وحفظ 🔒</button></form>
 </div>
 )}
 </div>
