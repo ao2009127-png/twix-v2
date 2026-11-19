@@ -1683,15 +1683,16 @@ return (
 </div>
 );
   }
-  function SquadHubPage({ currentCustomer, snacksMenu, custSettings = {}, config = DEFAULT_CONFIG, lang = 'ar' }) {
-const { showAlert, showDoubleConfirm } = useTwixUI();
+  function SquadHubPage({ currentCustomer, snacksMenu, setMySquadsList = null, custSettings = {}, config = DEFAULT_CONFIG, lang = 'ar' }) {
+const { showAlert, showConfirm, showDoubleConfirm } = useTwixUI();
 const normCode = (raw) => String(raw || '').trim().toUpperCase();
 const [hubTab, setHubTab] = useState('chat'), [activeCode, setActiveCode] = useState(() => normCode(localStorage.getItem('twix_active_squad') || ''));
 const [codeInput, setCodeInput] = useState(''), [pinInput, setPinInput] = useState(''), [showMembers, setShowMembers] = useState(false);
 const [mySquads, setMySquads] = useState([]), [mutedSquads, setMutedSquads] = useState(() => safeJSONParse('twix_muted_squads', {}));
 const [squadData, setSquadData] = useState(null), [myRole, setMyRole] = useState('member'), [serverMsgs, setServerMsgs] = useState([]), [callState, setCallState] = useState(null);
 const [needPin, setNeedPin] = useState(false), [pendAppr, setPendAppr] = useState(false), [hasMore, setHasMore] = useState(false), [peerPre, setPeerPre] = useState(null);
-const lastWinnerRef = useRef(''), splitTimer = useRef(null), invTokRef = useRef('');
+const lastWinnerRef = useRef(''), splitTimer = useRef(null), invTokRef = useRef(''), loadedCodeRef = useRef('');
+const exitRoom = () => { try { localStorage.removeItem('twix_active_squad'); } catch {} loadedCodeRef.current = ''; setServerMsgs([]); setSquadData(null); setNeedPin(false); setPendAppr(false); setActiveCode(''); };
 useEffect(() => { const p = safeJSONParse('twix_pending_squad', null, sessionStorage); if (p?.code) { invTokRef.current = p.inviteToken || ''; setActiveCode(normCode(p.code)); try { sessionStorage.removeItem('twix_pending_squad'); } catch {} } }, []);
 useEffect(() => { if (currentCustomer) twixApi('/squad', { action: 'list' }).then(d => setMySquads(d.squads || [])).catch(() => {}); }, [currentCustomer?.phone, activeCode]);
 const loadRoom = async (codeTry = activeCode, pinTry = '') => {
