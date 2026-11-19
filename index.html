@@ -3196,45 +3196,25 @@ const settleMatchAndReward = async (m, sA, sB) => {
   loadAdmin(); playNotificationSound('cash'); return w;
 };
 const openShiftClock = async (sh) => {
-if (!sb || (sh !== 'shift_1' && sh !== 'shift_2')) return;
-const { data: row } = await sb.from('site_settings').select('data').eq('key', 'shift_logs').maybeSingle();
-const cur = row?.data || { activeShifts: {}, history: [] };
-if (cur.activeShifts?.[sh]) { setShiftLogs(cur); return; }
-const entry = { id: 'sh-' + Date.now(), shift: sh, date: getCairoDateStr(), openedAtMs: Date.now(), openedTime: getCairoTimeStr() };
-const next = { activeShifts: { ...(cur.activeShifts || {}), [sh]: entry }, history: cur.history || [] };
-await sb.from('site_settings').upsert({ key: 'shift_logs', data: next, updated_at: new Date().toISOString() });
-setShiftLogs(next); logSystemEvent(sh, 'OPEN_SHIFT', 'فتح الشفت ' + entry.openedTime);
+  if (sh !== 'shift_1' && sh !== 'shift_2') return;
+  if (shiftLogs.activeShifts?.[sh]) return;
+  const entry = { id: 'sh-' + Date.now(), shift: sh, date: getCairoDateStr(), openedAtMs: Date.now(), openedTime: getCairoTimeStr() };
+  const next = { activeShifts: { ...(shiftLogs.activeShifts || {}), [sh]: entry }, history: shiftLogs.history || [] };
+  await twixApi('/admin', { action: 'crud', table: 'site_settings', op: 'upsert', data: { key: 'shift_logs', data: next, updated_at: new Date().toISOString() } }, { adminSecret });
+  setShiftLogs(next);
 };
 const closeShiftClock = async (sh, extra = {}) => {
-if (!sb || (sh !== 'shift_1' && sh !== 'shift_2')) return;
-const { data: row } = await sb.from('site_settings').select('data').eq('key', 'shift_logs').maybeSingle();
-const cur = row?.data || { activeShifts: {}, history: [] }, act = cur.activeShifts?.[sh];
-if (!act) return;
-const closedAtMs = Date.now(), durationMins = Math.max(1, Math.round((closedAtMs - Number(act.openedAtMs || closedAtMs)) / 60000));
-const cs = completedSales.filter(s => (s.shift_id || 'shift_1') === sh && s.date >= act.date && s.date <= todayStr);
-const shRev = cs.reduce((a, s) => a + Number(s.total_cost || 0), 0), shExp = expenses.filter(e => (e.shift_id || 'shift_1') === sh && e.date >= act.date && e.date <= todayStr).reduce((a, e) => a + Number(e.amount || 0), 0);
-const rec = { ...act, closedAtMs, closedTime: getCairoTimeStr(), durationMins, inStoreRev: shRev, totExp: shExp, closedBy: adminShift || sh, ...extra };
-const nextAct = { ...(cur.activeShifts || {}) }; delete nextAct[sh];
-const next = { activeShifts: nextAct, history: [rec, ...(cur.history || [])].slice(0, 120) };
-await sb.from('site_settings').upsert({ key: 'shift_logs', data: next, updated_at: new Date().toISOString() });
-setShiftLogs(next); logSystemEvent(adminShift || sh, 'CLOSE_SHIFT', sh + ' (' + Math.floor(durationMins / 60) + 'س ' + (durationMins % 60) + 'د)');
+  const { logoutAfter = false, ...audit } = extra || {};
+  const r = await twixApi('/admin', { action: 'shift_close', shift: sh, audit }, { adminSecret });
+  loadAdmin();
+  if (r?.report) setZReport({ ...r.report, logoutAfter });
+  else if (logoutAfter) { setAdminShift(null); setAdmTok(''); setAdminSecret(''); }
 };
 const toggleAllScreensFreeze = async () => {
-if (!sb) return; const nowMs = Date.now(), target = !screensFrozen;
-try {
-if (target) {
-for (const s of sessions) { if (!s.is_paused && !s.isPaused) await sb.from('sessions').update({ is_paused: true, paused_at_ms: nowMs }).eq('id', s.id); }
-for (const b of allBookings) { const ti = getBookingTimerInfo(b, nowMs); if (b.status === 'confirmed' && !(b.is_pack_order || b.isPackOrder) && ti.state === 'running') await sb.from('bookings').update({ timer_status: 'paused', remaining_sec_on_pause: ti.remainingSec }).eq('id', b.id); }
-} else {
-for (const s of sessions) { if (s.is_paused || s.isPaused) { const addSec = (s.paused_at_ms || s.pausedAtMs) ? Math.max(0, Math.floor((nowMs - (s.paused_at_ms || s.pausedAtMs)) / 1000)) : 0; const curSeg = s.segment_anchor_ms || s.segmentAnchorMs; await sb.from('sessions').update({ is_paused: false, paused_at_ms: null, paused_total_sec: curSeg ? 0 : (Number(s.paused_total_sec || 0) + addSec), segment_anchor_ms: curSeg ? (Number(curSeg) + addSec * 1000) : null }).eq('id', s.id); } }
-for (const b of allBookings) { if (b.status === 'confirmed' && (b.timer_status || b.timerStatus) === 'paused') await sb.from('bookings').update({ timer_status: 'running', timer_anchor_ms: nowMs, remaining_sec_at_anchor: Number(b.remaining_sec_on_pause ?? Number(b.duration || 30) * 60) }).eq('id', b.id); }
-}
-const { data: cur } = await sb.from('site_settings').select('data').eq('key', 'runtime').maybeSingle();
-await sb.from('site_settings').upsert({ key: 'runtime', data: { ...(cur?.data || {}), globalFrozen, openingFloats, screensFrozen: target }, updated_at: new Date().toISOString() });
-logSystemEvent(adminShift, target ? 'FREEZE_ALL_SCREENS' : 'RESUME_ALL_SCREENS', target ? 'تجميد كل الشاشات' : 'استئناف كل الشاشات');
-playNotificationSound(target ? 'alert' : 'cash'); toast(target ? '❄️ تم تجميد وقت جميع الشاشات الشغالة!' : '▶️ تم استئناف وقت جميع الشاشات!');
-} catch (e) { showAlert(e?.message || 'تعذر تنفيذ تجميد الشاشات'); }
-};    
+  const r = await twixApi('/admin', { action: 'toggle_screens_freeze' }, { adminSecret });
+  loadAdmin(); playNotificationSound(r?.screensFrozen ? 'alert' : 'cash');
+  toast(r?.screensFrozen ? '❄️ تم تجميد وقت جميع الشاشات!' : '▶️ تم استئناف وقت جميع الشاشات!');
+};
 const buildSmartAdminContext = async (qTxt, chatPh = '', roleOverride = adminShift) => {
 const effM = (roleOverride || adminShift) === 'master';
 let chatLogs = []; if (chatPh) { try { const dc = await twixApi('/admin', { action: 'direct_chat_get', phone: chatPh }, { adminSecret }); (dc?.msgs || []).slice(-15).forEach(d => chatLogs.push({ sender: d.sender_role, text: d.text, time: d.time })); } catch {} }
