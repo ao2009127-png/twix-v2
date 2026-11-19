@@ -3470,7 +3470,7 @@ const [myNotifications, setMyNotifications] = useState([]), [myWaitlist, setMyWa
 const [publicTicketCard, setPublicTicketCard] = useState(null), [customQRModal, setCustomQRModal] = useState(null);
 const [accountInitTab, setAccountInitTab] = useState('bookings'), [custChatDraft, setCustChatDraft] = useState('');
 const [mySquadsList, setMySquadsList] = useState(() => safeJSONParse('twix_my_squads_list', [])), [squadUnreadMap, setSquadUnreadMap] = useState({});
-const lang = custSettings.lang === 'en' ? 'en' : 'ar', alertRef = useRef({}), wasLoggedRef = useRef(!!currentCustomer);
+const lang = custSettings.lang === 'en' ? 'en' : 'ar', alertRef = useRef({}), wasLoggedRef = useRef(!!currentCustomer), refreshPublicRef = useRef(() => {});
 useEffect(() => {
 safeSetStorage('twix_cust_settings', custSettings); safeSetStorage('twix_mute_sound', custSettings.soundEnabled === false ? '1' : '0');
 document.documentElement.dir = lang === 'en' ? 'ltr' : 'rtl'; document.documentElement.lang = lang;
