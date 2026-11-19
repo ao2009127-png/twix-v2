@@ -2601,19 +2601,19 @@ return (
 </form>
 );
  }
-  function AdminDevicesAndSnacksPanel({ pricing, devices, snacksMenu, config, isMaster, todayStr, activeShiftKey, allCustomers, allBookings, completedSales, expenses, debts }) {
-const { showAlert, showConfirm, showPrompt, toast } = useTwixUI();
-const [rsId, setRsId] = useState(snacksMenu[0]?.id || ''), [rsQty, setRsQty] = useState(24), [rsTotal, setRsTotal] = useState(300);
-const [newGameKey, setNewGameKey] = useState(''), [newGameTitle, setNewGameTitle] = useState(''), [newBtn, setNewBtn] = useState(''), [newDesc, setNewDesc] = useState('');
-const sortedDevs = [...devices].sort((a, b) => Number(a.sort_order ?? a.sortOrder ?? 99) - Number(b.sort_order ?? b.sortOrder ?? 99));
-const doRestock = async (e) => {
-e.preventDefault(); if (!sb) return; const sn = snacksMenu.find(x => x.id === rsId); if (!sn || rsQty <= 0) return;
-await atomicAdjustSnackStock({ [sn.id]: Number(rsQty) });
-const unitCost = Math.round((Number(rsTotal) / Number(rsQty)) * 10) / 10;
-await sb.from('snacks').update({ cost_price: unitCost }).eq('id', sn.id);
-if (Number(rsTotal) > 0) { const eid = "exp-" + Date.now(); await sb.from('expenses').insert({ id: eid, title: "توريد بضاعة: " + sn.name + " (×" + rsQty + ")", amount: Number(rsTotal), shift_id: activeShiftKey, date: todayStr }); }
-playNotificationSound('cash'); toast("✓ تم توريد +" + rsQty + " وخصم المصروف!");
-};
+  function AdminDevicesAndSnacksPanel({ pricing, devices, snacksMenu, config, isMaster, adminSecret, onRefresh, todayStr, activeShiftKey, allCustomers, allBookings, completedSales, expenses, debts }) {
+  const { showAlert, showConfirm, showPrompt, toast } = useTwixUI();
+  const [rsId, setRsId] = useState(snacksMenu[0]?.id || ''), [rsQty, setRsQty] = useState(24), [rsTotal, setRsTotal] = useState(300);
+  const [newGameKey, setNewGameKey] = useState(''), [newGameTitle, setNewGameTitle] = useState(''), [newBtn, setNewBtn] = useState(''), [newDesc, setNewDesc] = useState('');
+  const sortedDevs = [...devices].sort((a, b) => Number(a.sort_order ?? a.sortOrder ?? 99) - Number(b.sort_order ?? b.sortOrder ?? 99));
+  const crud = (table, op, pl = {}) => twixApi('/admin', { action: 'crud', table, op, ...pl }, { adminSecret }).then(r => { onRefresh?.(); return r; });
+  const doRestock = async (e) => {
+    e.preventDefault(); const sn = snacksMenu.find(x => x.id === rsId); if (!sn || Number(rsQty) <= 0) return;
+    const unitCost = Math.round((Number(rsTotal) / Number(rsQty)) * 10) / 10;
+    await crud('snacks', 'update', { query: 'id=eq.' + encodeURIComponent(sn.id), data: { stock: Number(sn.stock || 0) + Number(rsQty), cost_price: unitCost } });
+    if (Number(rsTotal) > 0) await crud('expenses', 'insert', { data: { id: "exp-" + Date.now(), title: "توريد بضاعة: " + sn.name + " (×" + rsQty + ")", amount: Number(rsTotal), shift_id: activeShiftKey, date: todayStr } });
+    playNotificationSound('cash'); toast("✓ تم توريد +" + rsQty + " وخصم المصروف!");
+  };
 const exportFullBackup = () => {
 const dump = { exportedAt: new Date().toISOString(), config, pricing, devices, snacksMenu, customersCount: allCustomers.length, customers: allCustomers, bookings: allBookings, sales: completedSales, expenses, debts };
 const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(dump, null, 2)], { type: 'application/json' })); a.download = "TWIX-Backup-" + todayStr + ".json"; a.click(); toast('💾 تم تحميل النسخة الاحتياطية!');
