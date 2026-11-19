@@ -3138,33 +3138,31 @@ if (tM && elS >= tM * 60 && !alarmedRef.current[s.id]) { alarmedRef.current[s.id
 });
 }, [now, allBookings, inLoungeRequests, walletRequests, directChats, sessions, adminShift]);
 useEffect(() => {
-if (!adminShift || !aiPilotMode || !sb) return;
-const t = setTimeout(async () => {
-for (const c of allCustomers) {
-if (c.status === 'pending_approval' && !modRef.current['acc_' + c.phone]) {
-modRef.current['acc_' + c.phone] = true;
-if (validateEgyptianPhone(c.phone) && (c.name || '').trim().split(/\s+/).length >= 2 && (c.avatar_url || c.avatarUrl) && !hasLocalProfanity(c.name)) {
-await sb.from('customers').update({ status: 'active' }).eq('phone', c.phone);
-await pushCustomerMeta(c.phone, { notifTitle: '✅ تم تفعيل حسابك!', notifBody: 'أهلاً بك في ' + config.loungeName });
-logSystemEvent('رقابة AI', 'APPROVE_ACCOUNT', c.phone + ' (تفعيل بدون ماديات أو ميلاد)');
-}
-}
-}
-if (!adminSecret) return;
-for (const rv of reviews.filter(x => !x.moderated && !modRef.current['rev_' + x.id]).slice(0, 3)) {
-modRef.current['rev_' + rv.id] = true;
-const r = await fetch(AI_WORKER_URL + '/moderate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ adminSecret, text: rv.comment }) }).then(x => x.json()).catch(() => ({ safe: true }));
-if (r && r.safe === false) { await sb.from('reviews').delete().eq('id', rv.id); logSystemEvent('رقابة AI', 'DEL_UNSAFE_REV', rv.author); }
-else await sb.from('reviews').update({ moderated: true }).eq('id', rv.id);
-}
-for (const m of memories.filter(x => !x.moderated && !modRef.current['mem_' + x.id]).slice(0, 2)) {
-modRef.current['mem_' + m.id] = true;
-const r = await fetch(AI_WORKER_URL + '/moderate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ adminSecret, text: m.caption }) }).then(x => x.json()).catch(() => ({ safe: true }));
-if (r && r.safe === false) { await sb.from('memories').delete().eq('id', m.id); logSystemEvent('رقابة AI', 'DEL_UNSAFE_MEM', m.author); }
-else await sb.from('memories').update({ moderated: true }).eq('id', m.id);
-}
-}, 1500);
-return () => clearTimeout(t);
+  if (!adminShift || !aiPilotMode) return;
+  const t = setTimeout(async () => {
+    for (const c of allCustomers) {
+      if (c.status === 'pending_approval' && !modRef.current['acc_' + c.phone]) {
+        modRef.current['acc_' + c.phone] = true;
+        if (validateEgyptianPhone(c.phone) && (c.name || '').trim().split(/\s+/).length >= 2 && (c.avatar_url || c.avatarUrl) && !hasLocalProfanity(c.name)) {
+          await twixApi('/admin', { action: 'cust_approve', phone: c.phone }, { adminSecret }).catch(() => {});
+        }
+      }
+    }
+    if (!adminSecret) return;
+    for (const rv of reviews.filter(x => !x.moderated && !modRef.current['rev_' + x.id]).slice(0, 3)) {
+      modRef.current['rev_' + rv.id] = true;
+      const r = await fetch(AI_WORKER_URL + '/moderate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ adminSecret, text: rv.comment }) }).then(x => x.json()).catch(() => ({ safe: true }));
+      if (r && r.safe === false) await twixApi('/admin', { action: 'crud', table: 'reviews', op: 'delete', query: 'id=eq.' + encodeURIComponent(rv.id) }, { adminSecret }).catch(() => {});
+      else await twixApi('/admin', { action: 'crud', table: 'reviews', op: 'update', query: 'id=eq.' + encodeURIComponent(rv.id), data: { moderated: true } }, { adminSecret }).catch(() => {});
+    }
+    for (const m of memories.filter(x => !x.moderated && !modRef.current['mem_' + x.id]).slice(0, 2)) {
+      modRef.current['mem_' + m.id] = true;
+      const r = await fetch(AI_WORKER_URL + '/moderate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ adminSecret, text: m.caption }) }).then(x => x.json()).catch(() => ({ safe: true }));
+      if (r && r.safe === false) await twixApi('/admin', { action: 'crud', table: 'memories', op: 'delete', query: 'id=eq.' + encodeURIComponent(m.id) }, { adminSecret }).catch(() => {});
+      else await twixApi('/admin', { action: 'crud', table: 'memories', op: 'update', query: 'id=eq.' + encodeURIComponent(m.id), data: { moderated: true } }, { adminSecret }).catch(() => {});
+    }
+  }, 1500);
+  return () => clearTimeout(t);
 }, [adminShift, aiPilotMode, allCustomers, memories, reviews, adminSecret]);
 const handlers = createAdminHandlers({ adminShift, activeShiftKey, todayStr, config, pricing, devices, now });
 const openLazyMedia = async (val, phone = '') => { if (!val && !phone) return; setViewDoc(val ? { type: 'path', path: val, phone } : { type: 'idCard', idCardPhone: phone }); };
