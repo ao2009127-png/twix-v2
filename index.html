@@ -2155,54 +2155,77 @@ playNotificationSound('cash'); return r;
 };
 return { updateCustomerPhoneAndMigrate, confirmBooking, rejectBooking, controlTimer, approveGift };
   }
-  function AdminQRScannerModal({ allBookings, confirmBooking, onClose, lang }) {
+  function AdminQRScannerModal({ allBookings, confirmBooking, todayStr, onClose, lang }) {
 const { showAlert, toast } = useTwixUI();
-const [facing, setFacing] = useState('environment'), [camErr, setCamErr] = useState(''), [manualCode, setManualCode] = useState('');
-const videoRef = useRef(null), canvasRef = useRef(null), streamRef = useRef(null), rafRef = useRef(null), lockedRef = useRef(false);
-const stopCam = () => { cancelAnimationFrame(rafRef.current); try { streamRef.current?.getTracks().forEach(t => t.stop()); } catch {} streamRef.current = null; };
-const handleDecoded = async (raw) => {
+const [facing, setFacing] = useState('environment'), [torch, setTorch] = useState(false), [canTorch, setCanTorch] = useState(false);
+const [camErr, setCamErr] = useState(''), [manualCode, setManualCode] = useState(''), [matchedBk, setMatchedBk] = useState(null), [busy, setBusy] = useState(false);
+const videoRef = useRef(null), canvasRef = useRef(null), streamRef = useRef(null), timerRef = useRef(null), lockedRef = useRef(false);
+const stopCam = () => { clearTimeout(timerRef.current); try { streamRef.current?.getTracks().forEach(t => t.stop()); } catch {} streamRef.current = null; };
+const extractRef = (raw) => {
+const s = String(raw || '').trim();
+try { if (s.startsWith('http')) { const tk = new URL(s).searchParams.get('ticket'); if (tk) return tk.toUpperCase(); } } catch {}
+if (s.startsWith('TWIX-BK:')) return s.split(':').pop().toUpperCase();
+const m = s.match(/TX-[A-Z0-9-]+/i); return (m ? m[0] : s).toUpperCase();
+};
+const handleDecoded = (raw) => {
 if (!raw || lockedRef.current) return;
-const code = String(raw).trim(), found = allBookings.find(b => b.ref === code || b.id === code || code.includes(b.ref) || code.includes(b.id));
-if (!found) return toast(L('كود غير مطابق لحجز مسجل: ', 'No matching booking: ', lang) + code.slice(0, 24), 'err');
-lockedRef.current = true; stopCam(); playNotificationSound('cash');
-try { const r = await confirmBooking(found, { checkInNow: true }); showAlert(r.msg, L('تفعيل QR ✅', 'QR Check-In ✅', lang)); onClose(); }
-catch (e) { lockedRef.current = false; showAlert(e?.message || 'Error'); }
+const refKey = extractRef(raw), found = allBookings.find(b => (b.ref || '').toUpperCase() === refKey || (b.id || '').toUpperCase() === refKey);
+if (!found) return toast(L('كود غير مطابق لأي حجز: ', 'No matching booking: ', lang) + refKey.slice(0, 20), 'err');
+lockedRef.current = true; stopCam(); playNotificationSound('cash'); setMatchedBk(found);
 };
 useEffect(() => {
-let alive = true, wl = null; reqWakeLock().then(w => wl = w);
+if (matchedBk) return;
+let alive = true, wl = null; reqWakeLock().then(w => wl = w); lockedRef.current = false;
 (async () => {
-stopCam(); setCamErr('');
-if (!navigator.mediaDevices?.getUserMedia) return setCamErr(L('المتصفح لا يدعم تشغيل الكاميرا هنا.', 'Camera unsupported.', lang));
+stopCam(); setCamErr(''); setTorch(false);
+if (!navigator.mediaDevices?.getUserMedia) return setCamErr(L('المتصفح لا يدعم الكاميرا.', 'Camera unsupported.', lang));
 try {
-const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing } });
+const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 } } });
 if (!alive) { stream.getTracks().forEach(t => t.stop()); return; }
-streamRef.current = stream; const v = videoRef.current; if (!v) return; v.srcObject = stream; await v.play();
+streamRef.current = stream; const tr = stream.getVideoTracks()[0]; setCanTorch(!!tr?.getCapabilities?.()?.torch);
+const v = videoRef.current; if (!v) return; v.srcObject = stream; await v.play();
 const detector = ('BarcodeDetector' in window) ? new window.BarcodeDetector({ formats: ['qr_code'] }) : null;
 const tick = async () => {
 if (!alive || lockedRef.current) return;
 if (v.readyState >= 2) {
-if (detector) {
-try { const bcs = await detector.detect(v); if (bcs?.[0]?.rawValue) { handleDecoded(bcs[0].rawValue); return; } } catch {}
-} else if (canvasRef.current && window.jsQR) {
-const c = canvasRef.current; c.width = v.videoWidth || 320; c.height = v.videoHeight || 240;
-const ctx = c.getContext('2d'); ctx.drawImage(v, 0, 0, c.width, c.height);
-const img = ctx.getImageData(0, 0, c.width, c.height), hit = window.jsQR(img.data, img.width, img.height);
+if (detector) { try { const bcs = await detector.detect(v); if (bcs?.[0]?.rawValue) { handleDecoded(bcs[0].rawValue); return; } } catch {} }
+if (canvasRef.current && window.jsQR) {
+const c = canvasRef.current, w = Math.min(640, v.videoWidth || 480), h = Math.round(w * ((v.videoHeight || 360) / (v.videoWidth || 480)));
+c.width = w; c.height = h; const ctx = c.getContext('2d', { willReadFrequently: true }); ctx.drawImage(v, 0, 0, w, h);
+const img = ctx.getImageData(0, 0, w, h), hit = window.jsQR(img.data, w, h, { inversionAttempts: 'attemptBoth' });
 if (hit?.data) { handleDecoded(hit.data); return; }
 }
 }
-rafRef.current = requestAnimationFrame(tick);
+timerRef.current = setTimeout(tick, 140);
 };
-rafRef.current = requestAnimationFrame(tick);
+tick();
 } catch { setCamErr(L('اسمح للمتصفح بإذن الكاميرا 🔒', 'Allow camera permission 🔒', lang)); }
 })();
 return () => { alive = false; stopCam(); wl?.release?.().catch(() => {}); };
-}, [facing]);
+}, [facing, matchedBk]);
+const toggleTorch = async () => { const tr = streamRef.current?.getVideoTracks()?.[0]; if (!tr) return; try { await tr.applyConstraints({ advanced: [{ torch: !torch }] }); setTorch(!torch); } catch {} };
+const activateMatched = async () => {
+if (!matchedBk || busy) return; setBusy(true);
+try { const r = await confirmBooking(matchedBk, { checkInNow: true }); showAlert(r.msg, L('تم التفعيل ✅', 'Checked In ✅', lang)); onClose(); }
+catch (e) { showAlert(e?.message || 'Error'); } finally { setBusy(false); }
+};
+const isBad = matchedBk && ['rejected', 'cancelled_auto', 'cancelled_emergency'].includes(matchedBk.status);
+const isDone = matchedBk && (matchedBk.checked_in || matchedBk.timer_status === 'finished');
 return (
 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4 text-xs"><div className="bg-neutral-900 border-2 border-purple-500 rounded-3xl p-5 max-w-sm w-full space-y-3 text-center">
-<div className="flex justify-between items-center"><strong className="text-purple-300 text-sm">📷 {L('سكانر تفعيل الحجز السريع', 'Fast QR Scanner', lang)}</strong><button onClick={() => { stopCam(); onClose(); }}>✕</button></div>
-<div className="relative w-64 h-64 mx-auto rounded-2xl overflow-hidden bg-black border-2 border-dashed border-purple-500/50 flex items-center justify-center"><video ref={videoRef} autoPlay playsInline muted className="w-full h-full object-cover" /><canvas ref={canvasRef} className="hidden" /><div className="absolute inset-0 pointer-events-none border-2 border-amber-400/80 m-6 rounded-2xl animate-pulse" />{camErr && <p className="absolute inset-x-3 bg-black/90 p-2 rounded-xl text-[10px] text-rose-300 font-bold">{camErr}</p>}</div>
-<div className="flex justify-center gap-2"><button type="button" onClick={() => setFacing(f => f === 'environment' ? 'user' : 'environment')} className="px-3 py-1.5 bg-neutral-800 text-cyan-300 rounded-xl font-bold text-[10px]">🔄 {L('قلب الكاميرا', 'Flip Cam', lang)}</button></div>
-<form onSubmit={e => { e.preventDefault(); handleDecoded(manualCode); }} className="flex gap-1.5"><input value={manualCode} onChange={e => setManualCode(e.target.value)} placeholder="أو اكتب كود TX- يدوياً..." className="flex-1 bg-neutral-950 border border-neutral-800 p-2 rounded-xl text-white font-mono uppercase" /><button className="px-3 bg-purple-600 text-white font-black rounded-xl">تفعيل</button></form>
+<div className="flex justify-between items-center"><strong className="text-purple-300 text-sm">📷 {L('ماسح تفعيل الحجوزات', 'Booking QR Scanner', lang)}</strong><button onClick={() => { stopCam(); onClose(); }}>✕</button></div>
+{matchedBk ? (
+<div className="p-3.5 bg-neutral-950 rounded-2xl border border-amber-500/40 space-y-2 text-right">
+<div className="flex justify-between items-center"><strong className="text-amber-400 font-mono text-base">{matchedBk.ref}</strong><span className="px-2 py-0.5 bg-neutral-900 rounded text-[10px] font-bold text-cyan-300">{trStatus(matchedBk.status, 'ar')}</span></div>
+<div className="text-white font-bold">👤 {matchedBk.customer_name} <span className="font-mono text-neutral-400">({matchedBk.phone})</span></div>
+<div className="text-neutral-300 text-[11px]">🎮 {matchedBk.devices_summary} | 📅 {matchedBk.date} ({formatTime12(matchedBk.time, 'ar')})</div>
+{todayStr && matchedBk.date !== todayStr && <div className="p-2 bg-amber-500/20 border border-amber-500 rounded-xl text-amber-200 font-bold">⚠️ تنبيه: هذا الحجز بتاريخ {matchedBk.date} وليس اليوم ({todayStr})!</div>}
+{isBad ? <div className="p-2 bg-rose-600/25 border border-rose-500 rounded-xl text-rose-200 font-black">🚫 حجز ملغي/مرفوض — ممنوع تفعيله!</div> : isDone ? <div className="p-2 bg-emerald-500/20 rounded-xl text-emerald-300 font-black">✅ هذا الحجز مُفعّل/منتهي بالفعل!</div> : <button disabled={busy} onClick={activateMatched} className="w-full py-2.5 bg-emerald-500 text-black font-black rounded-xl">{busy ? '⏳...' : '✅ تأكيد وتفعيل الحجز الآن'}</button>}
+<button onClick={() => setMatchedBk(null)} className="w-full py-2 bg-neutral-800 text-white rounded-xl font-bold">📷 مسح كود آخر</button>
+</div>
+) : (<><div className="relative w-64 h-64 mx-auto rounded-2xl overflow-hidden bg-black border-2 border-dashed border-purple-500/50 flex items-center justify-center"><video ref={videoRef} autoPlay playsInline muted className="w-full h-full object-cover" /><canvas ref={canvasRef} className="hidden" /><div className="absolute inset-0 pointer-events-none border-2 border-amber-400/80 m-6 rounded-2xl animate-pulse" />{camErr && <p className="absolute inset-x-3 bg-black/90 p-2 rounded-xl text-[10px] text-rose-300 font-bold">{camErr}</p>}</div>
+<div className="flex justify-center gap-2"><button type="button" onClick={() => setFacing(f => f === 'environment' ? 'user' : 'environment')} className="px-3 py-1.5 bg-neutral-800 text-cyan-300 rounded-xl font-bold text-[10px]">🔄 {L('قلب الكاميرا', 'Flip Cam', lang)}</button>{canTorch && <button type="button" onClick={toggleTorch} className={"px-3 py-1.5 rounded-xl font-bold text-[10px] " + (torch ? 'bg-amber-500 text-black' : 'bg-neutral-800 text-amber-300')}>🔦 {torch ? 'إطفاء الفلاش' : 'تشغيل الفلاش'}</button>}</div>
+<form onSubmit={e => { e.preventDefault(); handleDecoded(manualCode); }} className="flex gap-1.5"><input value={manualCode} onChange={e => setManualCode(e.target.value)} placeholder="أو اكتب كود TX- يدوياً..." className="flex-1 bg-neutral-950 border border-neutral-800 p-2 rounded-xl text-white font-mono uppercase" /><button className="px-3 bg-purple-600 text-white font-black rounded-xl">فحص</button></form></>)}
 </div></div>
 );
   }
