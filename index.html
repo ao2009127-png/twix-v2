@@ -2354,7 +2354,7 @@ const hNum = Math.abs(Number(hrsAmt || 0)), hrsDelta = isMaster ? (hrsOp === 'de
 const upd = { name: f.dName.value.trim(), whatsapp_phone: validateEgyptianPhone(newWa) ? newWa : (cust.whatsapp_phone || cust.phone), fav_game: f.dFavG.value.trim(), fav_drink: f.dFavD.value.trim(), trust_note: f.dAdminN.value.trim(), birth_date: f.dBirth.value, birth_verified: !!f.dBV.checked };
 if (isMaster) upd.status = f.dStat.value;
 try {
-const pl = { action: 'dossier_edit', phone: cust.phone, upd, walDelta, hrsDelta, hrsDev, reason: walReason.trim() };
+const pl = { action: 'dossier_edit', phone: cust.phone, upd, walDelta, hrsDelta, hrsDev, reason: walReason.trim(), deductDrawer: walDelta < 0 && deductDrawer };
 if (isMaster && newPh && newPh !== cust.phone) pl.newPhone = newPh;
 if (isMaster && pass.length >= 4) pl.passHash = await sha256Hex(pass);
 await twixApi('/admin', pl, { adminSecret });
