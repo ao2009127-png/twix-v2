@@ -2281,7 +2281,7 @@ const activateMatched = async () => {
 </div></div>
 );
   }
-function AdminQRPrintModal({ devices, offers = [], config, adminSecret = '', isMaster = true, onClose, lang }) {
+function AdminQRPrintModal({ devices, offers = [], config, adminSecret = '', isMaster = true, onRefresh = null, onClose, lang }) {
 const { showAlert, toast } = useTwixUI(); const base = window.location.origin + window.location.pathname, customQRs = config.customQRs || [];
 const [qKind, setQKind] = useState('info'), [qTitle, setQTitle] = useState(''), [qSub, setQSub] = useState(''), [qBody, setQBody] = useState(''), [qLink, setQLink] = useState(''), [qEditId, setQEditId] = useState('');
 const [aiPrompt, setAiPrompt] = useState(''), [aiBusy, setAiBusy] = useState(false);
