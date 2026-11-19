@@ -1615,6 +1615,9 @@ const [secretMode, setSecretMode] = useState(0), [viewOnceOpen, setViewOnceOpen]
 const [searchQ, setSearchQ] = useState(''), [showMedia, setShowMedia] = useState(false), [seenInfo, setSeenInfo] = useState(null), [rxModal, setRxModal] = useState(null), [viewMem, setViewMem] = useState(null), [busy, setBusy] = useState(false);
 const boxRef = useRef(null), lastIdRef = useRef(''), typRef = useRef(0), msgRefs = useRef({});
 const hideSeen = !!custSettings.hideSeen, protect = !!squadData.protect_content, mems = squadData.members || [];
+const isMutedNow = (squadData.muted_keys || []).includes(myKey) && (!squadData.muted_until?.[myKey] || Number(squadData.muted_until[myKey]) > Date.now());
+const adminsOnlyLocked = !!squadData.admin_only_chat && myRole === 'member';
+const typingList = Object.entries(squadData.typing_map || {}).filter(([k, v]) => k !== myKey && (Date.now() - Number(v?.at || v || 0)) < 5000).map(([k, v]) => v?.name || mems.find(m => m.key === k)?.name || '').filter(Boolean);
 useEffect(() => {
 let live = true;
 (async () => {
