@@ -1225,6 +1225,7 @@ const [attendeesCount, setAttendeesCount] = useState(Math.min(10, maxGuests));
 const [errorMsg, setErrorMsg] = useState('');
 const [busy, setBusy] = useState(false);
 if (config.maintenanceClosed?.active) return <div className="max-w-md mx-auto py-14 text-center space-y-3 text-xs"><div className="text-4xl">🚧</div><p className="text-rose-300 font-bold">{lang === 'en' ? (config.maintenanceClosed.messageEn || config.maintenanceClosed.message) : config.maintenanceClosed.message}</p></div>;
+if (Number(currentCustomer?.unpaid_debt ?? currentCustomer?.unpaidDebt ?? 0) > 0) return <div className="max-w-md mx-auto py-14 text-center space-y-3 text-xs"><div className="text-4xl">🚫</div><p className="text-rose-300 font-bold">{L('عليك مديونية شكك غير مسددة (' + (currentCustomer.unpaid_debt ?? currentCustomer.unpaidDebt) + 'ج) — سددها في الصالة للحجز.', 'Unpaid debt (' + (currentCustomer.unpaid_debt ?? currentCustomer.unpaidDebt) + ' EGP) — settle to book.', lang)}</p></div>;
 const activeDevs = devices.filter(d => d.status !== 'maintenance');
 const hourlyRate = activeDevs.reduce((s, d) => { const cp = d.custom_pricing || d.customPricing; return s + (cp?.enabled ? Number(cp.multi60 || 120) : (pricing[d.type] || DEFAULT_PRICING.PS4).multi.perHour); }, 0);
 const devicesCost = hourlyRate * partyDurationHours, partyTax = Number(config.partyTax || 200), total = devicesCost + partyTax;
