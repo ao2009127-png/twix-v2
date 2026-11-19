@@ -3515,6 +3515,7 @@ sb.from('tournaments').select('*').then(r => setTournaments(r.data || [])); sb.f
 sb.from('hall_of_fame').select('*').then(r => setHallRecords(r.data || [])); sb.from('memories').select('*').order('created_at', { ascending: false }).then(r => setMemories(r.data || []));
 sb.from('reviews').select('*').order('created_at', { ascending: false }).then(r => setReviews(r.data || []));
 };
+refreshPublicRef.current = () => { loadLive(); loadPublic(); };
 loadLive(); loadPublic(); const liveIv = setInterval(() => { if (!document.hidden) loadLive(); }, 20000);
 if (!sb) return () => clearInterval(liveIv);
 const ch = sb.channel('public-site-sync')
