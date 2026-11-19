@@ -116,8 +116,33 @@ if (!res.ok) { const e = new Error(data?.error || ('HTTP ' + res.status)); e.sta
 return data;
 }
 const reqWakeLock = async () => { try { return await navigator.wakeLock?.request?.('screen'); } catch { return null; } };
-const osSyncLogin = (alias) => { try { if (alias) window.OneSignalDeferred?.push(os => os.login?.(alias)); } catch {} };
-const osSyncLogout = () => { try { window.OneSignalDeferred?.push(os => os.logout?.()); } catch {} };
+const osSyncLogin = (alias, token = '') => {
+try {
+if (!alias) return;
+localStorage.setItem('twix_push_alias', alias);
+if (token) localStorage.setItem('twix_push_token', token);
+window.OneSignalDeferred?.push(os => (token ? os.login?.(alias, token) : os.login?.(alias)));
+} catch {}
+};
+const osSyncLogout = () => {
+try {
+localStorage.removeItem('twix_push_alias'); localStorage.removeItem('twix_push_token');
+window.OneSignalDeferred?.push(os => os.logout?.());
+} catch {}
+};
+const requestPushPermission = async () => {
+try {
+let granted = false;
+if (window.OneSignal?.Notifications?.requestPermission) { await window.OneSignal.Notifications.requestPermission(); granted = !!window.OneSignal.Notifications.permission; }
+else if ('Notification' in window) { granted = (await Notification.requestPermission()) === 'granted'; }
+return { ok: granted, blocked: ('Notification' in window) && Notification.permission === 'denied' };
+} catch { return { ok: false, blocked: false }; }
+};
+const cleanAIText = (raw) => {
+let s = typeof raw === 'string' ? raw : (raw?.reply || raw?.text || raw?.message || '');
+if (typeof s === 'string' && s.trim().startsWith('{')) { try { const j = JSON.parse(s); s = j.reply || j.text || j.message || s; } catch {} }
+return String(s || '').replace(/\\n/g, '\n').replace(/```[\s\S]*?```/g, '').replace(/\*\*|##/g, '').trim();
+};
   if (sb) {
 try {
 const patchB = (b) => { let p = Object.getPrototypeOf(b); while (p && p !== Object.prototype) { if (p.then && !p.catch) { p.catch = function(fn) { return this.then(null, fn); }; } p = Object.getPrototypeOf(p); } };
