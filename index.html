@@ -990,8 +990,8 @@ return (
 </>
 );
   }
-  function BookingPage({ navigate, config, pricing, devices, snacksMenu, currentCustomer, setPendingBooking, bookingDraft, setBookingDraft, selectedOffer, setSelectedOffer, custSettings, waitlist, liveSessions, lang }) {
-const { showAlert, toast } = useTwixUI();
+  function BookingPage({ navigate, config, pricing, devices, snacksMenu, currentCustomer, setPendingBooking, bookingDraft, setBookingDraft, selectedOffer, setSelectedOffer, custSettings, waitlist, liveSessions, reviews = [], lang }) {
+  const { showAlert, toast } = useTwixUI();
 const savedD = bookingDraft || safeJSONParse('twix_booking_draft_v1', null);
 const [name, setName] = useState(savedD?.customerName || currentCustomer?.name || '');
 const [phone, setPhone] = useState(savedD?.phone || currentCustomer?.phone || '');
