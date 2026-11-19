@@ -2743,44 +2743,31 @@ return (
 </div>
 );
 }
-function AdminBookingsAndTableTab({ tabMode, allBookings, inLoungeRequests, setInLoungeRequests, allCustomers, sessions, devices, config, pricing, now, todayStr, adminShift, confirmBooking, rejectBooking, controlTimer, setShowEditBooking, onViewMedia, setReceipt }) {
-const { showAlert, showConfirm, showPrompt, toast } = useTwixUI();
-const [bkFilter, setBkFilter] = useState('all'), [busyBtn, setBusyBtn] = useState(false);
-const swapBookingScreen = async (b, newDevId) => {
-if (!newDevId || !sb) return; const devList = b.booked_devices || b.bookedDevices || [{ type: 'PS5', mode: 'single', duration: b.duration }];
-const chk = await findAvailableDevicesForSlot(b.date, b.time, devList, devices, b.id, [newDevId]);
-if (!chk.ok) return showAlert(chk.error);
-const dName = devices.find(d => d.id === newDevId)?.name || newDevId;
-await sb.from('bookings').update({ assigned_device_ids: [newDevId] }).eq('id', b.id);
-if (b.phone) await pushCustomerMeta(b.phone, { notifTitle: "📺 تم نقل شاشتك (" + b.ref + ")", notifBody: "شاشتك الجديدة: " + dName });
-toast("✓ تم النقل إلى " + dName);
-};
-const markNoShow = async (b) => {
-if (!sb || !(await showConfirm("تحديد الحجز (" + b.ref + ") كـ غياب (No-Show) لتحرير الشاشة وخصم التزام؟", '', true))) return;
-await sb.from('bookings').update({ no_show_marked: true, timer_status: 'finished' }).eq('id', b.id);
-if (b.phone) await pushCustomerMeta(b.phone, { notifTitle: "⏰ تغيب عن الحجز (" + b.ref + ")", notifBody: "تم تحرير الشاشة لعدم الحضور في الموعد." });
-logSystemEvent(adminShift, 'MARK_NO_SHOW', b.ref); toast('✓ تم تحرير الشاشة!');
-};
-const handleCancelReview = async (b, decision) => {
-if (!sb) return; setBusyBtn(true);
-try {
-const extP = Number(b.ext_refund_pending ?? b.extRefundPending ?? b.remaining_cash_to_transfer ?? 0);
-if (decision === 'external_done') {
-await sb.from('bookings').update({ status: 'rejected', timer_status: 'finished', rejected_reason: "تم إلغاء الحجز ورد المبلغ خارجياً (" + extP + "ج)" }).eq('id', b.id);
-if (b.phone) await pushCustomerMeta(b.phone, { notifTitle: "✅ تم رد تحويلك الخارجي (" + b.ref + ")", notifBody: "تم تأكيد تحويل مبلغ " + extP + "ج" });
-toast('✓ تم توثيق الرد الخارجي!');
-} else if (decision === 'to_wallet') {
-await rejectBooking(b, { refundCashToWallet: true, reason: 'تمت الموافقة على الإلغاء وتحويل الباقي للمحفظة' });
-toast('✓ تم رد المبلغ لمحفظة العميل!');
-} else {
-await sb.from('bookings').update({ status: 'confirmed', cancel_note: 'رفضت الإدارة الإلغاء لقرب الميعاد' }).eq('id', b.id);
-if (b.phone) await pushCustomerMeta(b.phone, { notifTitle: "❌ تعذر قبول إلغاء " + b.ref, notifBody: "تواصل مع الإدارة للاستفسار." });
-toast('تم رفض طلب الإلغاء');
-}
-const sSnk = b.selected_snacks || b.selectedSnacks;
-if (sSnk && decision !== 'reject_cancel') { const rev = {}; Object.entries(sSnk).forEach(([k, q]) => { if (q > 0) rev[k] = Number(q); }); await atomicAdjustSnackStock(rev).catch(() => {}); }
-} finally { setBusyBtn(false); }
-};
+function AdminBookingsAndTableTab({ tabMode, allBookings, inLoungeRequests, allCustomers, sessions, devices, config, pricing, now, todayStr, adminShift, isMaster, adminSecret, onRefresh, confirmBooking, rejectBooking, controlTimer, setShowEditBooking, onViewMedia, setReceipt }) {
+  const { showAlert, showConfirm, showPrompt, toast } = useTwixUI();
+  const [bkFilter, setBkFilter] = useState('all'), [busyBtn, setBusyBtn] = useState(false);
+  const swapBookingScreen = async (b, newDevId) => {
+    if (!newDevId) return;
+    try { await twixApi('/admin', { action: 'swap_screen', id: b.id, newDevId }, { adminSecret }); onRefresh?.(); toast('✓ تم نقل الشاشة!'); }
+    catch (er) { showAlert(er?.message || 'الشاشة مشغولة'); }
+  };
+  const markNoShow = async (b) => {
+    if (!(await showConfirm("تحديد الحجز (" + b.ref + ") كـ غياب (No-Show) لتحرير الشاشة؟", '', true))) return;
+    await twixApi('/admin', { action: 'no_show', id: b.id }, { adminSecret }); onRefresh?.(); toast('✓ تم تحرير الشاشة!');
+  };
+  const handleCancelReview = async (b, decision) => {
+    setBusyBtn(true);
+    try {
+      const extP = Number(b.ext_refund_pending ?? b.extRefundPending ?? b.remaining_cash_to_transfer ?? 0);
+      if (decision === 'reject_cancel') { await twixApi('/admin', { action: 'cancel_review', id: b.id, decision: 'reject_cancel' }, { adminSecret }); toast('تم رفض طلب الإلغاء'); }
+      else {
+        const rs = decision === 'to_wallet' ? 'تمت الموافقة على الإلغاء وتحويل الباقي للمحفظة' : ("تم إلغاء الحجز ورد المبلغ خارجياً (" + extP + "ج)");
+        await twixApi('/admin', { action: 'cancel_review', id: b.id, refundCashToWallet: decision === 'to_wallet', reason: rs }, { adminSecret });
+        toast(decision === 'to_wallet' ? '✓ تم رد المبلغ لمحفظة العميل!' : '✓ تم توثيق الرد الخارجي!');
+      }
+      onRefresh?.();
+    } catch (er) { showAlert(er?.message || 'خطأ'); } finally { setBusyBtn(false); }
+  };
 if (tabMode === 'table') {
 const pendingReqs = inLoungeRequests.filter(r => r.status !== 'done' && r.status !== 'rejected');
 const resolveTableReq = async (r, action, preFn = null) => {
