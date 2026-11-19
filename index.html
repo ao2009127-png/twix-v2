@@ -2780,14 +2780,16 @@ function AdminBookingsAndTableTab({ tabMode, allBookings, inLoungeRequests, allC
     await twixApi('/admin', { action: 'no_show', id: b.id }, { adminSecret }); onRefresh?.(); toast('✓ تم تحرير الشاشة!');
   };
   const handleCancelReview = async (b, decision) => {
+    const extP = Number(b.ext_refund_pending ?? b.extRefundPending ?? b.remaining_cash_to_transfer ?? 0);
+    if (decision === 'cash_drawer' && !(await showConfirm("تأكيد إلغاء (" + b.ref + ") وخصم (" + extP + "ج) كاش من الدرج للعميل؟", '', true))) return;
+    if (decision === 'e_wallet' && !(await showConfirm("تأكيد إلغاء (" + b.ref + ") وتوثيق تحويل (" + extP + "ج) لمحفظته الإلكترونية؟"))) return;
     setBusyBtn(true);
     try {
-      const extP = Number(b.ext_refund_pending ?? b.extRefundPending ?? b.remaining_cash_to_transfer ?? 0);
       if (decision === 'reject_cancel') { await twixApi('/admin', { action: 'cancel_review', id: b.id, decision: 'reject_cancel' }, { adminSecret }); toast('تم رفض طلب الإلغاء'); }
       else {
-        const rs = decision === 'to_wallet' ? 'تمت الموافقة على الإلغاء وتحويل الباقي للمحفظة' : ("تم إلغاء الحجز ورد المبلغ خارجياً (" + extP + "ج)");
-        await twixApi('/admin', { action: 'cancel_review', id: b.id, refundCashToWallet: decision === 'to_wallet', reason: rs }, { adminSecret });
-        toast(decision === 'to_wallet' ? '✓ تم رد المبلغ لمحفظة العميل!' : '✓ تم توثيق الرد الخارجي!');
+        const rs = decision === 'to_wallet' ? 'إلغاء ورد لرصيد التطبيق' : (decision === 'cash_drawer' ? ('إلغاء واسترداد كاش من الدرج (' + extP + 'ج)') : ('إلغاء وتحويل لمحفظة العميل (' + extP + 'ج)'));
+        await twixApi('/admin', { action: 'cancel_review', id: b.id, refundCashToWallet: decision === 'to_wallet', refundSource: decision === 'to_wallet' ? 'app_wallet' : decision, refundAmount: extP, reason: rs }, { adminSecret });
+        toast(decision === 'cash_drawer' ? ('💵 تم الاسترداد وخصم ' + extP + 'ج من الدرج!') : (decision === 'to_wallet' ? '✓ تم الرد لرصيد العميل!' : '✓ تم توثيق التحويل الإلكتروني!'));
       }
       onRefresh?.();
     } catch (er) { showAlert(er?.message || 'خطأ'); } finally { setBusyBtn(false); }
