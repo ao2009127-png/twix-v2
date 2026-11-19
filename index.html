@@ -3108,6 +3108,7 @@ const modRef = useRef({}), alarmedRef = useRef({}), seenRef = useRef(null);
 const isMaster = adminShift === 'master', activeShiftKey = adminShift === 'shift_2' ? 'shift_2' : 'shift_1';
 const loadAdmin = () => {
   if (!adminShift) return;
+  refreshPublic?.();
   twixApi('/admin', { action: 'dashboard' }, { adminSecret }).then(d => {
     if (Array.isArray(d.bookings)) setAllBookings(d.bookings);
     if (Array.isArray(d.customers)) setAllCustomers(d.customers);
