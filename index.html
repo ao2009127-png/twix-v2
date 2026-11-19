@@ -2673,9 +2673,21 @@ fd.reset(); playNotificationSound('cash'); toast('✓ تم تشفير وحفظ �
 </div>
 );
 }
-function AdminFloorTab({ sessions, devices, snacksMenu, pricing, config, waitlist, completedSales, allBookings, now, todayStr, activeShiftKey, adminShift, setShowWalkIn, setReceipt, finishSes, addSnackToSes, switchWalkInSegment, calcSessionPlayCost }) {
-const { showAlert } = useTwixUI(), [sesAddSnack, setSesAddSnack] = useState({});
-const freeSlotWaiters = waitlist.filter(w => w.status === 'waiting' && allBookings.some(b => b.status === 'cancelled_auto' && b.date === w.date));
+function AdminFloorTab({ sessions, devices, snacksMenu, pricing, config, waitlist, completedSales, allBookings, now, todayStr, activeShiftKey, adminShift, isMaster, adminSecret, onRefresh, setShowWalkIn, setReceipt, finishSes, addSnackToSes, switchWalkInSegment, calcSessionPlayCost }) {
+  const { showAlert, toast } = useTwixUI();
+  const [sesAddSnack, setSesAddSnack] = useState({}), [cafQty, setCafQty] = useState({}), [cafName, setCafName] = useState(''), [cafPhone, setCafPhone] = useState(''), [cafBusy, setCafBusy] = useState(false);
+  const freeSlotWaiters = waitlist.filter(w => w.status === 'waiting' && allBookings.some(b => b.status === 'cancelled_auto' && b.date === w.date));
+  const cafTotal = snacksMenu.reduce((s, x) => s + ((cafQty[x.id] || 0) * Number(x.price || 0)), 0);
+  const cafCost = snacksMenu.reduce((s, x) => s + ((cafQty[x.id] || 0) * Number(x.cost_price || 0)), 0);
+  const submitCafSale = async (e) => {
+    e.preventDefault(); const items = Object.entries(cafQty).filter(([, q]) => q > 0).map(([id, qty]) => ({ id, qty }));
+    if (!items.length || cafBusy) return showAlert('اختر صنفاً واحداً على الأقل!');
+    setCafBusy(true);
+    try {
+      const r = await twixApi('/admin', { action: 'cafeteria_sale', items, customerName: cafName.trim() || 'عميل كافتيريا', customerPhone: normalizeDigits(cafPhone).trim() }, { adminSecret });
+      setCafQty({}); setCafName(''); setCafPhone(''); playNotificationSound('cash'); toast('✓ تم إصدار بون الكافتيريا!'); onRefresh?.(); if (r?.sale) setReceipt(r.sale);
+    } catch (er) { showAlert(er?.message || 'خطأ'); } finally { setCafBusy(false); }
+  };
 return (
 <div className="space-y-4 text-xs">
 {freeSlotWaiters.length > 0 && <div className="p-3 bg-emerald-500/15 border border-emerald-500 rounded-2xl flex flex-wrap justify-between items-center gap-2"><strong className="text-emerald-300">🔔 تنبيه إلغاء حجز! يوجد {freeSlotWaiters.length} عملاء في الانتظار: {freeSlotWaiters[0].customer_name || freeSlotWaiters[0].customerName} ({freeSlotWaiters[0].phone})</strong><a href={getWhatsAppUrl(freeSlotWaiters[0].whatsapp_phone || freeSlotWaiters[0].whatsappPhone || freeSlotWaiters[0].phone, 'waitlist', { name: freeSlotWaiters[0].customer_name || freeSlotWaiters[0].customerName })} target="_blank" rel="noopener noreferrer" className="px-3 py-1 bg-emerald-500 text-black font-black rounded-xl">💬 نداء الآن</a></div>}
