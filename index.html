@@ -3261,18 +3261,18 @@ const [pendingBooking, setPendingBooking] = useState(() => safeJSONParse('twix_p
 const [selectedOffer, setSelectedOffer] = useState(() => safeJSONParse('twix_selected_offer', null, sessionStorage));
 const [aiBookingDraft, setAiBookingDraft] = useState(() => safeJSONParse('twix_ai_draft', null, sessionStorage));
 const [qrDevicePref, setQrDevicePref] = useState(''), [onTheWayTarget, setOnTheWayTarget] = useState(null), [bookingQRTarget, setBookingQRTarget] = useState(null);
-const [etaInput, setEtaInput] = useState('10'), [showNotifDrop, setShowNotifDrop] = useState(false);
+const [etaInput, setEtaInput] = useState('10'), [showNotifDrop, setShowNotifDrop] = useState(false), [notifCat, setNotifCat] = useState('all');
+const [myNotifications, setMyNotifications] = useState([]), [myWaitlist, setMyWaitlist] = useState([]), [directUnread, setDirectUnread] = useState(0), [peerUnread, setPeerUnread] = useState(0);
+const [publicTicketCard, setPublicTicketCard] = useState(null), [customQRModal, setCustomQRModal] = useState(null);
 const [accountInitTab, setAccountInitTab] = useState('bookings'), [custChatDraft, setCustChatDraft] = useState('');
 const [mySquadsList, setMySquadsList] = useState(() => safeJSONParse('twix_my_squads_list', [])), [squadUnreadMap, setSquadUnreadMap] = useState({});
-const lang = custSettings.lang === 'en' ? 'en' : 'ar', alertRef = useRef({});
+const lang = custSettings.lang === 'en' ? 'en' : 'ar', alertRef = useRef({}), wasLoggedRef = useRef(!!currentCustomer);
 useEffect(() => {
 safeSetStorage('twix_cust_settings', custSettings); safeSetStorage('twix_mute_sound', custSettings.soundEnabled === false ? '1' : '0');
 document.documentElement.dir = lang === 'en' ? 'ltr' : 'rtl'; document.documentElement.lang = lang;
 const isMobileDev = custSettings.deviceMode === 'mobile' || (custSettings.deviceMode !== 'tablet' && window.innerWidth < 768);
-document.documentElement.classList.toggle('twix-mobile-mode', isMobileDev);
-document.documentElement.classList.toggle('twix-font-lg', custSettings.fontSize === 'large');
-document.documentElement.classList.toggle('twix-font-xl', custSettings.fontSize === 'xlarge');
-document.documentElement.classList.toggle('twix-reduce-motion', !!custSettings.reduceMotion);
+document.documentElement.classList.toggle('twix-mobile-mode', isMobileDev); document.documentElement.classList.toggle('twix-font-lg', custSettings.fontSize === 'large');
+document.documentElement.classList.toggle('twix-font-xl', custSettings.fontSize === 'xlarge'); document.documentElement.classList.toggle('twix-reduce-motion', !!custSettings.reduceMotion);
 }, [custSettings, lang]);
 useEffect(() => {
 const onH = () => { const h = (window.location.hash || '').replace('#', ''); if (VALID_PAGES.includes(h) && h !== 'admin') setPage(h); };
@@ -3280,15 +3280,13 @@ const onOn = () => setIsOnline(true), onOff = () => setIsOnline(false), u = () =
 window.addEventListener('hashchange', onH); window.addEventListener('online', onOn); window.addEventListener('offline', onOff); window.addEventListener('pointerdown', u, { once: true });
 return () => { window.removeEventListener('hashchange', onH); window.removeEventListener('online', onOn); window.removeEventListener('offline', onOff); };
 }, []);
-useEffect(() => { safeSetStorage('twix_config', config); }, [config]);
-useEffect(() => { safeSetStorage('twix_pricing', pricing); }, [pricing]);
-useEffect(() => { safeSetStorage('twix_devices', devices); }, [devices]);
-useEffect(() => { safeSetStorage('twix_snacks', snacksMenu); }, [snacksMenu]);
+useEffect(() => { safeSetStorage('twix_config', config); }, [config]); useEffect(() => { safeSetStorage('twix_pricing', pricing); }, [pricing]);
+useEffect(() => { safeSetStorage('twix_devices', devices); }, [devices]); useEffect(() => { safeSetStorage('twix_snacks', snacksMenu); }, [snacksMenu]);
 useEffect(() => { if (selectedOffer) safeSetStorage('twix_selected_offer', selectedOffer, sessionStorage); else try { sessionStorage.removeItem('twix_selected_offer'); } catch {} }, [selectedOffer]);
 useEffect(() => { if (aiBookingDraft) safeSetStorage('twix_ai_draft', aiBookingDraft, sessionStorage); else try { sessionStorage.removeItem('twix_ai_draft'); } catch {} }, [aiBookingDraft]);
 useEffect(() => { if (pendingBooking) safeSetStorage('twix_pending_booking', pendingBooking, sessionStorage); else try { sessionStorage.removeItem('twix_pending_booking'); } catch {} }, [pendingBooking]);
-useEffect(() => { if (currentCustomer) { const { idCardImage, ...lite } = currentCustomer; safeSetStorage('twix_customer', lite); try { window.OneSignalDeferred?.push(os => os.login?.(currentCustomer.phone)); } catch {} } else { try { localStorage.removeItem('twix_customer'); window.OneSignalDeferred?.push(os => os.logout?.()); } catch {} } }, [currentCustomer?.phone]);
-useEffect(() => { const t = setInterval(() => { setNow(Date.now()); const nd = getCairoDateStr(); if (nd !== todayStr) setTodayStr(nd); }, 1000); return () => clearInterval(t); }, [todayStr]);
+useEffect(() => { if (currentCustomer) { const { idCardImage, ...lite } = currentCustomer; safeSetStorage('twix_customer', lite); wasLoggedRef.current = true; } else { try { localStorage.removeItem('twix_customer'); } catch {} if (wasLoggedRef.current) { wasLoggedRef.current = false; setCustTok(''); osSyncLogout(); } } }, [currentCustomer?.phone]);
+useEffect(() => { const t = setInterval(() => { setNow(Date.now()); const nd = getCairoDateStr(); if (nd !== todayStr) setTodayStr(nd); }, 30000); return () => clearInterval(t); }, [todayStr]);
 useEffect(() => {
 if (!sb) return;
 const loadSettings = async () => {
