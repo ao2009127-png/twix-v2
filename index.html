@@ -3263,18 +3263,6 @@ expenses.forEach(e => { if (e.date) { daysMap[e.date] = daysMap[e.date] || { cas
 const dailyRevenueHistory = Object.entries(daysMap).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 14).map(([date, v]) => ({ date, ...v, net: v.cash + v.online + v.ext - v.exp }));
 return { ...base, offers, coupons, tournaments, matches, pendingGifts: allGifts.filter(g => g.status === 'pending_admin').slice(0, 15), externalIncomes: externalIncomes.slice(0, 15), recentExpenses: expenses.slice(0, 15), todayFinance: { ...base.todayShiftDrawer, extTotalRev: exTot, extDrawerCash: exDr, actualDrawerCash: flA + inR + topR + exDr - expT }, dailyRevenueHistory, shiftAttendance: { activeShifts: shiftLogs.activeShifts || {}, recentShifts: (shiftLogs.history || []).slice(0, 15) }, recentAdminLogs: adminLogs.slice(0, 20), aiMemoryLessons: aiMemory.slice(0, 15).map(m => m.lesson) };
 };
-if (hasPins === null) return <div className="py-20 text-center text-amber-400 font-bold">⏳ جاري التحقق من أمان الإدارة...</div>;
-if (hasPins === false) return (
-<div className="max-w-sm mx-auto py-14 px-4 space-y-4 text-xs text-center">
-<div className="text-4xl">🔐</div><h1 className="text-xl font-black text-amber-400">تهيئة رموز الإدارة لأول مرة</h1><p className="text-neutral-400">عيّن رموز الدخول المشفرة (سوف تُحفظ بأمان في قاعدة البيانات)</p>
-<form onSubmit={async e => { e.preventDefault(); if (!sb) return; const f = e.target; if (f.mP.value.length < 4 || f.s1P.value.length < 4 || f.s2P.value.length < 4) return showAlert('كل رمز يجب أن يكون 4 أرقام على الأقل!'); const mH = await sha256Hex(f.mP.value), s1H = await sha256Hex(f.s1P.value), s2H = await sha256Hex(f.s2P.value); const { data: ok } = await sb.rpc('init_admin_pins', { p_master: mH, p_s1: s1H, p_s2: s2H }); if (ok) { setHasPins(true); setAdminShift('master'); toast('✓ تم التشفير والدخول بنجاح!'); } else showAlert('الرموز مهيأة مسبقاً.'); }} className="space-y-2.5">
-<input required type="password" inputMode="numeric" name="mP" placeholder="رمز المالك (Master PIN)" className="w-full bg-neutral-900 border border-amber-500/40 rounded-xl p-2.5 text-center font-mono text-white" />
-<input required type="password" inputMode="numeric" name="s1P" placeholder="رمز كاشير شفت 1" className="w-full bg-neutral-900 border border-neutral-800 rounded-xl p-2.5 text-center font-mono text-white" />
-<input required type="password" inputMode="numeric" name="s2P" placeholder="رمز كاشير شفت 2" className="w-full bg-neutral-900 border border-neutral-800 rounded-xl p-2.5 text-center font-mono text-white" />
-<button className="w-full py-3 bg-amber-500 text-black font-black rounded-xl">حفظ وتشفير ودخول 🔒</button>
-</form>
-</div>
-);
 if (!adminShift) return (
 <div className="max-w-sm mx-auto py-16 px-4 space-y-4 text-xs text-center">
 <div className="w-16 h-16 bg-amber-500/10 border-2 border-amber-500/40 rounded-3xl flex items-center justify-center mx-auto text-3xl">🔒</div>
