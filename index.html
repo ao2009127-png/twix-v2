@@ -1017,8 +1017,8 @@ const hhDiscount = !isOfferMode && isHappyHourAt(config, Number((time || '17:00'
 const totalDevicesCost = Math.max(0, rawDevCost - hhDiscount), totalSnacksCost = snacksMenu.reduce((s, sn) => s + ((selectedSnacks[sn.id] || 0) * sn.price), 0);
 const subTotal = totalDevicesCost + totalSnacksCost, promoDiscount = appliedPromo ? Math.round(subTotal * (Number(appliedPromo.percent || 0) / 100)) : 0, finalTotalCost = Math.max(0, subTotal - promoDiscount);
 const applyPromoCode = () => {
-const code = promoCode.trim().toUpperCase(); if (!code) return;
-if ((currentCustomer?.used_promos || []).includes(code) || localStorage.getItem("twix_promo_" + code)) return showAlert(L('تم استخدام هذا الكود مسبقاً.', 'Promo already used.', lang));
+const code = promoCode.trim().toUpperCase(), cPh = normalizeDigits(phone).trim(); if (!code) return;
+if ((currentCustomer?.used_promos || []).includes(code) || localStorage.getItem("twix_promo_" + code) || (cPh && localStorage.getItem("twix_promo_" + code + "_" + cPh))) return showAlert(L('تم استخدام هذا الكود مسبقاً.', 'Promo already used.', lang));
 const pub = (config.promoCodes || []).find(c => c.code.toUpperCase() === code && c.active !== false);
 setAppliedPromo({ code, percent: Number(pub?.percent || 0), pendingServer: !pub }); playNotificationSound('cash');
 toast(pub ? L("تم تطبيق خصم " + pub.percent + "%!", "Applied " + pub.percent + "%!", lang) : L('سيتم التحقق من الكوبون وتطبيقه عند الدفع ✓', 'Coupon will apply on checkout ✓', lang));
