@@ -1730,9 +1730,21 @@ useEffect(() => {
   return () => clearInterval(iv);
 }, [activeCode, currentCustomer?.phone, custSettings.hideOnline, needPin]);
 if (!currentCustomer) return <div className="max-w-md mx-auto py-12 text-center space-y-3 text-xs bg-neutral-900 border border-neutral-800 rounded-3xl p-6"><div className="text-4xl">🔒</div><h2 className="text-lg font-black text-white">{L('الشلة والشات الخاص للأعضاء المفعّلين فقط', 'Registered Active Members Only', lang)}</h2><p className="text-neutral-400">{L('سجل دخولك بحسابك المفعّل للدخول للشلات والمكالمات والشات الخاص.', 'Sign in with an active account to join.', lang)}</p></div>;
-const loadOlder = async () => { if (!serverMsgs.length) return; const d = await twixApi('/squad', { action: 'get', code: activeCode, beforeMs: serverMsgs[0].created_at_ms, limit: 40 }); const old = d?.msgs || []; setHasMore(old.length >= 40); setServerMsgs(p => [...old, ...p]); };
+const loadOlder = async () => {
+  if (!serverMsgs.length) return;
+  const pinVal = safeJSONParse('twix_squad_pins', {})[activeCode] || '';
+  const d = await twixApi('/squad', { action: 'get', code: activeCode, pin: pinVal, beforeMs: serverMsgs[0].created_at_ms, limit: 40 });
+  const old = d?.msgs || [];
+  setHasMore(old.length >= 40);
+  setServerMsgs(p => { const ids = new Set(p.map(x => x.id)); return [...old.filter(x => !ids.has(x.id)), ...p]; });
+};
 const saveSplitter = (patch) => { const nxt = { ...(squadData || {}), ...patch }; setSquadData(nxt); clearTimeout(splitTimer.current); splitTimer.current = setTimeout(() => twixApi('/squad', { action: 'splitter', code: activeCode, totalBill: nxt.total_bill || 0, splitPlayers: nxt.split_players || [] }).catch(() => {}), 450); };
-const enterCode = async (raw, createNew = false) => { const c = normCode(raw); if (!c) return showAlert('اكتب كود الشلة'); if (createNew) try { await twixApi('/squad', { action: 'create', code: c, squadName: c }); } catch (er) { return showAlert(er?.message || 'Error'); } safeSetStorage('twix_active_squad', c); setActiveCode(c); setCodeInput(''); };
+const enterCode = async (raw, createNew = false) => {
+  const c = normCode(raw); if (!c) return showAlert(L('اكتب كود الشلة', 'Enter squad code', lang));
+  if (createNew) try { await twixApi('/squad', { action: 'create', code: c, squadName: c }); } catch (er) { return showAlert(er?.message || 'Error'); }
+  loadedCodeRef.current = ''; setServerMsgs([]); setSquadData(null); setNeedPin(false); setPendAppr(false);
+  safeSetStorage('twix_active_squad', c); setActiveCode(c); setCodeInput('');
+};
 if (hubTab === 'peer' && !activeCode) return <div className="max-w-3xl mx-auto py-6 space-y-4"><button onClick={() => setHubTab('chat')} className="px-3 py-1.5 bg-neutral-800 rounded-xl text-xs font-bold">← رجوع للشلة</button><PeerChatPanel currentCustomer={currentCustomer} custSettings={custSettings} preselect={peerPre} lang={lang} /></div>;
 if (!activeCode) return (
 <div className="max-w-md mx-auto py-8 space-y-4 text-xs text-center"><h1 className="text-2xl font-black text-white">👥 {L('الشلة، المكالمات، والشات الخاص', 'Squads & Private Chat', lang)}</h1>
