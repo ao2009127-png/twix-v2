@@ -3379,8 +3379,9 @@ return (
         <div className="text-[10px] text-right space-y-1 pt-1.5 border-t border-dashed">
           <div>البيان: <strong>{receipt.dev_name || receipt.devName}</strong></div>
           <div>العميل: <strong>{receipt.customer_name || receipt.customerName}</strong></div>
-          {Number(receipt.duration_mins || receipt.durationMins || 0) > 0 && <div>المدة: <strong>{receipt.duration_mins || receipt.durationMins} دقيقة</strong></div>}
-          {Array.isArray(receipt.items_detail || receipt.snack_items || receipt.snackItems) && (receipt.items_detail || receipt.snack_items || receipt.snackItems).length > 0 && <div className="border-t border-dashed pt-1"><strong className="block">الطلبات:</strong>{(receipt.items_detail || receipt.snack_items || receipt.snackItems).map((x, idx) => <div key={idx} className="flex justify-between"><span>• {x.name} {x.qty ? ("×" + x.qty) : ''}</span><span className="font-mono">{x.price}ج</span></div>)}</div>}
+   {Number(receipt.duration_mins || receipt.durationMins || 0) > 0 && <div>المدة: <strong>{receipt.duration_mins || receipt.durationMins} دقيقة</strong></div>}
+{receipt.snacksSummary && <div>التفاصيل: <strong>{receipt.snacksSummary}</strong></div>}       
+  {Array.isArray(receipt.items_detail || receipt.snack_items || receipt.snackItems) && (receipt.items_detail || receipt.snack_items || receipt.snackItems).length > 0 && <div className="border-t border-dashed pt-1"><strong className="block">الطلبات:</strong>{(receipt.items_detail || receipt.snack_items || receipt.snackItems).map((x, idx) => <div key={idx} className="flex justify-between"><span>• {x.name} {x.qty ? ("×" + x.qty) : ''}</span><span className="font-mono">{x.price}ج</span></div>)}</div>}
           {Number(receipt.wallet_paid || 0) > 0 && <div>مدفوع محفظة: <strong>{receipt.wallet_paid}ج</strong></div>}
           {Number(receipt.debt_added || 0) > 0 && <div>مسجل شكك: <strong>{receipt.debt_added}ج</strong></div>}
           {Number(receipt.damage_fee || 0) > 0 && <div>غرامة تلف: <strong>{receipt.damage_fee}ج</strong></div>}
