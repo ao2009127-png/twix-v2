@@ -3239,7 +3239,7 @@ playNotificationSound(target ? 'alert' : 'cash'); toast(target ? '❄️ تم ت
 };    
 const buildSmartAdminContext = async (qTxt, chatPh = '', roleOverride = adminShift) => {
 const effM = (roleOverride || adminShift) === 'master';
-let chatLogs = []; if (chatPh && sb) { const { data: s } = await sb.from('direct_messages').select('*').eq('chat_phone', chatPh).order('created_at_ms', { ascending: true }).limit(15); (s || []).forEach(d => chatLogs.push({ sender: d.sender_role, text: d.text, time: d.time })); }
+let chatLogs = []; if (chatPh) { try { const dc = await twixApi('/admin', { action: 'direct_chat_get', phone: chatPh }, { adminSecret }); (dc?.msgs || []).slice(-15).forEach(d => chatLogs.push({ sender: d.sender_role, text: d.text, time: d.time })); } catch {} }
 const cs = completedSales.filter(s => (s.shift_id || 'shift_1') === activeShiftKey && s.date === todayStr);
 const inR = cs.filter(s => s.category !== 'topup_debt').reduce((a, s) => a + Number(s.total_cost || 0), 0), topR = cs.filter(s => s.category === 'topup_debt').reduce((a, s) => a + Number(s.total_cost || 0), 0);
 const onR = allBookings.filter(b => (b.status === 'confirmed' || b.status === 'cancelled_emergency') && b.date === todayStr).reduce((a, b) => a + Number(b.status === 'cancelled_emergency' ? (b.emergency_used_cost || 0) : (b.remaining_cash_to_transfer ?? b.total_cost ?? 0)), 0);
