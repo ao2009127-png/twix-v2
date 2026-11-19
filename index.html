@@ -1381,30 +1381,56 @@ return (
 </div>
 );
   }
-  async function squadDeriveKey(code, pin = '') {
+async function squadDeriveKey(code, pin = '') {
 try {
-const norm = String(code || '').trim().toUpperCase();
-const enc = new TextEncoder(), raw = await crypto.subtle.digest('SHA-256', enc.encode("TWIX_SQ_" + norm + "_" + (pin || 'OPEN')));
+const norm = String(code || '').trim().toUpperCase(), suf = pin ? ("_" + pin) : '_KEY';
+const raw = await crypto.subtle.digest('SHA-256', new TextEncoder().encode("TWIX_SQ_" + norm + suf));
 return await crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
 } catch { return null; }
 }
-async function squadEncrypt(plain, code, pin = '') {
+async function squadEncrypt(plain, code) {
 if (!plain) return '';
 try {
-const key = await squadDeriveKey(code, pin); if (!key) return plain;
+const key = await squadDeriveKey(code, ''); if (!key) return plain;
 const iv = crypto.getRandomValues(new Uint8Array(12)), buf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(String(plain)));
 const b = new Uint8Array(iv.length + buf.byteLength); b.set(iv, 0); b.set(new Uint8Array(buf), iv.length);
 let bin = ''; b.forEach(x => bin += String.fromCharCode(x)); return "ENC:" + btoa(bin);
 } catch { return plain; }
 }
-async function squadDecrypt(cipher, code, pin = '') {
+async function squadDecrypt(cipher, code, legacyPin = '') {
 if (!cipher || !String(cipher).startsWith('ENC:')) return cipher || '';
-try {
-const key = await squadDeriveKey(code, pin); if (!key) return '🔒';
 const bin = atob(String(cipher).slice(4)), arr = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: arr.slice(0, 12) }, key, arr.slice(12));
-return new TextDecoder().decode(pt);
-} catch { return '🔒 (Encrypted)'; }
+for (const kPin of ['', 'OPEN', legacyPin].filter((v, i, a) => a.indexOf(v) === i)) {
+try { const k = await squadDeriveKey(code, kPin); if (!k) continue; return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: arr.slice(0, 12) }, k, arr.slice(12))); } catch {}
+}
+return '🔒 (Encrypted)';
+}
+function SecretViewerModal({ msg, viewerName, myKey, onClose, lang }) {
+const [blackout, setBlackout] = useState(false), [holding, setHolding] = useState(false), [left, setLeft] = useState(Number(msg.timer_sec || 0)), [mediaUrl, setMediaUrl] = useState('');
+useEffect(() => {
+window.__twixNativePrivacy?.setSecure?.(true);
+const pth = msg.image_path || msg.video_path || ''; if (pth) getPrivateMediaUrl(pth, myKey).then(u => u && setMediaUrl(u));
+const blk = () => setBlackout(true), clr = () => setBlackout(false), vis = () => { if (document.hidden) setBlackout(true); };
+const onKey = (e) => { const k = (e.key || '').toLowerCase(); if (e.key === 'PrintScreen' || e.key === 'F12' || ((e.ctrlKey || e.metaKey) && ['s', 'p', 'u', 'c'].includes(k)) || (e.metaKey && e.shiftKey)) { e.preventDefault?.(); setBlackout(true); } };
+window.addEventListener('blur', blk); window.addEventListener('focus', clr); document.addEventListener('visibilitychange', vis); window.addEventListener('keydown', onKey, true);
+return () => { setMediaUrl(''); window.__twixNativePrivacy?.setSecure?.(false); window.removeEventListener('blur', blk); window.removeEventListener('focus', clr); document.removeEventListener('visibilitychange', vis); window.removeEventListener('keydown', onKey, true); };
+}, [msg.id]);
+useEffect(() => { if (!msg.timer_sec) return; const t = setInterval(() => setLeft(p => { if (p <= 1) { clearInterval(t); onClose(); return 0; } return p - 1; }), 1000); return () => clearInterval(t); }, [msg.id]);
+const show = !blackout && (!msg.view_once || holding);
+return (
+<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/95 p-4 select-none" onContextMenu={e => e.preventDefault()}><div className="bg-neutral-900 border-2 border-purple-500 rounded-3xl p-5 max-w-sm w-full space-y-3 text-center relative overflow-hidden">
+<div className="flex justify-between"><strong className="text-purple-300">{msg.view_once ? L('1️⃣ اضغط مطولاً للعرض', '1️⃣ Hold to View', lang) : ("⏱️ " + left + "s")}</strong><button onClick={onClose}>✕</button></div>
+<div onPointerDown={() => setHolding(true)} onPointerUp={() => setHolding(false)} onPointerLeave={() => setHolding(false)} className="min-h-[180px] rounded-2xl bg-black p-3 flex flex-col items-center justify-center relative select-none touch-none">
+{!show ? <span className="text-purple-300 font-black text-xs">{blackout ? '🛡️ تم إخفاء المحتوى للحماية' : '👆 اضغط مطولاً هنا للعرض (يختفي فور رفع يدك)'}</span> : <>
+{msg.image_path && mediaUrl && <img src={mediaUrl} draggable={false} className="max-h-72 rounded-xl object-contain pointer-events-none" />}
+{msg.video_path && mediaUrl && <video src={mediaUrl} controls autoPlay controlsList="nodownload" className="max-h-72 rounded-xl w-full" />}
+{msg.audio_path && <AudioPlayerBubble audioPath={msg.audio_path} durationSec={msg.duration_sec} customerPhone={myKey} />}
+{msg.plainText && <p className="text-white text-sm font-bold">{msg.plainText}</p>}
+<div className="absolute inset-0 pointer-events-none flex items-center justify-center opacity-20 -rotate-12 text-amber-300 font-black text-xs">{viewerName} • {getCairoTimeStr()}</div></>}
+</div>
+<button onClick={onClose} className="w-full py-2 bg-purple-600 text-white font-black rounded-xl">{L('إغلاق وقفل للأبد', 'Close & Lock', lang)}</button>
+</div></div>
+);
 }
 function SquadBillAndRaffle({ hubTab, squadData, saveSquad, snacksMenu, lastWinnerRef, lang }) {
 const { showAlert, showConfirm, toast } = useTwixUI(); const [customP, setCustomP] = useState('');
