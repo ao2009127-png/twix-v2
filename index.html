@@ -1170,7 +1170,9 @@ return (
 const { showAlert } = useTwixUI(); const [tab, setTab] = useState('monthly'); const [selectedDevType, setSelectedDevType] = useState('PS5');
 const [guestName, setGuestName] = useState(currentCustomer?.name || ''), [guestPhone, setGuestPhone] = useState(currentCustomer?.phone || '');
 const [date, setDate] = useState(() => getCairoDateStr()), [time, setTime] = useState('18:00'), [busy, setBusy] = useState(false);
-if (config.maintenanceClosed?.active) return <div className="max-w-md mx-auto py-14 text-center space-y-3 text-xs"><div className="text-4xl">🚧</div><p className="text-rose-300 font-bold">{lang === 'en' ? (config.maintenanceClosed.messageEn || config.maintenanceClosed.message) : config.maintenanceClosed.message}</p></div>;
+if (config.maintenanceClosed?.active) 
+if (Number(currentCustomer?.unpaid_debt ?? currentCustomer?.unpaidDebt ?? 0) > 0) return <div className="max-w-md mx-auto py-14 text-center space-y-3 text-xs"><div className="text-4xl">🚫</div><p className="text-rose-300 font-bold">{L('عليك مديونية شكك غير مسددة (' + (currentCustomer.unpaid_debt ?? currentCustomer.unpaidDebt) + 'ج) — سددها في الصالة للحجز.', 'Unpaid debt (' + (currentCustomer.unpaid_debt ?? currentCustomer.unpaidDebt) + ' EGP) — settle to book.', lang)}</p></div>;
+return <div className="max-w-md mx-auto py-14 text-center space-y-3 text-xs"><div className="text-4xl">🚧</div><p className="text-rose-300 font-bold">{lang === 'en' ? (config.maintenanceClosed.messageEn || config.maintenanceClosed.message) : config.maintenanceClosed.message}</p></div>;
 const activePacks = (monthlyPacks || []).filter(mp => mp.active !== false), activeBundles = (bundles || []).filter(b => b.active !== false);
 const handleBookMonthlyPack = async (mp) => {
 if (busy) return;
