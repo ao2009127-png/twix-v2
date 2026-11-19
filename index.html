@@ -226,7 +226,10 @@ reader.readAsDataURL(file);
 });
 }
 function uploadToSupabaseStorage(fileBlob, bucket = 'twix-public', folder = 'uploads', onPct = null) {
-const ext = fileBlob.type?.includes('png') ? 'png' : (fileBlob.type?.includes('mp4') ? 'mp4' : (fileBlob.type?.includes('webm') ? 'webm' : (fileBlob.type?.includes('ogg') ? 'ogg' : 'jpg')));
+const maxB = bucket === 'twix-private' ? 20971520 : 5242880;
+if ((fileBlob?.size || 0) > maxB) return Promise.reject(new Error('حجم الملف أكبر من المسموح (' + Math.round(maxB / 1048576) + ' ميجا)'));
+const tp = String(fileBlob?.type || '').toLowerCase();
+const ext = tp.includes('png') ? 'png' : ((tp.includes('mp4') || tp.includes('m4a') || tp.includes('aac')) ? (tp.startsWith('audio') ? 'm4a' : 'mp4') : (tp.includes('webm') ? 'webm' : (tp.includes('ogg') ? 'ogg' : (tp.includes('mpeg') ? 'mp3' : 'jpg'))));
 return twixApi('/media/sign-upload', { bucket, folder, ext, sizeBytes: fileBlob.size || 0 }).then(sig => new Promise((resolve, reject) => {
 const xhr = new XMLHttpRequest(); xhr.open('PUT', sig.signedUrl);
 xhr.setRequestHeader('Content-Type', fileBlob.type || 'application/octet-stream');
