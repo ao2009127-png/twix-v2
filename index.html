@@ -3074,7 +3074,7 @@ return (
   }
   function AdminPage({ adminShift, setAdminShift, config, pricing, devices, busyCount, snacksMenu, bundles, monthlyPacks, wheelSegments, missions, matches, challenges, tournaments, hallRecords, reviews, memories, globalFrozen, screensFrozen, openingFloats, setOpeningFloats, offers, waitlist, aiPilotMode, setAiPilotMode, now, todayStr, navigate }) {
 const { showAlert, showConfirm, toast } = useTwixUI();
-const [inputPin, setInputPin] = useState(''), [pinError, setPinError] = useState(false), [pinErrMsg, setPinErrMsg] = useState(''), [hasPins, setHasPins] = useState(null), [showAdminPin, setShowAdminPin] = useState(false);
+const [inputPin, setInputPin] = useState(''), [pinError, setPinError] = useState(false), [pinErrMsg, setPinErrMsg] = useState(''), [showAdminPin, setShowAdminPin] = useState(false);
 const [adminSecret, setAdminSecret] = useState(() => sessionStorage.getItem('twix_admin_ai_secret') || '');
 const [adminTab, setAdminTab] = useState('overview'), [globalSearch, setGlobalSearch] = useState(''), [tlDate, setTlDate] = useState(todayStr);
 const [allBookings, setAllBookings] = useState([]), [allCustomers, setAllCustomers] = useState([]), [walletRequests, setWalletRequests] = useState([]);
@@ -3082,6 +3082,7 @@ const [allGifts, setAllGifts] = useState([]), [sessions, setSessions] = useState
 const [expenses, setExpenses] = useState([]), [debts, setDebts] = useState([]), [externalIncomes, setExternalIncomes] = useState([]);
 const [directChats, setDirectChats] = useState([]), [inLoungeRequests, setInLoungeRequests] = useState([]), [suggestions, setSuggestions] = useState([]);
 const [aiMemory, setAiMemory] = useState([]), [adminLogs, setAdminLogs] = useState([]), [handovers, setHandovers] = useState([]), [coupons, setCoupons] = useState([]);
+const [adminWaitlist, setAdminWaitlist] = useState([]), [userReports, setUserReports] = useState([]), [zReport, setZReport] = useState(null);
 const [showWalkIn, setShowWalkIn] = useState(false), [showCashTopup, setShowCashTopup] = useState(false), [showCreateCust, setShowCreateCust] = useState(false);
 const [dossierCust, setDossierCust] = useState(null), [showNewOffer, setShowNewOffer] = useState(false), [showEditBooking, setShowEditBooking] = useState(null);
 const [showQRScanner, setShowQRScanner] = useState(false), [showQRPrint, setShowQRPrint] = useState(false), [showExpense, setShowExpense] = useState(false);
@@ -3090,39 +3091,35 @@ const [shiftLogs, setShiftLogs] = useState({ activeShifts: {}, history: [] });
 const [aiChatPhone, setAiChatPhone] = useState(''), [viewDoc, setViewDoc] = useState(null), [receipt, setReceipt] = useState(null);
 const modRef = useRef({}), alarmedRef = useRef({}), seenRef = useRef(null);
 const isMaster = adminShift === 'master', activeShiftKey = adminShift === 'shift_2' ? 'shift_2' : 'shift_1';
-useEffect(() => { if (sb) sb.rpc('has_admin_pins').then(r => setHasPins(!!r.data)); }, []);
+const loadAdmin = () => {
+  if (!adminShift) return;
+  twixApi('/admin', { action: 'dashboard' }, { adminSecret }).then(d => {
+    if (Array.isArray(d.bookings)) setAllBookings(d.bookings);
+    if (Array.isArray(d.customers)) setAllCustomers(d.customers);
+    if (Array.isArray(d.walletRequests)) setWalletRequests(d.walletRequests);
+    if (Array.isArray(d.sessions)) setSessions(d.sessions);
+    if (Array.isArray(d.sales)) setCompletedSales(d.sales);
+    if (Array.isArray(d.expenses)) setExpenses(d.expenses);
+    if (Array.isArray(d.debts)) setDebts(d.debts);
+    if (Array.isArray(d.directChats)) setDirectChats(d.directChats);
+    if (Array.isArray(d.inLoungeRequests)) setInLoungeRequests(d.inLoungeRequests);
+    if (Array.isArray(d.handovers)) setHandovers(d.handovers);
+    if (Array.isArray(d.coupons)) setCoupons(d.coupons);
+    if (Array.isArray(d.suggestions)) setSuggestions(d.suggestions);
+    if (Array.isArray(d.waitlist)) setAdminWaitlist(d.waitlist);
+    if (Array.isArray(d.gifts)) setAllGifts(d.gifts);
+    if (Array.isArray(d.externalIncomes)) setExternalIncomes(d.externalIncomes);
+    if (Array.isArray(d.aiMemory)) setAiMemory(d.aiMemory);
+    if (Array.isArray(d.adminLogs)) setAdminLogs(d.adminLogs);
+    if (Array.isArray(d.userReports)) setUserReports(d.userReports);
+    if (d.shiftLogs) setShiftLogs(d.shiftLogs);
+  }).catch(() => {});
+};
 useEffect(() => {
-if (!adminShift || !sb) return;
-const unsubs = [
-sb.from('bookings').select('*').order('created_at', { ascending: false }).limit(200).then(r => setAllBookings(r.data || [])),
-sb.from('customers').select('*').then(r => setAllCustomers(r.data || [])),
-sb.from('wallet_requests').select('*').order('created_at', { ascending: false }).limit(100).then(r => setWalletRequests(r.data || [])),
-sb.from('gifts').select('*').order('created_at', { ascending: false }).limit(100).then(r => setAllGifts(r.data || [])),
-sb.from('sessions').select('*').then(r => setSessions(r.data || [])),
-sb.from('sales').select('*').order('created_at', { ascending: false }).limit(200).then(r => setCompletedSales(r.data || [])),
-sb.from('expenses').select('*').order('created_at', { ascending: false }).limit(100).then(r => setExpenses(r.data || [])),
-sb.from('debts').select('*').then(r => setDebts(r.data || [])),
-sb.from('external_incomes').select('*').order('created_at', { ascending: false }).limit(100).then(r => setExternalIncomes(r.data || [])),
-sb.from('direct_chats').select('*').order('updated_at_ms', { ascending: false }).then(r => setDirectChats(r.data || [])),
-sb.from('in_lounge_requests').select('*').order('created_at', { ascending: false }).limit(80).then(r => setInLoungeRequests(r.data || [])),
-sb.from('suggestions').select('*').then(r => setSuggestions(r.data || [])),
-sb.from('ai_memory').select('*').order('created_at', { ascending: false }).limit(30).then(r => setAiMemory(r.data || [])),
-sb.from('admin_logs').select('*').order('created_at', { ascending: false }).limit(60).then(r => setAdminLogs(r.data || [])),
-sb.from('shift_handovers').select('*').order('created_at', { ascending: false }).limit(15).then(r => setHandovers(r.data || [])),
-sb.from('coupons').select('*').then(r => setCoupons(r.data || [])),
-sb.from('site_settings').select('data').eq('key', 'shift_logs').maybeSingle().then(r => { if (r.data?.data) setShiftLogs(r.data.data); })
-];
-const ch = sb.channel('admin-live-realtime')
-.on('postgres_changes', { event: '*', schema: 'public', table: 'bookings' }, () => sb.from('bookings').select('*').order('created_at', { ascending: false }).limit(200).then(r => setAllBookings(r.data || [])))
-.on('postgres_changes', { event: '*', schema: 'public', table: 'customers' }, () => sb.from('customers').select('*').then(r => setAllCustomers(r.data || [])))
-.on('postgres_changes', { event: '*', schema: 'public', table: 'sessions' }, () => sb.from('sessions').select('*').then(r => setSessions(r.data || [])))
-.on('postgres_changes', { event: '*', schema: 'public', table: 'in_lounge_requests' }, () => sb.from('in_lounge_requests').select('*').order('created_at', { ascending: false }).limit(80).then(r => setInLoungeRequests(r.data || [])))
-.on('postgres_changes', { event: '*', schema: 'public', table: 'wallet_requests' }, () => sb.from('wallet_requests').select('*').order('created_at', { ascending: false }).limit(100).then(r => setWalletRequests(r.data || [])))
-.on('postgres_changes', { event: '*', schema: 'public', table: 'direct_chats' }, () => sb.from('direct_chats').select('*').order('updated_at_ms', { ascending: false }).then(r => setDirectChats(r.data || [])))
-.on('postgres_changes', { event: '*', schema: 'public', table: 'site_settings' }, () => sb.from('site_settings').select('data').eq('key', 'shift_logs').maybeSingle().then(r => { if (r.data?.data) setShiftLogs(r.data.data); }))
-.on('postgres_changes', { event: '*', schema: 'public', table: 'admin_logs' }, () => sb.from('admin_logs').select('*').order('created_at', { ascending: false }).limit(60).then(r => setAdminLogs(r.data || [])))
-.subscribe();
-return () => { sb.removeChannel(ch); };
+  if (!adminShift) return;
+  loadAdmin();
+  const iv = setInterval(() => { if (!document.hidden) loadAdmin(); }, 5000);
+  return () => clearInterval(iv);
 }, [adminShift]);
 useEffect(() => {
 if (!adminShift) return;
