@@ -2476,29 +2476,46 @@ function AdminChannelPublisherTab({ config, adminSecret }) {
     </div>
   );
 }
-    function AdminOffersAndCouponsPanel({ offers, coupons, todayStr }) {
-const { showConfirm, toast } = useTwixUI();
-const [cpCode, setCpCode] = useState(''), [cpPh, setCpPh] = useState(''), [cpFix, setCpFix] = useState(''), [cpPct, setCpPct] = useState(''), [cpDays, setCpDays] = useState(7);
-return (
-<div className="space-y-4 text-xs">
-<div className="p-4 bg-neutral-950 rounded-2xl border border-pink-500/30 space-y-2">
-<strong className="text-pink-300 block">📢 إدارة العروض الحصرية ({offers.length}):</strong>
-{offers.length === 0 ? <p className="text-neutral-500">لا توجد عروض منشورة.</p> : offers.map(o => (
-<div key={o.id} className="p-2.5 bg-neutral-900 rounded-xl border border-neutral-800 space-y-1.5">
-<div className="flex flex-wrap justify-between items-center gap-2"><strong className="text-white">{o.title}</strong><div className="flex gap-1"><button onClick={() => sb.from('offers').update({ active: o.active === false }).eq('id', o.id)} className={"px-2 py-0.5 rounded font-bold text-[10px] " + (o.active === false ? 'bg-neutral-800 text-neutral-400' : 'bg-emerald-500/20 text-emerald-300')}>{o.active === false ? 'مخفي' : 'شغال'}</button><button onClick={() => sb.from('offers').update({ expires_at: Date.now() + 86400000 }).eq('id', o.id)} className="px-2 py-0.5 bg-cyan-500/20 text-cyan-300 rounded text-[10px]">+24س</button><button onClick={async () => { if (await showConfirm('حذف العرض نهائياً؟', '', true)) sb.from('offers').delete().eq('id', o.id); }} className="px-2 py-0.5 bg-rose-600 text-white rounded text-[10px]">🗑️</button></div></div>
-<div className="grid grid-cols-3 gap-1.5 text-[10px]"><div><span>السعر:</span><input type="number" defaultValue={o.price} onBlur={e => sb.from('offers').update({ price: Number(e.target.value || 0) }).eq('id', o.id)} className="w-full bg-neutral-950 p-1 rounded text-amber-400 font-mono" /></div><div><span>قبل الخصم:</span><input type="number" defaultValue={o.old_price || 0} onBlur={e => sb.from('offers').update({ old_price: Number(e.target.value || 0) }).eq('id', o.id)} className="w-full bg-neutral-950 p-1 rounded text-neutral-400 font-mono" /></div><div><span>المدة (د):</span><input type="number" defaultValue={o.duration || 60} onBlur={e => sb.from('offers').update({ duration: Number(e.target.value || 60) }).eq('id', o.id)} className="w-full bg-neutral-950 p-1 rounded text-cyan-300 font-mono" /></div></div>
-</div>
-))}
-</div>
-<div className="p-4 bg-neutral-950 rounded-2xl border border-cyan-500/30 space-y-2">
-<strong className="text-cyan-300 block">🎟️ إصدار وسجل الكوبونات ({coupons.length}):</strong>
-<form onSubmit={async e => { e.preventDefault(); if (!sb) return; const cd = cpCode.trim().toUpperCase(); if (!cd) return; await sb.from('coupons').insert({ id: cd, code: cd, target_phone: cpPh.trim(), fixed_amount: Number(cpFix || 0), percent: Number(cpPct || 0), active: true, used_by: [], expires_at: Date.now() + Number(cpDays || 7) * 86400000 }); setCpCode(''); setCpPh(''); setCpFix(''); setCpPct(''); toast('✓'); }} className="grid grid-cols-2 sm:grid-cols-6 gap-1.5">
-<input required value={cpCode} onChange={e => setCpCode(e.target.value)} placeholder="كود الكوبون" className="bg-neutral-900 p-1.5 rounded text-amber-300 font-mono uppercase" /><input value={cpPh} onChange={e => setCpPh(e.target.value)} placeholder="رقم عميل (اختياري)" className="bg-neutral-900 p-1.5 rounded text-white font-mono" /><input type="number" value={cpFix} onChange={e => setCpFix(e.target.value)} placeholder="مبلغ ج" className="bg-neutral-900 p-1.5 rounded text-emerald-400 font-mono text-center" /><input type="number" value={cpPct} onChange={e => setCpPct(e.target.value)} placeholder="نسبة %" className="bg-neutral-900 p-1.5 rounded text-cyan-300 font-mono text-center" /><input type="number" value={cpDays} onChange={e => setCpDays(e.target.value)} placeholder="أيام" className="bg-neutral-900 p-1.5 rounded text-white font-mono text-center" /><button className="py-1.5 bg-cyan-500 text-black font-black rounded">+ إصدار</button>
-</form>
-<div className="space-y-1 max-h-44 overflow-y-auto no-scrollbar">{coupons.map(cp => <div key={cp.id} className="p-2 bg-neutral-900 rounded-xl flex flex-wrap justify-between items-center gap-1 text-[10px]"><div><strong className="font-mono text-amber-400">{cp.code}</strong> ({cp.fixed_amount ? (cp.fixed_amount + "ج") : (cp.percent + "%")}) {cp.target_phone ? ("→ " + cp.target_phone) : 'عام'} | استخدمه: {(cp.used_by || []).length}</div><div className="flex gap-1"><button onClick={() => sb.from('coupons').update({ active: cp.active === false }).eq('id', cp.id)} className={"px-2 py-0.5 rounded font-bold " + (cp.active === false ? 'bg-rose-900 text-rose-200' : 'bg-emerald-500/20 text-emerald-300')}>{cp.active === false ? 'ملغي' : 'فعّال'}</button><button onClick={() => sb.from('coupons').delete().eq('id', cp.id)} className="px-2 py-0.5 bg-rose-600 text-white rounded">🗑️</button></div></div>)}</div>
-</div>
-</div>
-);
+function AdminOffersAndCouponsPanel({ offers, coupons, todayStr, adminSecret, onRefresh }) {
+  const { showConfirm, toast } = useTwixUI();
+  const [cpCode, setCpCode] = useState(''), [cpPh, setCpPh] = useState(''), [cpFix, setCpFix] = useState(''), [cpPct, setCpPct] = useState(''), [cpDays, setCpDays] = useState(7);
+  const crud = (table, op, pl = {}) => twixApi('/admin', { action: 'crud', table, op, ...pl }, { adminSecret }).then(r => { onRefresh?.(); return r; });
+  return (
+    <div className="space-y-4 text-xs">
+      <div className="p-4 bg-neutral-950 rounded-2xl border border-pink-500/30 space-y-2">
+        <strong className="text-pink-300 block">📢 إدارة العروض الحصرية ({offers.length}):</strong>
+        {offers.length === 0 ? <p className="text-neutral-500">لا توجد عروض منشورة.</p> : offers.map(o => (
+          <div key={o.id} className="p-2.5 bg-neutral-900 rounded-xl border border-neutral-800 space-y-1.5">
+            <div className="flex flex-wrap justify-between items-center gap-2">
+              <strong className="text-white">{o.title}</strong>
+              <div className="flex gap-1">
+                <button onClick={() => crud('offers', 'update', { query: 'id=eq.' + encodeURIComponent(o.id), data: { active: o.active === false } })} className={"px-2 py-0.5 rounded font-bold text-[10px] " + (o.active === false ? 'bg-neutral-800 text-neutral-400' : 'bg-emerald-500/20 text-emerald-300')}>{o.active === false ? 'مخفي' : 'شغال'}</button>
+                <button onClick={() => crud('offers', 'update', { query: 'id=eq.' + encodeURIComponent(o.id), data: { expires_at: Date.now() + 86400000 } })} className="px-2 py-0.5 bg-cyan-500/20 text-cyan-300 rounded text-[10px]">+24س</button>
+                <button onClick={async () => { if (await showConfirm('حذف العرض نهائياً؟', '', true)) crud('offers', 'delete', { query: 'id=eq.' + encodeURIComponent(o.id) }); }} className="px-2 py-0.5 bg-rose-600 text-white rounded text-[10px]">🗑️</button>
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-1.5 text-[10px]">
+              <div><span>السعر:</span><input type="number" defaultValue={o.price} onBlur={e => crud('offers', 'update', { query: 'id=eq.' + encodeURIComponent(o.id), data: { price: Number(e.target.value || 0) } })} className="w-full bg-neutral-950 p-1 rounded text-amber-400 font-mono" /></div>
+              <div><span>قبل الخصم:</span><input type="number" defaultValue={o.old_price || 0} onBlur={e => crud('offers', 'update', { query: 'id=eq.' + encodeURIComponent(o.id), data: { old_price: Number(e.target.value || 0) } })} className="w-full bg-neutral-950 p-1 rounded text-neutral-400 font-mono" /></div>
+              <div><span>المدة (د):</span><input type="number" defaultValue={o.duration || 60} onBlur={e => crud('offers', 'update', { query: 'id=eq.' + encodeURIComponent(o.id), data: { duration: Number(e.target.value || 60) } })} className="w-full bg-neutral-950 p-1 rounded text-cyan-300 font-mono" /></div>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="p-4 bg-neutral-950 rounded-2xl border border-cyan-500/30 space-y-2">
+        <strong className="text-cyan-300 block">🎟️ إصدار وسجل الكوبونات ({coupons.length}):</strong>
+        <form onSubmit={async e => { e.preventDefault(); const cd = cpCode.trim().toUpperCase(); if (!cd) return; await crud('coupons', 'insert', { data: { id: cd, code: cd, target_phone: cpPh.trim(), fixed_amount: Number(cpFix || 0), percent: Number(cpPct || 0), active: true, used_by: [], expires_at: Date.now() + Number(cpDays || 7) * 86400000 } }); setCpCode(''); setCpPh(''); setCpFix(''); setCpPct(''); toast('✓'); }} className="grid grid-cols-2 sm:grid-cols-6 gap-1.5">
+          <input required value={cpCode} onChange={e => setCpCode(e.target.value)} placeholder="كود الكوبون" className="bg-neutral-900 p-1.5 rounded text-amber-300 font-mono uppercase" />
+          <input value={cpPh} onChange={e => setCpPh(e.target.value)} placeholder="رقم عميل (اختياري)" className="bg-neutral-900 p-1.5 rounded text-white font-mono" />
+          <input type="number" value={cpFix} onChange={e => setCpFix(e.target.value)} placeholder="مبلغ ج" className="bg-neutral-900 p-1.5 rounded text-emerald-400 font-mono text-center" />
+          <input type="number" value={cpPct} onChange={e => setCpPct(e.target.value)} placeholder="نسبة %" className="bg-neutral-900 p-1.5 rounded text-cyan-300 font-mono text-center" />
+          <input type="number" value={cpDays} onChange={e => setCpDays(e.target.value)} placeholder="أيام" className="bg-neutral-900 p-1.5 rounded text-white font-mono text-center" />
+          <button className="py-1.5 bg-cyan-500 text-black font-black rounded">+ إصدار</button>
+        </form>
+        <div className="space-y-1 max-h-44 overflow-y-auto no-scrollbar">{coupons.map(cp => <div key={cp.id} className="p-2 bg-neutral-900 rounded-xl flex flex-wrap justify-between items-center gap-1 text-[10px]"><div><strong className="font-mono text-amber-400">{cp.code}</strong> ({cp.fixed_amount ? (cp.fixed_amount + "ج") : (cp.percent + "%")}) {cp.target_phone ? ("→ " + cp.target_phone) : 'عام'} | استخدمه: {(cp.used_by || []).length}</div><div className="flex gap-1"><button onClick={() => crud('coupons', 'update', { query: 'id=eq.' + encodeURIComponent(cp.id), data: { active: cp.active === false } })} className={"px-2 py-0.5 rounded font-bold " + (cp.active === false ? 'bg-rose-900 text-rose-200' : 'bg-emerald-500/20 text-emerald-300')}>{cp.active === false ? 'ملغي' : 'فعّال'}</button><button onClick={() => crud('coupons', 'delete', { query: 'id=eq.' + encodeURIComponent(cp.id) })} className="px-2 py-0.5 bg-rose-600 text-white rounded">🗑️</button></div></div>)}</div>
+      </div>
+    </div>
+  );
 }
 function AdminPacksBundlesWheelPanel({ monthlyPacks, bundles, wheelSegments, missions, config }) {
 const { toast } = useTwixUI();
