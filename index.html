@@ -2648,15 +2648,15 @@ return (
 </div>
 );
                                                                                                                                                                                                                      }
-  function AdminSettingsTab({ config, isMaster, pricing, devices, snacksMenu, monthlyPacks, bundles, wheelSegments, missions, offers, coupons, todayStr, activeShiftKey, allCustomers, allBookings, completedSales, expenses, debts }) {
-const { showAlert, toast } = useTwixUI();
-return (
-<div className="bg-neutral-900 border border-neutral-800 p-4 rounded-3xl space-y-5 text-xs">
-<AdminConfigForm config={config} isMaster={isMaster} />
-<AdminDevicesAndSnacksPanel pricing={pricing} devices={devices} snacksMenu={snacksMenu} config={config} isMaster={isMaster} todayStr={todayStr} activeShiftKey={activeShiftKey} allCustomers={allCustomers} allBookings={allBookings} completedSales={completedSales} expenses={expenses} debts={debts} />
-<AdminOffersAndCouponsPanel offers={offers} coupons={coupons} todayStr={todayStr} />
-<AdminPacksBundlesWheelPanel monthlyPacks={monthlyPacks} bundles={bundles} wheelSegments={wheelSegments} missions={missions} config={config} />
-{isMaster && (
+  function AdminSettingsTab({ config, isMaster, adminSecret, onRefresh, pricing, devices, snacksMenu, monthlyPacks, bundles, wheelSegments, missions, offers, coupons, todayStr, activeShiftKey, allCustomers, allBookings, completedSales, expenses, debts }) {
+  const { showAlert, toast } = useTwixUI();
+  return (
+    <div className="bg-neutral-900 border border-neutral-800 p-4 rounded-3xl space-y-5 text-xs">
+      <AdminConfigForm config={config} isMaster={isMaster} adminSecret={adminSecret} onRefresh={onRefresh} />
+      <AdminDevicesAndSnacksPanel pricing={pricing} devices={devices} snacksMenu={snacksMenu} config={config} isMaster={isMaster} adminSecret={adminSecret} onRefresh={onRefresh} todayStr={todayStr} activeShiftKey={activeShiftKey} allCustomers={allCustomers} allBookings={allBookings} completedSales={completedSales} expenses={expenses} debts={debts} />
+      <AdminOffersAndCouponsPanel offers={offers} coupons={coupons} todayStr={todayStr} adminSecret={adminSecret} onRefresh={onRefresh} />
+      <AdminPacksBundlesWheelPanel monthlyPacks={monthlyPacks} bundles={bundles} wheelSegments={wheelSegments} missions={missions} config={config} adminSecret={adminSecret} onRefresh={onRefresh} />
+  {isMaster && (
 <div className="p-3 bg-neutral-950 rounded-2xl border border-purple-500/40 space-y-2">
 <strong className="text-purple-400 block">🔑 تغيير أرقام الشفتات والمالك (دالة الأمان المشفرة):</strong>
 <form onSubmit={async e => {
