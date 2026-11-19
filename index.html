@@ -608,7 +608,13 @@ const ti = getBookingTimerInfo(booking, tNow);
 if (ti.state === 'inactive' || ti.state === 'finished') return null;
 const sec = ti.state === 'ended' ? ti.overtimeSec : ti.remainingSec;
 return <span className={className}>{ti.state === 'paused' ? '⏸️ ' : (ti.state === 'ended' ? '+' : '')}{Math.floor(sec / 60)}:{String(sec % 60).padStart(2, '0')}</span>;
-}
+  }
+  function OfferCountdownBadge({ expiresAt, lang = 'ar' }) {
+const [tNow, setTNow] = useState(Date.now());
+useEffect(() => { if (!expiresAt) return; const iv = setInterval(() => setTNow(Date.now()), 1000); return () => clearInterval(iv); }, [expiresAt]);
+const cd = formatOfferCountdown(expiresAt, tNow, lang);
+return (cd && !cd.expired) ? <span className="text-[10px] font-mono font-black text-rose-300 bg-rose-500/15 border border-rose-500/30 px-2 py-1 rounded-lg">⏳ {cd.text}</span> : <span className="text-[10px] text-emerald-400 font-bold">⚡ {L('متاح الآن', 'Available', lang)}</span>;
+  }
 function DirectChatBox({ phone, customerName = '', role = 'customer', lang = 'ar', initialDraft = '', onClearDraft, onReplyAdminNotify, adminSecret = '' }) {
 const [msgs, setMsgs] = useState([]); const [meta, setMeta] = useState({}); const [text, setText] = useState(initialDraft || '');
 const [media, setMedia] = useState(null); const [replyTo, setReplyTo] = useState(null); const [editTarget, setEditTarget] = useState(null);
