@@ -3162,7 +3162,14 @@ useEffect(() => {
   }, 1500);
   return () => clearTimeout(t);
 }, [adminShift, aiPilotMode, allCustomers, memories, reviews, adminSecret]);
-const handlers = createAdminHandlers({ adminShift, activeShiftKey, todayStr, config, pricing, devices, now });
+const rawH = createAdminHandlers({ adminShift, activeShiftKey, todayStr, config, pricing, devices, now });
+const handlers = {
+  ...rawH,
+  confirmBooking: (b, o) => rawH.confirmBooking(b, o).then(r => { loadAdmin(); return r; }),
+  rejectBooking: (b, o) => rawH.rejectBooking(b, o).then(r => { loadAdmin(); return r; }),
+  controlTimer: (b, a, d, f) => rawH.controlTimer(b, a, d, f).then(r => { loadAdmin(); return r; }),
+  approveGift: (g, d, t, v) => rawH.approveGift(g, d, t, v).then(r => { loadAdmin(); return r; })
+};
 const openLazyMedia = async (val, phone = '') => { if (!val && !phone) return; setViewDoc(val ? { type: 'path', path: val, phone } : { type: 'idCard', idCardPhone: phone }); };
 const approveCustomer = async (c) => {
   await twixApi('/admin', { action: 'cust_approve', phone: c.phone }, { adminSecret });
