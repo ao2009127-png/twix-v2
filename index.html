@@ -2407,6 +2407,57 @@ return (
 </div>
 );
   }
+function AdminChannelPublisherTab({ config, adminSecret }) {
+  const { showAlert, showConfirm, toast } = useTwixUI();
+  const [posts, setPosts] = useState([]), [text, setText] = useState(''), [aiIdea, setAiIdea] = useState('');
+  const [pinned, setPinned] = useState(false), [media, setMedia] = useState(null), [audio, setAudio] = useState(null);
+  const [addPoll, setAddPoll] = useState(false), [pQ, setPQ] = useState(''), [pOpts, setPOpts] = useState(['', '', '']);
+  const [busy, setBusy] = useState(false), [aiBusy, setAiBusy] = useState(false);
+  const load = () => twixApi('/channel', { action: 'list' }).then(d => setPosts(d.posts || [])).catch(() => {});
+  useEffect(() => { load(); }, []);
+  const draftWithAI = async () => {
+    if (aiBusy) return; setAiBusy(true);
+    try {
+      const topic = aiIdea.trim() || text.trim() || 'عروض الصالة وحجز البلايستيشن';
+      const r = await twixApi('/admin-chat', { adminSecret, message: 'اكتب منشور إعلاني جذاب ومرتب بالعربي للقناة الرسمية لصالة الألعاب عن: "' + topic + '". اكتبه جاهز للنشر مباشرة بدون مقدمات.', loungeContext: { loungeName: config.loungeName, city: config.cityLocation } });
+      const clean = cleanAIText(r?.reply || '');
+      if (clean) { setText(clean); toast('🤖 تم صياغة المنشور!'); }
+    } catch { showAlert('تعذر الاتصال بالـ AI الآن.'); } finally { setAiBusy(false); }
+  };
+  const publish = async (e) => {
+    e.preventDefault(); const opts = addPoll ? pOpts.map(x => x.trim()).filter(Boolean) : [];
+    if ((!text.trim() && !media && !audio && opts.length < 2) || busy) return; setBusy(true);
+    try {
+      const poll = opts.length >= 2 ? { q: pQ.trim() || text.trim(), options: opts, votes: {}, reactsDisabled: false } : null;
+      await twixApi('/channel', { action: 'post', text: text.trim(), pinned, mediaUrl: media?.url || audio?.audioPath || null, mediaType: media ? media.kind : (audio ? 'audio' : null), poll, adminSecret }, { adminSecret });
+      setText(''); setAiIdea(''); setMedia(null); setAudio(null); setPinned(false); setAddPoll(false); setPQ(''); setPOpts(['', '', '']);
+      playNotificationSound('cash'); toast('📢 تم النشر في القناة وإشعار الأعضاء!'); load();
+    } catch (er) { showAlert(er?.message || 'تعذر النشر'); } finally { setBusy(false); }
+  };
+  return (
+    <div className="space-y-4 text-xs">
+      <form onSubmit={publish} className="bg-neutral-900 border border-emerald-500/40 p-4 rounded-3xl space-y-2.5">
+        <strong className="text-emerald-400 text-sm block">📢 نشر إعلان في القناة الرسمية (مع إشعار للكل):</strong>
+        <div className="flex gap-1.5">
+          <input value={aiIdea} onChange={e => setAiIdea(e.target.value)} placeholder="🤖 فكرة الإعلان (مثلاً: خصم 20% النهاردة)..." className="flex-1 bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-1.5 text-white" />
+          <button type="button" disabled={aiBusy} onClick={draftWithAI} className="px-3 py-1.5 bg-purple-600 text-white font-black rounded-xl shrink-0">{aiBusy ? '⏳' : '🤖 اكتب بالـ AI'}</button>
+        </div>
+        <textarea rows={3} value={text} onChange={e => setText(e.target.value)} placeholder="نص المنشور..." className="w-full bg-neutral-950 border border-neutral-800 rounded-xl p-2.5 text-white" />
+        {addPoll && <div className="p-2.5 bg-neutral-950 rounded-2xl border border-purple-500/30 space-y-1.5"><input value={pQ} onChange={e => setPQ(e.target.value)} placeholder="سؤال الاستطلاع..." className="w-full bg-neutral-900 p-1.5 rounded-lg text-white font-bold" />{pOpts.map((o, i) => <input key={i} value={o} onChange={e => setPOpts(pOpts.map((x, j) => j === i ? e.target.value : x))} placeholder={"خيار " + (i + 1)} className="w-full bg-neutral-900 p-1.5 rounded-lg text-white" />)}</div>}
+        <div className="flex flex-wrap gap-2 items-center">
+          <FilePickerButton allowVideo={true} bucket="twix-public" folder="channel" label={media ? '✓ مرفق جاهز' : '📷 صورة/فيديو'} onPick={(u, _, __, kind) => setMedia({ url: u, kind })} className="px-3 py-1.5 bg-neutral-800 text-cyan-300 rounded-xl font-bold" />
+          {media && <button type="button" onClick={() => setMedia(null)} className="text-[10px] text-rose-400 font-bold">✕ إلغاء المرفق</button>}
+          <VoiceMicButton folder="channel" onSendAudio={a => setAudio(a)} />
+          {audio && <button type="button" onClick={() => setAudio(null)} className="text-[10px] text-emerald-300 font-bold">🎤 صوت جاهز ✕</button>}
+          <button type="button" onClick={() => setAddPoll(!addPoll)} className={"px-2.5 py-1.5 rounded-xl font-bold " + (addPoll ? 'bg-purple-600 text-white' : 'bg-neutral-800 text-purple-300')}>📊 استطلاع</button>
+          <label className="flex items-center gap-1 text-amber-300 font-bold"><input type="checkbox" checked={pinned} onChange={e => setPinned(e.target.checked)} /> 📌 تثبيت</label>
+          <button disabled={busy} className="mr-auto px-4 py-2 bg-amber-500 text-black font-black rounded-xl">{busy ? '⏳' : 'نشر 🚀'}</button>
+        </div>
+      </form>
+      {/* POSTS_HERE */}
+    </div>
+  );
+}
     function AdminOffersAndCouponsPanel({ offers, coupons, todayStr }) {
 const { showConfirm, toast } = useTwixUI();
 const [cpCode, setCpCode] = useState(''), [cpPh, setCpPh] = useState(''), [cpFix, setCpFix] = useState(''), [cpPct, setCpPct] = useState(''), [cpDays, setCpDays] = useState(7);
