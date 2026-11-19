@@ -2987,8 +2987,8 @@ function AdminAIChatModal({ adminSecret, setAdminSecret, adminShift, buildCtx, e
     try {
       const h = v.startsWith('sha256:') ? v : await sha256Hex(normalizeDigits(v));
       const res = await twixApi('/auth/admin-login', { pinHash: h }, { skipAuth: true }).catch(() => null);
-      if (res?.role) { setAiRole(res.role); setAiKeySecret(h); setAdmTok(res.adminToken); setShowSec(false); e.target.reset(); playNotificationSound('cash'); toast(res.role === 'master' ? '👑 وضع المالك نشط في الـ AI!' : ('👤 وضع الشفت (' + res.role + ')')); return; }
-      const chk = await fetch(AI_WORKER_URL + "/admin-history", { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ adminSecret: v, action: 'get' }) }).catch(() => null);
+      if (res?.role) { setAiRole(res.role); setAiKeySecret(h); setShowSec(false); e.target.reset(); playNotificationSound('cash'); toast(res.role === 'master' ? '👑 وضع المالك نشط في الـ AI!' : ('👤 وضع الشفت (' + res.role + ')')); return; }
+  const chk = await fetch(AI_WORKER_URL + "/admin-history", { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ adminSecret: v, action: 'get' }) }).catch(() => null);
       if (chk && chk.ok) { setAiRole('master'); setAiKeySecret(v); setShowSec(false); e.target.reset(); playNotificationSound('cash'); toast('👑 وضع المالك نشط!'); return; }
       playNotificationSound('alert'); showAlert('⚠️ الرقم السري غير صحيح!');
     } finally { setPinBusy(false); }
