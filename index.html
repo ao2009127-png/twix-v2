@@ -1897,6 +1897,7 @@ setComment(''); playNotificationSound('cash'); toast(L('تم نشر التقيي
 };
 const addSug = async (e) => {
 e.preventDefault(); if (busy || !wish.trim()) return;
+if (!currentCustomer) return showAlert(L('سجل دخولك أولاً لإرسال مقترح.', 'Sign in first.', lang));
 setBusy(true);
 try {
 await twixApi('/community/post', { type: 'suggestion', wish: wish.trim() });
