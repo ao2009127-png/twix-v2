@@ -2025,14 +2025,7 @@ return (
 );
   }
   function AccountAchievementsBox({ currentCustomer, bookings, missions, config, lang }) {
-const { showAlert, toast } = useTwixUI(); const [inStoreSales, setInStoreSales] = useState([]), [busyId, setBusyId] = useState('');
-useEffect(() => {
-if (!currentCustomer?.phone || !sb) return;
-const load = () => { sb.from('sales').select('*').eq('customer_phone', currentCustomer.phone).then(r => setInStoreSales(r.data || [])); };
-load();
-const ch = sb.channel('acc-sales-' + currentCustomer.phone).on('postgres_changes', { event: '*', schema: 'public', table: 'sales', filter: 'customer_phone=eq.' + currentCustomer.phone }, () => load()).subscribe();
-return () => { sb.removeChannel(ch); };
-}, [currentCustomer?.phone]);
+const { showAlert, toast } = useTwixUI(); const [busyId, setBusyId] = useState('');
 const doneBks = bookings.filter(b => b.status === 'confirmed' && !(b.is_pack_order || b.isPackOrder) && ((b.checked_in || b.checkedIn) || (b.timer_status || b.timerStatus) === 'finished'));
 const stats = { hours_ps5: 0, hours_ps4: 0, multi_total: 0, snacks_total: 0 };
 doneBks.forEach(b => {
@@ -2040,11 +2033,6 @@ const ds = b.devices_summary || b.devicesSummary || '';
 const devs = b.booked_devices || b.bookedDevices || [{ type: ds.includes('PS5') ? 'PS5' : 'PS4', mode: ds.includes('ملتي') ? 'multi' : 'single', duration: b.duration }];
 devs.forEach(d => { const h = Number(d.duration || 30) / 60; if (d.type === 'PS5') stats.hours_ps5 += h; else stats.hours_ps4 += h; if (d.mode === 'multi') stats.multi_total += 1; });
 if (Number(b.total_snacks_cost ?? b.totalSnacksCost ?? 0) > 0) stats.snacks_total += 1;
-});
-inStoreSales.forEach(sl => {
-const h = Number(sl.duration_mins ?? sl.durationMins ?? 0) / 60, dn = sl.dev_name || sl.devName || '';
-if (dn.includes('PS5') || dn.includes('5')) stats.hours_ps5 += h; else if (dn.includes('PS4') || dn.includes('4')) stats.hours_ps4 += h;
-if ((sl.snack_items || sl.snackItems || []).length > 0) stats.snacks_total += 1;
 });
 const curLvl = calculateInfiniteLevel(currentCustomer.xp || 50, currentCustomer.hours_played ?? currentCustomer.hoursPlayed ?? 0, lang).level;
 const claimedArr = currentCustomer.claimed_missions || currentCustomer.claimedMissions || [];
