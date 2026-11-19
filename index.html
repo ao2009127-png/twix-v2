@@ -3369,9 +3369,10 @@ if (remSec <= alSec && remSec > 0 && !alertRef.current[k1]) { alertRef.current[k
 if (remSec <= 300 && remSec > 0 && !alertRef.current[k5]) { alertRef.current[k5] = true; playNotificationSound('alarm'); triggerBrowserNotification('🔔 5m left!', 'TWIX'); }
 }, [remSec, myActiveBooking?.id, activeTimer.state, custSettings.alertMinutes]);
 const sendQuickInLounge = async (type, detail, soundType, extra = {}) => {
-if (!sb) return; const id = "req-" + Date.now();
-await sb.from('in_lounge_requests').insert({ id, screen_name: myActiveBooking?.devices_summary || myActiveBooking?.devicesSummary || 'طاولة عميل', customer_name: (custSettings.useNickname && custSettings.nickname) ? custSettings.nickname : (currentCustomer?.name || 'عميل'), customer_phone: currentCustomer?.phone || '', type, detail, status: 'pending', prep_stage: 'received', time: getCairoTimeStr(new Date(), lang), ...extra });
+try {
+await twixApi('/in-lounge', { deviceId: myActiveBooking?.assigned_device_ids?.[0] || devices[0]?.id || 'd1', screenName: myActiveBooking?.devices_summary || 'طاولة عميل', senderLabel: (custSettings.useNickname && custSettings.nickname) ? custSettings.nickname : (currentCustomer?.name || 'عميل'), type, detail, ...extra });
 playNotificationSound(soundType);
+} catch (err) { showAlert(err?.message || L('سجل الدخول أولاً.', 'Sign in first.', lang)); }
 };
 const handleRequestSmartExtension = async (bk = myActiveBooking) => {
 if (!bk) return;
@@ -3379,25 +3380,18 @@ const curEndMs = (bk.actual_start_ms || bk.actualStartMs || parseCairoSlotMs(bk.
 const devList = bk.booked_devices || bk.bookedDevices || [{ type: 'PS5', mode: 'single' }];
 const chk = await findAvailableDevicesForSlot(gp('year') + "-" + gp('month') + "-" + gp('day'), gp('hour') + ":" + gp('minute'), devList.map(d => ({ ...d, duration: 30 })), devices, bk.id, bk.assigned_device_ids || bk.assignedDeviceIds);
 if (!chk.ok) return showAlert("⚠️ " + chk.error);
-await sendQuickInLounge('extend', "طلب تمديد 30د لحجز " + bk.ref, 'cash', { booking_id: bk.id, booking_ref: bk.ref, add_mins: 30 }); toast(L('✓ تم إرسال طلب تمديد 30د للمدير!', '✓ 30m extend request sent!', lang));
+await sendQuickInLounge('extend', "طلب تمديد 30د لحجز " + bk.ref, 'cash', { bookingId: bk.id, bookingRef: bk.ref, addMins: 30 }); toast(L('✓ تم إرسال طلب تمديد 30د للمدير!', '✓ 30m extend request sent!', lang));
 };
 const handleEmergencyCancel = async (bk = myActiveBooking) => {
-if (!bk) return; const ti = getBookingTimerInfo(bk, now), totM = Number(bk.duration || 30), elM = Math.max(1, Math.ceil((totM * 60 - ti.remainingSec) / 60)), bTot = Number(bk.total_cost ?? bk.totalCost ?? 0), bDev = Number(bk.total_devices_cost ?? bk.totalDevicesCost ?? bTot), bSnk = Number(bk.total_snacks_cost ?? bk.totalSnacksCost ?? 0), used = Math.min(bTot, Math.round(bDev * Math.min(1, elM / totM)) + bSnk), refDue = Math.max(0, bTot - used);
+if (!bk) return; const ti = getBookingTimerInfo(bk, Date.now()), totM = Number(bk.duration || 30), elM = Math.max(1, Math.ceil((totM * 60 - ti.remainingSec) / 60)), bTot = Number(bk.total_cost ?? bk.totalCost ?? 0), bDev = Number(bk.total_devices_cost ?? bk.totalDevicesCost ?? bTot), bSnk = Number(bk.total_snacks_cost ?? bk.totalSnacksCost ?? 0), used = Math.min(bTot, Math.round(bDev * Math.min(1, elM / totM)) + bSnk), refDue = Math.max(0, bTot - used);
 if (!(await showConfirm(L("⚠️ إلغاء طارئ (" + bk.ref + "): استهلكت " + elM + "د (" + used + "ج) | متبقي " + refDue + "ج؟", "⚠️ Emergency Cancel (" + bk.ref + "): Used " + elM + "m (" + used + " EGP)?", lang), '', true))) return;
-await sendQuickInLounge('emergency_cancel', "إلغاء طارئ " + bk.ref + " (" + used + "ج)", 'alert', { booking_id: bk.id, booking_ref: bk.ref, customer_phone: bk.phone, elapsed_mins: elM, used_cost: used, refund_due: refDue }); toast(L('تم إرسال طلب الإلغاء الطارئ.', 'Emergency cancel sent.', lang));
+await sendQuickInLounge('emergency_cancel', "إلغاء طارئ " + bk.ref + " (" + used + "ج)", 'alert', { bookingId: bk.id, bookingRef: bk.ref, elapsedMins: elM, usedCost: used, refundDue: refDue }); toast(L('تم إرسال طلب الإلغاء الطارئ.', 'Emergency cancel sent.', lang));
 };
-const notifKey = (n) => String(n?.id || ((n?.title || '') + '|' + (n?.date || '') + '|' + (n?.time || '')));
-const readIdsKey = 'twix_read_notifs_' + (currentCustomer?.phone || '');
-const readNotifIds = currentCustomer ? safeJSONParse(readIdsKey, []) : [];
-const unreadNotifs = (currentCustomer?.notifications || []).filter(n => !n.read && !readNotifIds.includes(notifKey(n)));
-const markAllNotifsRead = () => {
+const unreadNotifs = myNotifications.filter(n => !n.is_read);
+const markNotifCatRead = (cat = 'all') => {
 if (!currentCustomer) return;
-const list = currentCustomer.notifications || [];
-if (!list.length) return;
-safeSetStorage(readIdsKey, [...new Set([...readNotifIds, ...list.map(notifKey)])].slice(-150));
-const readList = list.map(n => ({ ...n, read: true }));
-setCurrentCustomer(p => p ? { ...p, notifications: readList } : p);
-if (sb) sb.from('customers').update({ notifications: readList }).eq('phone', currentCustomer.phone).then(() => {}, () => {});
+setMyNotifications(p => p.map(n => (cat === 'all' || (n.category || 'general') === cat) ? { ...n, is_read: true } : n));
+twixApi('/notifications/read', { category: cat }).catch(() => {});
 };
 const navLinks = [['home', L('الرئيسية', 'Home', lang)], ['booking', L('احجز 🎮', 'Book 🎮', lang)], ['bundles', L('🎁 الباقات', '🎁 Bundles', lang)], ['parties', L('🎉 الحفلات', '🎉 Parties', lang)], ['channel', L('📢 القناة', '📢 Channel', lang)], ['challenges', L('⚔️ الساحة', '⚔️ Arena', lang)], ['predictions', L('⚽ التوقعات', '⚽ Predict', lang)], ['wheel', L('🎡 العجلة', '🎡 Wheel', lang)], ['squad_hub', L('👥 الشلة', '👥 Squad', lang)], ['in_lounge', L('🛎️ الطاولة', '🛎️ Table', lang)], ['guide', L('📜 الدليل', '📜 Guide', lang)]];
 const customerConfig = globalFrozen ? { ...config, maintenanceClosed: { active: true, message: '⚠️ الصالة متوقفة مؤقتاً لوجود مشكلة فنية طارئة — الحجز متوقف مؤقتاً وسنعود حالاً 🎮', messageEn: '⚠️ Lounge temporarily frozen due to a technical issue — bookings paused briefly 🎮' } } : config;
