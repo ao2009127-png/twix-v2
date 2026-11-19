@@ -1084,6 +1084,7 @@ return (
 <label className="flex items-start gap-2 p-2.5 bg-amber-500/10 border border-amber-500/30 rounded-2xl cursor-pointer"><input type="checkbox" required checked={policyChecked} onChange={e => setPolicyChecked(e.target.checked)} className="mt-0.5" /><span className="text-[11px] font-bold text-amber-200">{L('أوافق على شروط الصالة وسياسة الإلغاء وعدم الاسترداد التلقائي للتحويلات الخارجية.', 'I agree to lounge terms & cancellation/refund policy.', lang)}</span></label>
 <button disabled={busy} className="w-full py-3 bg-amber-500 text-black font-black rounded-2xl text-sm">{busy ? '⏳...' : (L('المتابعة للدفع (', 'Continue to Payment (', lang) + finalTotalCost + L(' ج.م) ➔', ' EGP) →', lang))}</button>
 </form>
+<LoungeRatingSummary reviews={reviews} currentCustomer={currentCustomer} allowQuickRate={true} onOpenReviews={() => navigate('reviews')} lang={lang} />
 </div>
 );
               }
