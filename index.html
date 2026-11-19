@@ -3167,43 +3167,35 @@ useEffect(() => {
 const handlers = createAdminHandlers({ adminShift, activeShiftKey, todayStr, config, pricing, devices, now });
 const openLazyMedia = async (val, phone = '') => { if (!val && !phone) return; setViewDoc(val ? { type: 'path', path: val, phone } : { type: 'idCard', idCardPhone: phone }); };
 const approveCustomer = async (c) => {
-if (!sb) return; await sb.from('customers').update({ status: 'active' }).eq('phone', c.phone);
-await pushCustomerMeta(c.phone, { notifTitle: "✅ تم تفعيل حسابك في " + config.loungeName + "!", notifBody: "يمكنك الآن الحجز واللعب." });
-if (c.pending_referral_code && !c.referral_paid) { const { data: snap } = await sb.from('customers').select('name, phone').eq('my_referral_code', c.pending_referral_code).limit(1); if (snap?.[0]) { const rd = snap[0], rAmt = Number(config.rewardsConfig?.referral ?? 5); await submitGiftRequest({ customerPhone: rd.phone, customerName: rd.name, sourceType: 'referral', title: "🤝 بونص دعوة (" + c.name + ") — " + rAmt + "ج", rewardType: 'wallet', amount: rAmt, uniqueKey: "ref-inv-" + rd.phone + "-" + c.phone }); await sb.from('customers').update({ referral_paid: true }).eq('phone', c.phone); } }
-logSystemEvent(adminShift, 'APPROVE_CUSTOMER', c.phone); playNotificationSound('cash'); toast('✓ تم التفعيل!');
+  await twixApi('/admin', { action: 'cust_approve', phone: c.phone }, { adminSecret });
+  loadAdmin(); playNotificationSound('cash'); toast('✓ تم التفعيل!');
 };
 const calcSessionPlayCost = (ses, nowMs) => {
-const devObj = devices.find(x => x.id === (ses.device_id || ses.deviceId)), segs = ses.segments || [];
-const pSec = Number(ses.paused_total_sec || 0) + ((ses.is_paused && ses.paused_at_ms) ? Math.floor((nowMs - ses.paused_at_ms) / 1000) : 0);
-const curStart = ses.segment_anchor_ms || new Date(ses.start_time).getTime(), curSec = Math.max(0, Math.floor((nowMs - curStart) / 1000) - (ses.segment_anchor_ms ? 0 : pSec));
-const curMins = Math.max(1, Math.ceil(curSec / 60)), curCost = calcDevicePrice(pricing, ses.dev_type || ses.devType, ses.mode, curMins, segs.length ? 0 : (config.graceMinutes || 5), devObj?.custom_pricing || devObj?.customPricing);
-return { totalMins: segs.reduce((a, s) => a + Number(s.mins || 0), 0) + curMins, curMins, curCost, playCost: segs.reduce((a, s) => a + Number(s.cost || 0), 0) + curCost };
+  const devObj = devices.find(x => x.id === (ses.device_id || ses.deviceId)), segs = ses.segments || [];
+  const pSec = Number(ses.paused_total_sec || 0) + ((ses.is_paused && ses.paused_at_ms) ? Math.floor((nowMs - ses.paused_at_ms) / 1000) : 0);
+  const curStart = ses.segment_anchor_ms || new Date(ses.start_time).getTime(), curSec = Math.max(0, Math.floor((nowMs - curStart) / 1000) - (ses.segment_anchor_ms ? 0 : pSec));
+  const curMins = Math.max(1, Math.ceil(curSec / 60)), curCost = calcDevicePrice(pricing, ses.dev_type || ses.devType, ses.mode, curMins, segs.length ? 0 : (config.graceMinutes || 5), devObj?.custom_pricing || devObj?.customPricing);
+  return { totalMins: segs.reduce((a, s) => a + Number(s.mins || 0), 0) + curMins, curMins, curCost, playCost: segs.reduce((a, s) => a + Number(s.cost || 0), 0) + curCost };
 };
 const switchWalkInSegment = async (ses, { newDevId = null, newMode = null } = {}) => {
-if (!sb) return; const { curMins, curCost } = calcSessionPlayCost(ses, Date.now()), seg = { devName: ses.dev_name || ses.devName, devType: ses.dev_type || ses.devType, mode: ses.mode, mins: curMins, cost: curCost }, nextDev = newDevId ? devices.find(d => d.id === newDevId) : null;
-if (nextDev && nextDev.id !== (ses.device_id || ses.deviceId)) { await sb.from('devices').update({ status: 'available' }).eq('id', ses.device_id || ses.deviceId); await sb.from('devices').update({ status: 'busy' }).eq('id', nextDev.id); }
-await sb.from('sessions').update({ device_id: nextDev ? nextDev.id : (ses.device_id || ses.deviceId), dev_name: nextDev ? nextDev.name : (ses.dev_name || ses.devName), dev_type: nextDev ? nextDev.type : (ses.dev_type || ses.devType), mode: newMode || ses.mode, segments: [...(ses.segments || []), seg], segment_anchor_ms: Date.now() }).eq('id', ses.id);
-playNotificationSound('click'); toast('✓ تم التبديل!');
+  const { curMins, curCost } = calcSessionPlayCost(ses, Date.now()), seg = { devName: ses.dev_name || ses.devName, devType: ses.dev_type || ses.devType, mode: ses.mode, mins: curMins, cost: curCost };
+  await twixApi('/admin', { action: 'walkin_switch', id: ses.id, newDevId, newMode, seg }, { adminSecret });
+  loadAdmin(); playNotificationSound('click'); toast('✓ تم التبديل!');
 };
 const addSnackToSes = async (ses, snackId) => {
-const sn = snacksMenu.find(x => x.id === snackId); if (!sn || !sb) return;
-try { await atomicAdjustSnackStock({ [snackId]: -1 }); const curCost = Number(ses.snacks_cost || 0), curItems = ses.snack_items || []; await sb.from('sessions').update({ snacks_cost: curCost + sn.price, snack_items: [...curItems, { id: sn.id, name: sn.name, price: sn.price }] }).eq('id', ses.id); playNotificationSound('click'); }
-catch (err) { showAlert(err?.message || 'نفذت الكمية!'); }
+  try { await twixApi('/admin', { action: 'walkin_snack', id: ses.id, snackId, delta: 1 }, { adminSecret }); loadAdmin(); playNotificationSound('click'); }
+  catch (err) { showAlert(err?.message || 'نفذت الكمية!'); }
 };
 const finishSes = async (ses, totalBill, mins, check, dmg = 0, splitPay = null) => {
-if (!sb) return; const finalTot = Number(totalBill) + Number(dmg || 0), cashPart = splitPay ? Number(splitPay.cash || 0) : finalTot, walPart = splitPay ? Number(splitPay.wallet || 0) : 0, debtPart = splitPay ? Number(splitPay.debt || 0) : 0;
-const cPhone = ses.customer_phone || ses.customerPhone, cName = ses.customer_name || ses.customerName, dName = ses.dev_name || ses.devName;
-if (walPart > 0 && cPhone) { const { error: rpcE } = await sb.rpc('push_customer_meta', { p_phone: cPhone, p_wal_delta: -walPart, p_reason: "حساب جلسة (" + dName + ")", p_date: todayStr, p_time: getCairoTimeStr() }); if (rpcE) throw new Error('رصيد المحفظة غير كافٍ!'); }
-if (debtPart > 0) await sb.from('debts').insert({ id: "dbt-" + Date.now(), customer_name: cName, phone: cPhone || '', amount: debtPart, note: "متبقي جلسة " + dName, paid: false, shift_id: activeShiftKey, date: todayStr });
-if (cPhone) { const xpAdd = Math.round(mins * 1.5), hrsAdd = Number((mins / 60).toFixed(2)); await sb.rpc('adjust_customer_booking_resources', { p_phone: cPhone, p_hours_add: hrsAdd, p_xp_add: xpAdd, p_spent_add: finalTot, p_date: todayStr, p_time: getCairoTimeStr() }); await updatePublicRankXP(cPhone, cName, xpAdd); }
-const sid = "sale-" + Date.now(), sale = { id: sid, ref: "REC-" + Math.floor(1000 + Math.random() * 9000), dev_name: dName, customer_name: cName, customer_phone: cPhone || '', duration_mins: mins, snack_items: ses.snack_items || [], snacks_cost: Number(ses.snacks_cost || 0), total_cost: cashPart, full_bill: finalTot, wallet_paid: walPart, debt_added: debtPart, source: 'in_store', shift_id: activeShiftKey, date: todayStr, time: getCairoTimeStr(), controllers_check: check, damage_fee: dmg };
-await sb.from('sales').insert(sale); await sb.from('sessions').delete().eq('id', ses.id); await sb.from('devices').update({ status: 'available' }).eq('id', ses.device_id || ses.deviceId);
-logSystemEvent(adminShift, 'FINISH_SES', dName + ": " + finalTot + "ج"); setReceipt(sale); playNotificationSound('cash');
+  const fin = Number(totalBill) + Number(dmg || 0);
+  const r = await twixApi('/admin', { action: 'walkin_finish', id: ses.id, totalBill, mins, ctrl: check, damageFee: dmg, cash: splitPay ? Number(splitPay.cash || 0) : fin, wallet: Number(splitPay?.wallet || 0), debt: Number(splitPay?.debt || 0), dueDate: splitPay?.dueDate || todayStr }, { adminSecret });
+  loadAdmin(); if (r?.sale) setReceipt(r.sale); playNotificationSound('cash');
 };
 const settleMatchAndReward = async (m, sA, sB) => {
-if (!m || m.status !== 'open' || !sb) return 0; let w = 0; const pr = m.predictions || {}, prize = Number(config.rewardsConfig?.prediction ?? 35);
-for (const ph of Object.keys(pr)) if (Number(pr[ph].scoreA) === Number(sA) && Number(pr[ph].scoreB) === Number(sB)) { w++; await submitGiftRequest({ customerPhone: ph, customerName: pr[ph].customerName || ph, sourceType: 'prediction', title: "⚽ فوز توقع (" + (m.team_a || m.teamA) + " " + sA + "-" + sB + " " + (m.team_b || m.teamB) + ") — " + prize + "ج", rewardType: 'wallet', amount: prize, uniqueKey: "pred-" + m.id + "-" + ph }); }
-await sb.from('matches').update({ score_a: sA, score_b: sB, status: 'closed' }).eq('id', m.id); playNotificationSound('cash'); return w;
+  if (!m || m.status !== 'open') return 0; let w = 0; const pr = m.predictions || {}, prize = Number(config.rewardsConfig?.prediction ?? 35);
+  for (const ph of Object.keys(pr)) if (Number(pr[ph].scoreA) === Number(sA) && Number(pr[ph].scoreB) === Number(sB)) { w++; await twixApi('/admin', { action: 'dossier_edit', phone: ph, walDelta: prize, reason: "⚽ فوز توقع (" + (m.team_a || m.teamA) + " " + sA + "-" + sB + " " + (m.team_b || m.teamB) + ")" }, { adminSecret }).catch(() => {}); }
+  await twixApi('/admin', { action: 'crud', table: 'matches', op: 'update', query: 'id=eq.' + encodeURIComponent(m.id), data: { score_a: sA, score_b: sB, status: 'closed' } }, { adminSecret });
+  loadAdmin(); playNotificationSound('cash'); return w;
 };
 const openShiftClock = async (sh) => {
 if (!sb || (sh !== 'shift_1' && sh !== 'shift_2')) return;
