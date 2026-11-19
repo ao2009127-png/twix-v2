@@ -687,6 +687,7 @@ const [wType, setWType] = useState(walletMap[0]?.id || 'vodafone');
 const walDed = payMethod === 'wallet_full' ? totalCost : (payMethod === 'hybrid' ? Math.max(1, Math.min(Math.min(cWal, totalCost - 1), hybridWal || Math.floor(totalCost / 2))) : 0);
 const remCash = payMethod === 'prepaid_hours' ? 0 : Math.max(0, totalCost - walDed);
 const submitAIOrder = async () => {
+if (Number(currentCustomer?.unpaid_debt ?? currentCustomer?.unpaidDebt ?? 0) > 0) return showAlert(L('يوجد مديونية شكك غير مسددة — سددها بالصالة للحجز.', 'Unpaid debt on account — settle to book.', lang));
 if (busy) return; setBusy(true);
 try {
 const res = await twixApi('/bookings/create', { bookingType: bType, offerId: matchedOffer?.id, bundleId: matchedBundle?.id, packId: matchedPack?.id, deviceType: effDType, customerName: name.trim(), phone: normalizeDigits(phone).trim(), date: bDate, time: bTime, partyHours: Math.max(2, Math.round(effDur / 60)), attendeesCount: Number(draft.attendeesCount || 10), bookedDevices: [{ id: 1, type: effDType, mode: effMode, duration: effDur }], promoCode: promoCode.trim(), paymentMethod: payMethod, hybridWalletAmount: walDed, senderPhone: normalizeDigits(senderPh).trim(), senderWalletName: senderNm.trim(), walletType: wType, receiptPath: recImg || '', receiptHash: recHash || '', receiptPreviewB64: recB64 || '' });
