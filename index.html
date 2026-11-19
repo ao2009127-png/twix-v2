@@ -2184,8 +2184,9 @@ const r = await twixApi('/admin', { action: 'reject_booking', id: b.id, refundCa
 playNotificationSound('alert'); return r;
 };
 const controlTimer = async (b, action, deltaMins = 0, addFee = false) => {
-const r = await twixApi('/admin', { action: 'timer_control', id: b.id, timerAction: action, deltaMins, addFee });
-playNotificationSound('click'); return r;
+  const ti = getBookingTimerInfo(b, Date.now());
+  const r = await twixApi('/admin', { action: 'timer_control', id: b.id, timerAction: action, deltaMins, addFee, remSec: ti.remainingSec });
+  playNotificationSound('click'); return r;
 };
 const approveGift = async (g, sDate, sTime, vDays = 7) => {
 const r = await twixApi('/admin', { action: 'gift_review', id: g.id, approve: true, date: sDate, time: sTime, validDays: vDays });
