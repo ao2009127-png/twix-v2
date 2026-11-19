@@ -1772,12 +1772,27 @@ function PeerChatPanel({ currentCustomer, custSettings, preselect, lang }) {
 const { showAlert, showConfirm, showPrompt, toast } = useTwixUI();
 const [chats, setChats] = useState([]), [blocked, setBlocked] = useState([]), [selPeer, setSelPeer] = useState(preselect || null), [chatMeta, setChatMeta] = useState(null), [msgs, setMsgs] = useState([]);
 const [lookupQ, setLookupQ] = useState(''), [text, setText] = useState(''), [media, setMedia] = useState(null), [replyTo, setReplyTo] = useState(null), [editTarget, setEditTarget] = useState(null), [secMode, setSecMode] = useState(0), [voOpen, setVoOpen] = useState(null), [busy, setBusy] = useState(false);
-const myPh = currentCustomer.phone, hideSeen = !!custSettings.hideSeen, typRef = useRef(0);
+const myPh = currentCustomer.phone, hideSeen = !!custSettings.hideSeen, typRef = useRef(0), boxRef = useRef(null), lastIdRef = useRef(''), msgRefs = useRef({});
 useEffect(() => { if (preselect?.phone) setSelPeer(preselect); }, [preselect?.phone]);
+useEffect(() => {
+  const tail = msgs[msgs.length - 1];
+  if (tail && tail.id !== lastIdRef.current) {
+    const el = boxRef.current, nearBot = !el || (el.scrollHeight - el.scrollTop - el.clientHeight) < 120;
+    if (!lastIdRef.current || nearBot) setTimeout(() => el && (el.scrollTop = el.scrollHeight), 40);
+    lastIdRef.current = tail.id;
+  }
+}, [msgs.length, selPeer?.phone]);
 const loadList = () => twixApi('/peer', { action: 'list' }).then(d => { setChats(d.chats || []); setBlocked(d.blocked || []); }).catch(() => {});
 const loadMsgs = () => { if (!selPeer?.phone) return; twixApi('/peer', { action: 'msgs', peerPhone: selPeer.phone, hideSeen }).then(d => { setChatMeta(d.chat || null); setMsgs(d.msgs || []); }).catch(() => {}); };
-useEffect(() => { loadList(); loadMsgs(); const iv = setInterval(() => { if (!document.hidden) { loadList(); loadMsgs(); } }, 4500); return () => clearInterval(iv); }, [selPeer?.phone, hideSeen]);
-const findPeer = async (e) => { e.preventDefault(); if (!lookupQ.trim()) return; try { const d = await twixApi('/peer', { action: 'lookup', query: normalizeDigits(lookupQ).trim() }); if (d?.user) { setSelPeer({ phone: d.user.phone, name: d.user.name }); setLookupQ(''); } } catch (er) { showAlert(er?.message || 'غير موجود'); } };
+useEffect(() => { lastIdRef.current = ''; loadList(); loadMsgs(); const iv = setInterval(() => { if (!document.hidden) { loadList(); loadMsgs(); } }, 4500); return () => clearInterval(iv); }, [selPeer?.phone, hideSeen]);
+const findPeer = async (e) => {
+  e.preventDefault(); if (!lookupQ.trim()) return;
+  try {
+    const d = await twixApi('/peer', { action: 'lookup', query: normalizeDigits(lookupQ).trim() });
+    if (d?.user) { setSelPeer({ phone: d.user.phone, name: d.user.name }); setLookupQ(''); }
+    else showAlert(L('العضو غير موجود أو غير مفعّل.', 'Member not found.', lang));
+  } catch (er) { showAlert(er?.message || L('غير موجود', 'Not found', lang)); }
+};
 const sendMsg = async ({ audioPath = null, durationSec = 0 } = {}) => {
 const clean = text.trim(); if ((!clean && !media && !audioPath) || !selPeer?.phone || busy) return; setBusy(true); const curM = media; setMedia(null); setText('');
 try {
