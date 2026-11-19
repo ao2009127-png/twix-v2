@@ -1694,18 +1694,41 @@ const [needPin, setNeedPin] = useState(false), [pendAppr, setPendAppr] = useStat
 const lastWinnerRef = useRef(''), splitTimer = useRef(null), invTokRef = useRef(''), loadedCodeRef = useRef('');
 const exitRoom = () => { try { localStorage.removeItem('twix_active_squad'); } catch {} loadedCodeRef.current = ''; setServerMsgs([]); setSquadData(null); setNeedPin(false); setPendAppr(false); setActiveCode(''); };
 useEffect(() => { const p = safeJSONParse('twix_pending_squad', null, sessionStorage); if (p?.code) { invTokRef.current = p.inviteToken || ''; setActiveCode(normCode(p.code)); try { sessionStorage.removeItem('twix_pending_squad'); } catch {} } }, []);
-useEffect(() => { if (currentCustomer) twixApi('/squad', { action: 'list' }).then(d => setMySquads(d.squads || [])).catch(() => {}); }, [currentCustomer?.phone, activeCode]);
+useEffect(() => {
+  if (!currentCustomer) return;
+  twixApi('/squad', { action: 'list' }).then(d => {
+    setMySquads(d.squads || []);
+    setMySquadsList?.(d.squads || []);
+  }).catch(() => {});
+}, [currentCustomer?.phone, activeCode]);
 const loadRoom = async (codeTry = activeCode, pinTry = '') => {
-if (!codeTry || !currentCustomer) return;
-try {
-const d = await twixApi('/squad', { action: 'get', code: codeTry, pin: pinTry || safeJSONParse('twix_squad_pins', {})[codeTry] || '', inviteToken: invTokRef.current, hideOnline: !!custSettings.hideOnline, limit: 40 });
-if (d.needPin) { setNeedPin(true); setSquadData({ squad_name: d.squadName }); return; }
-if (d.pendingApproval) { setPendAppr(true); setSquadData({ squad_name: d.squadName }); return; }
-setNeedPin(false); setPendAppr(false); setSquadData(d.squad); setMyRole(d.myRole || 'member'); setCallState(d.call || null);
-const ms = d.msgs || []; setServerMsgs(ms); setHasMore(ms.length >= 40);
-} catch (er) { showAlert(er?.message || 'Error'); setActiveCode(''); try { localStorage.removeItem('twix_active_squad'); } catch {} }
+  if (!codeTry || !currentCustomer) return;
+  try {
+    const pinVal = pinTry || safeJSONParse('twix_squad_pins', {})[codeTry] || '';
+    const d = await twixApi('/squad', { action: 'get', code: codeTry, pin: pinVal, inviteToken: invTokRef.current, hideOnline: !!custSettings.hideOnline, limit: 40 });
+    if (d.needPin) { setNeedPin(true); setSquadData({ squad_name: d.squadName }); return; }
+    if (d.pendingApproval) { setPendAppr(true); setSquadData({ squad_name: d.squadName }); return; }
+    invTokRef.current = ''; setNeedPin(false); setPendAppr(false);
+    setSquadData(d.squad); setMyRole(d.myRole || 'member'); setCallState(d.call || null);
+    const ms = d.msgs || [];
+    if (loadedCodeRef.current !== codeTry) { loadedCodeRef.current = codeTry; setServerMsgs(ms); setHasMore(ms.length >= 40); }
+    else {
+      const fNew = Number(ms[0]?.created_at_ms || Infinity);
+      setServerMsgs(prev => { const old = prev.filter(x => Number(x.created_at_ms || 0) < fNew); const ids = new Set(ms.map(x => x.id)); return [...old.filter(x => !ids.has(x.id)), ...ms]; });
+    }
+  } catch (er) {
+    if (er?.status === 404 && (await showConfirm(L("الشلة (" + codeTry + ") غير موجودة، ننشئها بالكود ده؟", "Squad not found, create it?", lang)))) {
+      try { await twixApi('/squad', { action: 'create', code: codeTry, squadName: codeTry }); return loadRoom(codeTry, pinTry); } catch (ce) { showAlert(ce?.message || 'Error'); }
+    } else showAlert(er?.message || 'Error');
+    exitRoom();
+  }
 };
-useEffect(() => { if (!activeCode || !currentCustomer) return; loadRoom(activeCode); const iv = setInterval(() => { if (!document.hidden) loadRoom(activeCode); }, 4500); return () => clearInterval(iv); }, [activeCode, currentCustomer?.phone, custSettings.hideOnline]);
+useEffect(() => {
+  if (!activeCode || !currentCustomer || needPin) return;
+  loadRoom(activeCode);
+  const iv = setInterval(() => { if (!document.hidden) loadRoom(activeCode); }, 4500);
+  return () => clearInterval(iv);
+}, [activeCode, currentCustomer?.phone, custSettings.hideOnline, needPin]);
 if (!currentCustomer) return <div className="max-w-md mx-auto py-12 text-center space-y-3 text-xs bg-neutral-900 border border-neutral-800 rounded-3xl p-6"><div className="text-4xl">🔒</div><h2 className="text-lg font-black text-white">{L('الشلة والشات الخاص للأعضاء المفعّلين فقط', 'Registered Active Members Only', lang)}</h2><p className="text-neutral-400">{L('سجل دخولك بحسابك المفعّل للدخول للشلات والمكالمات والشات الخاص.', 'Sign in with an active account to join.', lang)}</p></div>;
 const loadOlder = async () => { if (!serverMsgs.length) return; const d = await twixApi('/squad', { action: 'get', code: activeCode, beforeMs: serverMsgs[0].created_at_ms, limit: 40 }); const old = d?.msgs || []; setHasMore(old.length >= 40); setServerMsgs(p => [...old, ...p]); };
 const saveSplitter = (patch) => { const nxt = { ...(squadData || {}), ...patch }; setSquadData(nxt); clearTimeout(splitTimer.current); splitTimer.current = setTimeout(() => twixApi('/squad', { action: 'splitter', code: activeCode, totalBill: nxt.total_bill || 0, splitPlayers: nxt.split_players || [] }).catch(() => {}), 450); };
