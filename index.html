@@ -2333,7 +2333,7 @@ return (
 }
   function AdminDossierModal({ cust, allBookings, todayStr, adminShift, isMaster, config, adminSecret, onRefresh, onViewMedia, onClose }) {
 const { showAlert, toast } = useTwixUI();
-const [walOp, setWalOp] = useState('add'), [walAmt, setWalAmt] = useState(''), [walReason, setWalReason] = useState('');
+const [walOp, setWalOp] = useState('add'), [walAmt, setWalAmt] = useState(''), [walReason, setWalReason] = useState(''), [deductDrawer, setDeductDrawer] = useState(false);
 const [hrsOp, setHrsOp] = useState('add'), [hrsAmt, setHrsAmt] = useState(''), [hrsDev, setHrsDev] = useState('PS5');
 const [tDelta, setTDelta] = useState(5), [tNote, setTNote] = useState(''), [aiBusy, setAiBusy] = useState(false), [busy, setBusy] = useState(false);
 const custBks = allBookings.filter(b => b.phone === cust.phone), trust = computeTrustScore(cust, custBks);
