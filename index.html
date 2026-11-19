@@ -799,7 +799,7 @@ p = { ...p, ...inner, actionPage: inner.actionPage || p.actionPage, bookingDraft
 const noBook = /ميبقاش.*حجز|مش عايز.*حجز|مش هحجز|لما اعوز.*حجز|بلاش.*حجز|سيبك من.*حجز|متزهقنيش|رد عليا عدل/i.test(q);
 const isCasual = noBook || (/^(عامل|ازيك|اخبار|كويس|تمام|سلام|اهلا|مرحبا|صباح|مساء|رد عليا|انت كويس|شكراً|شكرا|تسلم|hi|hello|hey|how are|thanks)/i.test(q) && !/احجز|حجز|عرض|باقة|حفلة|ماتش|توقع|تحدي|book|offer|bundle|party/i.test(q));
 const rawRep = p.reply ?? p.text ?? p.message;
-const rep = (typeof rawRep === 'string' && rawRep.trim()) ? rawRep : offlineFallbackReply(q).text;
+const rep = cleanAIText(rawRep) || offlineFallbackReply(q).text;
 const actP = typeof p.actionPage === 'string' ? p.actionPage.replace(/^#/, '') : null;
 let drf = (!isCasual && p.bookingDraft && typeof p.bookingDraft === 'object') ? p.bookingDraft : null;
 if (!drf && !isCasual && /احجز|عايز|هات/.test(q) && /عرض|offer/i.test(q)) { const ao = (offers || []).find(o => o.active !== false && (!(o.expires_at || o.expiresAt) || Number(o.expires_at || o.expiresAt) > Date.now())); if (ao) drf = { bookingType: 'offer', offerId: ao.id, offerTitle: ao.title, date: getCairoDateStr(), time: '19:00' }; }
