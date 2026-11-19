@@ -2191,24 +2191,39 @@ playNotificationSound('cash'); return r;
 };
 return { updateCustomerPhoneAndMigrate, confirmBooking, rejectBooking, controlTimer, approveGift };
   }
-  function AdminQRScannerModal({ allBookings, confirmBooking, todayStr, onClose, lang }) {
-const { showAlert, toast } = useTwixUI();
-const [facing, setFacing] = useState('environment'), [torch, setTorch] = useState(false), [canTorch, setCanTorch] = useState(false);
-const [camErr, setCamErr] = useState(''), [manualCode, setManualCode] = useState(''), [matchedBk, setMatchedBk] = useState(null), [busy, setBusy] = useState(false);
-const videoRef = useRef(null), canvasRef = useRef(null), streamRef = useRef(null), timerRef = useRef(null), lockedRef = useRef(false);
-const stopCam = () => { clearTimeout(timerRef.current); try { streamRef.current?.getTracks().forEach(t => t.stop()); } catch {} streamRef.current = null; };
-const extractRef = (raw) => {
-const s = String(raw || '').trim();
-try { if (s.startsWith('http')) { const tk = new URL(s).searchParams.get('ticket'); if (tk) return tk.toUpperCase(); } } catch {}
-if (s.startsWith('TWIX-BK:')) return s.split(':').pop().toUpperCase();
-const m = s.match(/TX-[A-Z0-9-]+/i); return (m ? m[0] : s).toUpperCase();
-};
-const handleDecoded = (raw) => {
-if (!raw || lockedRef.current) return;
-const refKey = extractRef(raw), found = allBookings.find(b => (b.ref || '').toUpperCase() === refKey || (b.id || '').toUpperCase() === refKey);
-if (!found) return toast(L('كود غير مطابق لأي حجز: ', 'No matching booking: ', lang) + refKey.slice(0, 20), 'err');
-lockedRef.current = true; stopCam(); playNotificationSound('cash'); setMatchedBk(found);
-};
+function AdminQRScannerModal({ allBookings, confirmBooking, todayStr, adminSecret = '', onBookingsSync = null, onClose, lang }) {
+  const { showAlert, toast } = useTwixUI();
+  const [facing, setFacing] = useState('environment'), [torch, setTorch] = useState(false), [canTorch, setCanTorch] = useState(false);
+  const [camErr, setCamErr] = useState(''), [manualCode, setManualCode] = useState(''), [matchedBk, setMatchedBk] = useState(null), [busy, setBusy] = useState(false);
+  const [autoAct, setAutoAct] = useState(true), [autoMsg, setAutoMsg] = useState('');
+  const videoRef = useRef(null), canvasRef = useRef(null), streamRef = useRef(null), timerRef = useRef(null), lockedRef = useRef(false);
+  const stopCam = () => { clearTimeout(timerRef.current); try { streamRef.current?.getTracks().forEach(t => t.stop()); } catch {} streamRef.current = null; };
+  const extractRef = (raw) => {
+    const s = normalizeDigits(raw).trim();
+    const qm = s.match(/[?&]ticket=([^&#]+)/i); if (qm) return decodeURIComponent(qm[1]).trim().toUpperCase();
+    if (s.startsWith('TWIX-BK:')) return s.split(':').pop().trim().toUpperCase();
+    const m = s.match(/(?:TX|PARTY|BK)-[A-Z0-9-]+/i); return (m ? m[0] : s).trim().toUpperCase();
+  };
+  const findBk = (list, key) => (list || []).find(b => {
+    const r = String(b.ref || '').trim().toUpperCase(), id = String(b.id || '').trim().toUpperCase();
+    return r === key || id === key || (key.length >= 4 && r.endsWith('-' + key));
+  });
+  const handleDecoded = async (raw) => {
+    if (!raw || lockedRef.current) return;
+    const refKey = extractRef(raw); if (!refKey) return;
+    let found = findBk(allBookings, refKey);
+    if (!found) {
+      try { const d = await twixApi('/admin', { action: 'dashboard' }, { adminSecret }); if (Array.isArray(d?.bookings)) { onBookingsSync?.(d.bookings); found = findBk(d.bookings, refKey); } } catch {}
+    }
+    if (!found) return toast(L('كود غير مطابق لأي حجز: ', 'No matching booking: ', lang) + refKey.slice(0, 20), 'err');
+    lockedRef.current = true; stopCam(); setAutoMsg(''); setMatchedBk(found); playNotificationSound('cash');
+    const bad = ['rejected', 'cancelled_auto', 'cancelled_emergency'].includes(found.status), done = found.checked_in || found.timer_status === 'finished', wrongDt = todayStr && found.date !== todayStr;
+    if (autoAct && !bad && !done && !wrongDt) {
+      setBusy(true);
+      try { const r = await confirmBooking(found, { checkInNow: true }); setAutoMsg(r?.msg || 'تم تأكيد وتفعيل الحجز بنجاح!'); toast('✅ تم التفعيل فوراً!'); }
+      catch (e) { showAlert(e?.message || 'Error'); } finally { setBusy(false); }
+    }
+  };
 useEffect(() => {
 if (matchedBk) return;
 let alive = true, wl = null; reqWakeLock().then(w => wl = w); lockedRef.current = false;
