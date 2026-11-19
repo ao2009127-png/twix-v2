@@ -3377,7 +3377,8 @@ submitGiftRequest({ customerPhone: currentCustomer.phone, customerName: currentC
 const runningBkCount = todayBookings.filter(b => b.status === 'confirmed' && !(b.is_pack_order || b.isPackOrder) && ['running', 'paused'].includes(getBookingTimerInfo(b, now).state)).reduce((s, b) => s + ((b.booked_devices || b.bookedDevices)?.length || 1), 0);
 const busyCount = Math.min(totalDevices, Math.max(liveSessions.length, devices.filter(d => d.status === 'busy').length) + runningBkCount);
 const loungeCapacityStatus = totalDevices > 0 && busyCount >= totalDevices ? 'red' : (busyCount >= Math.ceil(totalDevices / 2) ? 'yellow' : 'green');
-const navigate = (to) => { playNotificationSound('click'); if (to !== 'admin') setAdminShift(null); window.location.hash = to === 'admin' ? '' : '#' + to; setPage(to); setMobileMenu(false); setShowNotifDrop(false); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+useEffect(() => { if (!config.logoUrl) return; ['twix-favicon', 'twix-apple-icon'].forEach(id => { const el = document.getElementById(id); if (el) el.href = config.logoUrl; }); }, [config.logoUrl]);
+const navigate = (to) => { playNotificationSound('click'); if (to !== 'admin' && to !== 'tv') { setAdminShift(null); setAdmTok(''); } window.location.hash = to === 'admin' ? '' : '#' + to; setPage(to); setMobileMenu(false); setShowNotifDrop(false); window.scrollTo({ top: 0, behavior: 'smooth' }); };
 let myActiveBooking = null, activeTimer = { state: 'inactive', remainingSec: 0 };
 for (const b of myBookings) { const ti = getBookingTimerInfo(b, now); if (ti.state === 'running' || ti.state === 'paused') { myActiveBooking = b; activeTimer = ti; break; } }
 const remSec = activeTimer.remainingSec;
