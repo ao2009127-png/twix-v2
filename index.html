@@ -2814,24 +2814,19 @@ return (<div key={b.id} className={"p-3.5 bg-neutral-950 rounded-2xl border spac
 </div>
 );
   }
-  function AdminFinanceTab({ walletRequests, allCustomers, allGifts, handovers, externalIncomes, actualDrawerCash, todayStr, activeShiftKey, adminShift, isMaster, closeShiftClock, approveGift, onViewMedia }) {
-const { showAlert, showConfirm, toast } = useTwixUI();
-const [giftSched, setGiftSched] = useState({}), [countedCash, setCountedCash] = useState(actualDrawerCash);
-const [extAmt, setExtAmt] = useState(''), [extSrc, setExtSrc] = useState(''), [extMethod, setExtMethod] = useState('cash'), [extInDrawer, setExtInDrawer] = useState(false);
-const pendingBirthdays = allCustomers.filter(c => (c.birth_date || c.birthDate) && c.birth_doc_pending && !(c.birth_verified ?? c.birthVerified));
-const pendingWallets = walletRequests.filter(w => w.status === 'pending'), pendingGifts = allGifts.filter(g => g.status === 'pending_admin');
-const approveWallet = async (w) => {
-if (!sb) return; const { error } = await sb.rpc('approve_wallet_request_atomic', { p_req_id: w.id, p_admin: adminShift, p_date: todayStr, p_time: getCairoTimeStr() });
-if (error) throw new Error(error.message || 'فشل اعتماد الشحن');
-logSystemEvent(adminShift, 'APPROVE_WALLET', (w.customer_phone || w.customerPhone) + ": +" + w.amount + "ج"); playNotificationSound('cash'); toast('✓ تم الشحن!');
-};
-const addExternal = async (e) => {
-e.preventDefault(); if (!sb) return; const amt = Number(extAmt || 0); if (amt <= 0 || !extSrc.trim()) return;
-const id = "ext-" + Date.now();
-await sb.from('external_incomes').insert({ id, amount: amt, source: extSrc.trim(), method: extMethod, add_to_drawer: !!extInDrawer, shift_id: activeShiftKey, date: todayStr, time: getCairoTimeStr() });
-setExtAmt(''); setExtSrc(''); playNotificationSound('cash'); toast('✓ تم تسجيل الإيراد الخارجي!');
-};
-const auditDiff = Number(countedCash || 0) - Number(actualDrawerCash || 0);
+  function AdminFinanceTab({ walletRequests, allCustomers, allGifts, handovers, externalIncomes, actualDrawerCash, todayStr, activeShiftKey, adminShift, isMaster, adminSecret, onRefresh, closeShiftClock, approveGift, onViewMedia }) {
+  const { showAlert, showConfirm, toast } = useTwixUI();
+  const [giftSched, setGiftSched] = useState({}), [countedCash, setCountedCash] = useState(actualDrawerCash);
+  const [extAmt, setExtAmt] = useState(''), [extSrc, setExtSrc] = useState(''), [extMethod, setExtMethod] = useState('cash'), [extInDrawer, setExtInDrawer] = useState(false);
+  const pendingBirthdays = isMaster ? allCustomers.filter(c => (c.birth_date || c.birthDate) && c.birth_doc_pending && !(c.birth_verified ?? c.birthVerified)) : [];
+  const pendingWallets = walletRequests.filter(w => w.status === 'pending'), pendingGifts = isMaster ? allGifts.filter(g => g.status === 'pending_admin') : [];
+  const approveWallet = async (w, ok = true) => { await twixApi('/admin', { action: 'wallet_review', id: w.id, approve: ok }, { adminSecret }); onRefresh?.(); playNotificationSound(ok ? 'cash' : 'alert'); toast(ok ? '✓ تم الشحن!' : '✕ تم الرفض'); };
+  const addExternal = async (e) => {
+    e.preventDefault(); const amt = Number(extAmt || 0); if (amt <= 0 || !extSrc.trim()) return;
+    await twixApi('/admin', { action: 'crud', table: 'external_incomes', op: 'insert', data: { id: "ext-" + Date.now(), amount: amt, source: extSrc.trim(), method: extMethod, add_to_drawer: !!extInDrawer, shift_id: activeShiftKey, date: todayStr, time: getCairoTimeStr() } }, { adminSecret });
+    setExtAmt(''); setExtSrc(''); onRefresh?.(); playNotificationSound('cash'); toast('✓ تم تسجيل الإيراد الخارجي!');
+  };
+  const auditDiff = Number(countedCash || 0) - Number(actualDrawerCash || 0);
 return (
 <div className="space-y-4 text-xs">
 {isMaster && <div className="bg-neutral-900 border border-cyan-500/40 p-4 rounded-3xl space-y-2.5">
