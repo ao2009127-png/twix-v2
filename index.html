@@ -2286,7 +2286,7 @@ const { showAlert, toast } = useTwixUI(); const base = window.location.origin + 
 const [qKind, setQKind] = useState('info'), [qTitle, setQTitle] = useState(''), [qSub, setQSub] = useState(''), [qBody, setQBody] = useState(''), [qLink, setQLink] = useState(''), [qEditId, setQEditId] = useState('');
 const [aiPrompt, setAiPrompt] = useState(''), [aiBusy, setAiBusy] = useState(false);
 const dlCard = async (qrTxt, title, sub, fname) => { const cv = await renderQRCardCanvas({ qrUrl: generateQRDataUrl(qrTxt), title, subtitle: sub, config }); const a = document.createElement('a'); a.download = fname + ".png"; a.href = cv.toDataURL(); a.click(); };
-const saveCustomQRs = async (nxt) => { await twixApi('/admin', { action: 'crud', table: 'site_settings', op: 'upsert', data: { key: 'config', data: { ...config, customQRs: nxt }, updated_at: new Date().toISOString() } }, { adminSecret }); toast('✓ تم حفظ قائمة الـ QR!'); };
+const saveCustomQRs = async (nxt) => { await twixApi('/admin', { action: 'crud', table: 'site_settings', op: 'upsert', data: { key: 'config', data: { ...config, customQRs: nxt }, updated_at: new Date().toISOString() } }, { adminSecret }); onRefresh?.(); toast('✓ تم حفظ قائمة الـ QR!'); };
 const askAIForQR = async () => {
 if (!aiPrompt.trim() || aiBusy) return; setAiBusy(true);
 try {
