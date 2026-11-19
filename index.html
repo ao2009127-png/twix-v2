@@ -3288,47 +3288,45 @@ useEffect(() => { if (pendingBooking) safeSetStorage('twix_pending_booking', pen
 useEffect(() => { if (currentCustomer) { const { idCardImage, ...lite } = currentCustomer; safeSetStorage('twix_customer', lite); wasLoggedRef.current = true; } else { try { localStorage.removeItem('twix_customer'); } catch {} if (wasLoggedRef.current) { wasLoggedRef.current = false; setCustTok(''); osSyncLogout(); } } }, [currentCustomer?.phone]);
 useEffect(() => { const t = setInterval(() => { setNow(Date.now()); const nd = getCairoDateStr(); if (nd !== todayStr) setTodayStr(nd); }, 30000); return () => clearInterval(t); }, [todayStr]);
 useEffect(() => {
-if (!sb) return;
-const loadSettings = async () => {
-const { data: sRows } = await sb.from('site_settings').select('key, data');
-(sRows || []).forEach(r => {
-if (r.key === 'config' && r.data) setConfig(p => ({ ...p, ...r.data }));
-if (r.key === 'pricing' && r.data) setPricing(p => ({ ...p, ...r.data }));
-if (r.key === 'runtime' && r.data) { if (typeof r.data.globalFrozen === 'boolean') setGlobalFrozen(r.data.globalFrozen); if (typeof r.data.screensFrozen === 'boolean') setScreensFrozen(r.data.screensFrozen); if (r.data.openingFloats) setOpeningFloats(r.data.openingFloats); }
-if (r.key === 'ai_pilot' && r.data && typeof r.data.active === 'boolean') setAiPilotMode(r.data.active);
-if (r.key === 'bundles' && Array.isArray(r.data.list)) setBundles(r.data.list);
-if (r.key === 'monthly_packs' && Array.isArray(r.data.list)) setMonthlyPacks(r.data.list);
-if (r.key === 'wheel' && Array.isArray(r.data.segments)) setWheelSegments(r.data.segments);
-if (r.key === 'missions' && Array.isArray(r.data.list)) setMissions(r.data.list);
-});
+const applySet = (m) => {
+if (m.config) setConfig(p => ({ ...p, ...m.config })); if (m.pricing) setPricing(p => ({ ...p, ...m.pricing }));
+if (m.runtime) { if (typeof m.runtime.globalFrozen === 'boolean') setGlobalFrozen(m.runtime.globalFrozen); if (typeof m.runtime.screensFrozen === 'boolean') setScreensFrozen(m.runtime.screensFrozen); if (m.runtime.openingFloats) setOpeningFloats(m.runtime.openingFloats); }
+if (m.ai_pilot && typeof m.ai_pilot.active === 'boolean') setAiPilotMode(m.ai_pilot.active);
+if (Array.isArray(m.bundles?.list)) setBundles(m.bundles.list); if (Array.isArray(m.monthly_packs?.list)) setMonthlyPacks(m.monthly_packs.list);
+if (Array.isArray(m.wheel?.segments)) setWheelSegments(m.wheel.segments); if (Array.isArray(m.missions?.list)) setMissions(m.missions.list);
 };
-loadSettings();
+const loadLive = () => twixApi('/public/live', null, { method: 'GET', skipAuth: true }).then(d => {
+if (Array.isArray(d.devices) && d.devices.length) setDevices(d.devices);
+if (Array.isArray(d.activeSessions)) setLiveSessions(d.activeSessions);
+if (Array.isArray(d.todaySlots)) setTodayBookings(d.todaySlots);
+if (typeof d.waitlistCount === 'number') setWaitlist(Array.from({ length: d.waitlistCount }, (_, i) => ({ id: 'wl-' + i, status: 'waiting' })));
+if (d.settings) applySet(d.settings);
+}).catch(() => {});
 const loadPublic = () => {
+if (!sb) return;
 sb.from('offers').select('*').order('created_at', { ascending: false }).then(r => setOffers(r.data || []));
 sb.from('snacks').select('*').order('sort_order', { ascending: true }).then(r => { if (r.data?.length) setSnacksMenu(r.data); });
-sb.from('devices').select('*').order('sort_order', { ascending: true }).then(r => { if (r.data?.length) setDevices(r.data); });
-sb.from('matches').select('*').then(r => setMatches(r.data || []));
-sb.from('challenges').select('*').then(r => setChallenges(r.data || []));
-sb.from('tournaments').select('*').then(r => setTournaments(r.data || []));
-sb.from('public_ranks').select('*').then(r => setPublicRanks(r.data || []));
-sb.from('hall_of_fame').select('*').then(r => setHallRecords(r.data || []));
-sb.from('memories').select('*').order('created_at', { ascending: false }).then(r => setMemories(r.data || []));
+sb.from('matches').select('*').then(r => setMatches(r.data || [])); sb.from('challenges').select('*').then(r => setChallenges(r.data || []));
+sb.from('tournaments').select('*').then(r => setTournaments(r.data || [])); sb.from('public_ranks').select('*').then(r => setPublicRanks(r.data || []));
+sb.from('hall_of_fame').select('*').then(r => setHallRecords(r.data || [])); sb.from('memories').select('*').order('created_at', { ascending: false }).then(r => setMemories(r.data || []));
 sb.from('reviews').select('*').order('created_at', { ascending: false }).then(r => setReviews(r.data || []));
-sb.from('sessions').select('*').then(r => setLiveSessions(r.data || []));
-sb.from('waitlist').select('*').then(r => setWaitlist(r.data || []));
-sb.from('bookings').select('*').eq('date', todayStr).then(r => setTodayBookings(r.data || []));
 };
-loadPublic();
+loadLive(); loadPublic(); const liveIv = setInterval(() => { if (!document.hidden) loadLive(); }, 20000);
+if (!sb) return () => clearInterval(liveIv);
 const ch = sb.channel('public-site-sync')
-.on('postgres_changes', { event: '*', schema: 'public', table: 'site_settings' }, () => loadSettings())
+.on('postgres_changes', { event: '*', schema: 'public', table: 'site_settings' }, () => loadLive())
+.on('postgres_changes', { event: '*', schema: 'public', table: 'devices' }, () => loadLive())
 .on('postgres_changes', { event: '*', schema: 'public', table: 'offers' }, () => sb.from('offers').select('*').order('created_at', { ascending: false }).then(r => setOffers(r.data || [])))
 .on('postgres_changes', { event: '*', schema: 'public', table: 'snacks' }, () => sb.from('snacks').select('*').order('sort_order', { ascending: true }).then(r => { if (r.data?.length) setSnacksMenu(r.data); }))
-.on('postgres_changes', { event: '*', schema: 'public', table: 'devices' }, () => sb.from('devices').select('*').order('sort_order', { ascending: true }).then(r => { if (r.data?.length) setDevices(r.data); }))
-.on('postgres_changes', { event: '*', schema: 'public', table: 'sessions' }, () => sb.from('sessions').select('*').then(r => setLiveSessions(r.data || [])))
-.on('postgres_changes', { event: '*', schema: 'public', table: 'waitlist' }, () => sb.from('waitlist').select('*').then(r => setWaitlist(r.data || [])))
-.on('postgres_changes', { event: '*', schema: 'public', table: 'bookings' }, () => sb.from('bookings').select('*').eq('date', todayStr).then(r => setTodayBookings(r.data || [])))
+.on('postgres_changes', { event: '*', schema: 'public', table: 'matches' }, () => sb.from('matches').select('*').then(r => setMatches(r.data || [])))
+.on('postgres_changes', { event: '*', schema: 'public', table: 'challenges' }, () => sb.from('challenges').select('*').then(r => setChallenges(r.data || [])))
+.on('postgres_changes', { event: '*', schema: 'public', table: 'tournaments' }, () => sb.from('tournaments').select('*').then(r => setTournaments(r.data || [])))
+.on('postgres_changes', { event: '*', schema: 'public', table: 'public_ranks' }, () => sb.from('public_ranks').select('*').then(r => setPublicRanks(r.data || [])))
+.on('postgres_changes', { event: '*', schema: 'public', table: 'hall_of_fame' }, () => sb.from('hall_of_fame').select('*').then(r => setHallRecords(r.data || [])))
+.on('postgres_changes', { event: '*', schema: 'public', table: 'memories' }, () => sb.from('memories').select('*').order('created_at', { ascending: false }).then(r => setMemories(r.data || [])))
+.on('postgres_changes', { event: '*', schema: 'public', table: 'reviews' }, () => sb.from('reviews').select('*').order('created_at', { ascending: false }).then(r => setReviews(r.data || [])))
 .subscribe();
-return () => { sb.removeChannel(ch); };
+return () => { clearInterval(liveIv); sb.removeChannel(ch); };
 }, [todayStr]);
 useEffect(() => {
 const p = new URLSearchParams(window.location.search), offId = p.get('offer'), pg = p.get('page'), dv = p.get('device'), rf = p.get('ref'), tk = p.get('ticket');
