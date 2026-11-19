@@ -866,8 +866,29 @@ return (<div key={p.id} className={"p-4 bg-neutral-900 border rounded-3xl space-
 </div>
 );
   }
-  function HomePage({ navigate, config, pricing, devices, snacksMenu, loungeCapacityStatus, busyCount, totalDevices, challenges, offers, now, setSelectedOffer, lang }) {
-const currentBoss = challenges.find(c => c.is_boss || c.isBoss) || { player_name: L("شاغر للتحدي 👑", "Open for Challenge 👑", lang), game: "EA Sports FC / FIFA", score: 0 };
+  function LoungeRatingSummary({ reviews = [], currentCustomer = null, allowQuickRate = false, onOpenReviews, lang = 'ar' }) {
+const { toast, showAlert } = useTwixUI(); const [openQ, setOpenQ] = useState(false), [stars, setStars] = useState(5), [txt, setTxt] = useState(''), [busy, setBusy] = useState(false);
+const list = reviews || [], bookedList = list.filter(r => r.verified || /\[TX-/.test(r.comment || ''));
+const wSum = list.reduce((s, r) => s + Number(r.rating || 5) * ((r.verified || /\[TX-/.test(r.comment || '')) ? 1.5 : 1), 0);
+const wTot = list.reduce((s, r) => s + ((r.verified || /\[TX-/.test(r.comment || '')) ? 1.5 : 1), 0);
+const avg = wTot > 0 ? (wSum / wTot).toFixed(1) : '5.0';
+const sendQuick = async (e) => {
+e.preventDefault(); if (!currentCustomer) return showAlert(L('سجل دخولك أولاً لإضافة تقييم.', 'Sign in first.', lang));
+setBusy(true); try { await twixApi('/community/post', { type: 'review', rating: stars, text: txt.trim() || 'تجربة ممتازة في TWIX ⭐' }); setTxt(''); setOpenQ(false); playNotificationSound('cash'); toast(L('⭐ تم نشر تقييمك!', '⭐ Review posted!', lang)); } catch (er) { showAlert(er?.message || 'Error'); } finally { setBusy(false); }
+};
+return (
+<div className="bg-neutral-900/90 border border-amber-500/30 p-4 rounded-3xl space-y-2.5 text-xs">
+<div className="flex flex-wrap justify-between items-center gap-2">
+<div className="flex items-center gap-2.5"><span className="text-2xl font-black text-amber-400 font-mono">★ {avg}</span><div><strong className="text-white block">{L('التقييم العام للصالة (موثق)', 'Verified Lounge Rating', lang)}</strong><span className="text-[10px] text-neutral-400">{list.length} {L('تقييم', 'reviews', lang)} ({bookedList.length} {L('من حجوزات فعلية', 'from bookings', lang)})</span></div></div>
+<div className="flex gap-1.5">{allowQuickRate && <button type="button" onClick={() => setOpenQ(!openQ)} className="px-3 py-1.5 bg-amber-500 text-black font-black rounded-xl text-[10px]">⭐ {L('قيّم الآن', 'Rate', lang)}</button>}{onOpenReviews && <button type="button" onClick={onOpenReviews} className="px-3 py-1.5 bg-neutral-800 text-amber-300 font-bold rounded-xl text-[10px]">{L('كل التقييمات ➔', 'All →', lang)}</button>}</div>
+</div>
+{list.length > 0 && <div className="grid grid-cols-5 gap-1 text-[9px] font-mono text-center">{[5, 4, 3, 2, 1].map(st => { const c = list.filter(r => Math.round(r.rating || 5) === st).length, pct = Math.round((c / list.length) * 100); return <div key={st} className="bg-neutral-950 p-1 rounded-lg border border-neutral-800"><span className="text-amber-400">{st}★</span><div className="h-1 bg-neutral-800 rounded my-0.5"><div className="h-full bg-amber-500 rounded" style={{ width: pct + '%' }} /></div><span>{pct}%</span></div>; })}</div>}
+{openQ && <form onSubmit={sendQuick} className="p-2.5 bg-neutral-950 rounded-2xl border border-amber-500/30 space-y-2"><div className="flex justify-center gap-2 text-xl">{[1, 2, 3, 4, 5].map(st => <button key={st} type="button" onClick={() => setStars(st)} className={st <= stars ? 'text-amber-400' : 'text-neutral-700'}>★</button>)}</div><div className="flex gap-1.5"><input value={txt} onChange={e => setTxt(e.target.value)} placeholder={L('رأيك في الصالة...', 'Your review...', lang)} className="flex-1 bg-neutral-900 p-1.5 rounded-xl text-white" /><button disabled={busy} className="px-3 bg-amber-500 text-black font-black rounded-xl">{busy ? '⏳' : L('نشر', 'Post', lang)}</button></div></form>}
+</div>
+);
+  }
+  function HomePage({ navigate, config, pricing, devices, snacksMenu, loungeCapacityStatus, busyCount, totalDevices, challenges, offers, reviews = [], now, setSelectedOffer, lang }) {
+  const currentBoss = challenges.find(c => c.is_boss || c.isBoss) || { player_name: L("شاغر للتحدي 👑", "Open for Challenge 👑", lang), game: "EA Sports FC / FIFA", score: 0 };
 const activeOffers = (offers || []).filter(o => o.active !== false && (!(o.expires_at || o.expiresAt) || Number(o.expires_at || o.expiresAt) > now));
 const hhOn = isHappyHourAt(config);
 return (
