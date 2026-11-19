@@ -1858,10 +1858,11 @@ return (
   }
   function InLoungePage({ devices, snacksMenu, currentCustomer, qrDevicePref, custSettings, lang }) {
 const { showAlert, toast } = useTwixUI();
-const [tableScreenId, setTableScreenId] = useState(qrDevicePref || devices[0]?.id || 'd1');
+const qrDeleted = !!(qrDevicePref && devices.length && !devices.some(d => d.id === qrDevicePref));
+const [tableScreenId, setTableScreenId] = useState((!qrDeleted && qrDevicePref) || devices[0]?.id || 'd1');
 const [orderQty, setOrderQty] = useState({}), [sugarPick, setSugarPick] = useState({}), [myTableReqs, setMyTableReqs] = useState([]), [busy, setBusy] = useState(false);
 const lastTableOrderRef = useRef(0);
-useEffect(() => { if (qrDevicePref && devices.some(d => d.id === qrDevicePref)) setTableScreenId(qrDevicePref); }, [qrDevicePref, devices.length]);
+useEffect(() => { if (qrDevicePref && devices.some(d => d.id === qrDevicePref)) setTableScreenId(qrDevicePref); else if (!devices.some(d => d.id === tableScreenId) && devices[0]?.id) setTableScreenId(devices[0].id); }, [qrDevicePref, devices.length]);
 const loadReqs = () => { const dev = devices.find(d => d.id === tableScreenId); if (!dev) return; twixApi('/in-lounge', { action: 'list', deviceId: dev.id }, { skipAuth: true }).then(r => setMyTableReqs(r.list || [])).catch(() => {}); };
 useEffect(() => { loadReqs(); const iv = setInterval(() => { if (!document.hidden) loadReqs(); }, 8000); return () => clearInterval(iv); }, [tableScreenId, devices.length]);
 const senderLabel = (custSettings?.useNickname && custSettings?.nickname) ? custSettings.nickname : (currentCustomer?.name || L('زبون الطاولة', 'Table Guest', lang));
