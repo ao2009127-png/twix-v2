@@ -2517,14 +2517,15 @@ function AdminOffersAndCouponsPanel({ offers, coupons, todayStr, adminSecret, on
     </div>
   );
 }
-function AdminPacksBundlesWheelPanel({ monthlyPacks, bundles, wheelSegments, missions, config }) {
-const { toast } = useTwixUI();
-const [npName, setNpName] = useState(''), [npDev, setNpDev] = useState('PS5'), [npH, setNpH] = useState(5), [npP, setNpP] = useState(400), [npD, setNpD] = useState(30), [npDesc, setNpDesc] = useState('');
-const [nbName, setNbName] = useState(''), [nbH, setNbH] = useState(2), [nbMode, setNbMode] = useState('single'), [nbPct, setNbPct] = useState(10), [nbCond, setNbCond] = useState('');
-const savePacks = async (list) => { if (!sb) return; await sb.from('site_settings').upsert({ key: 'monthly_packs', data: { list }, updated_at: new Date().toISOString() }); toast('✓'); };
-const saveBundles = async (list) => { if (!sb) return; await sb.from('site_settings').upsert({ key: 'bundles', data: { list }, updated_at: new Date().toISOString() }); toast('✓'); };
-const saveWheel = async (segments) => { if (!sb) return; await sb.from('site_settings').upsert({ key: 'wheel', data: { segments }, updated_at: new Date().toISOString() }); toast('✓'); };
-const saveMissions = async (list) => { if (!sb) return; await sb.from('site_settings').upsert({ key: 'missions', data: { list }, updated_at: new Date().toISOString() }); toast('✓'); };
+function AdminPacksBundlesWheelPanel({ monthlyPacks, bundles, wheelSegments, missions, config, adminSecret, onRefresh }) {
+  const { toast } = useTwixUI();
+  const [npName, setNpName] = useState(''), [npDev, setNpDev] = useState('PS5'), [npH, setNpH] = useState(5), [npP, setNpP] = useState(400), [npD, setNpD] = useState(30), [npDesc, setNpDesc] = useState('');
+  const [nbName, setNbName] = useState(''), [nbH, setNbH] = useState(2), [nbMode, setNbMode] = useState('single'), [nbPct, setNbPct] = useState(10), [nbCond, setNbCond] = useState('');
+  const saveSet = async (key, data) => { await twixApi('/admin', { action: 'crud', table: 'site_settings', op: 'upsert', data: { key, data, updated_at: new Date().toISOString() } }, { adminSecret }); onRefresh?.(); toast('✓'); };
+  const savePacks = (list) => saveSet('monthly_packs', { list });
+  const saveBundles = (list) => saveSet('bundles', { list });
+  const saveWheel = (segments) => saveSet('wheel', { segments });
+  const saveMissions = (list) => saveSet('missions', { list });
 return (
 <div className="space-y-4 text-xs">
 <div className="p-4 bg-neutral-950 rounded-2xl border border-purple-500/30 space-y-2">
