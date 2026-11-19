@@ -3328,57 +3328,31 @@ const ch = sb.channel('public-site-sync')
 .subscribe();
 return () => { clearInterval(liveIv); sb.removeChannel(ch); };
 }, [todayStr]);
+const pendQrRef = useRef(new URLSearchParams(window.location.search).get('qr') || '');
 useEffect(() => {
-const p = new URLSearchParams(window.location.search), offId = p.get('offer'), pg = p.get('page'), dv = p.get('device'), rf = p.get('ref'), tk = p.get('ticket');
-if (rf) safeSetStorage('twix_pending_ref_param', rf.toUpperCase());
-if (dv) setQrDevicePref(dv);
-if (tk) {
-sb.from('bookings').select('*').eq('ref', tk.toUpperCase()).maybeSingle().then(r => {
-if (r.data) setBookingQRTarget(r.data);
-else showAlert(L('التذكرة غير موجودة أو منتهية.', 'Ticket not found.', lang));
-});
-window.history.replaceState({}, '', window.location.pathname + window.location.hash);
-} else if (offId && offers.length) {
-const f = offers.find(o => o.id === offId && o.active !== false && (!(o.expires_at || o.expiresAt) || Number(o.expires_at || o.expiresAt) > Date.now()));
-if (f) { setSelectedOffer(f); setPage('booking'); window.location.hash = '#booking'; }
-else showAlert(L('هذا العرض انتهى وقته.', 'This offer expired.', lang));
-window.history.replaceState({}, '', window.location.pathname + window.location.hash);
-} else if (pg && VALID_PAGES.includes(pg) && pg !== 'admin') {
-setPage(pg); window.location.hash = '#' + pg;
-window.history.replaceState({}, '', window.location.pathname + window.location.hash);
-}
-}, [offers.length]);
+const p = new URLSearchParams(window.location.search), offId = p.get('offer'), pg = p.get('page'), dv = p.get('device'), rf = p.get('ref'), tk = p.get('ticket'), sq = p.get('squad'), inv = p.get('invite');
+if (rf) safeSetStorage('twix_pending_ref_param', rf.toUpperCase()); if (dv) setQrDevicePref(dv);
+if (sq) { safeSetStorage('twix_pending_squad', { code: sq.toUpperCase(), inviteToken: inv || '' }, sessionStorage); setPage('squad_hub'); window.location.hash = '#squad_hub'; window.history.replaceState({}, '', window.location.pathname + window.location.hash); }
+else if (tk) { twixApi('/bookings/ticket?ref=' + encodeURIComponent(tk.toUpperCase()), null, { method: 'GET', skipAuth: true }).then(r => r?.ticket ? setPublicTicketCard(r.ticket) : showAlert(L('التذكرة غير موجودة.', 'Ticket not found.', lang))).catch(() => showAlert(L('التذكرة غير موجودة.', 'Ticket not found.', lang))); window.history.replaceState({}, '', window.location.pathname + window.location.hash); }
+else if (pendQrRef.current && (config.customQRs || []).length) { const fq = (config.customQRs || []).find(x => x.id === pendQrRef.current); if (fq) { setCustomQRModal(fq); pendQrRef.current = ''; window.history.replaceState({}, '', window.location.pathname + window.location.hash); } }
+else if (offId && offers.length) { const f = offers.find(o => o.id === offId && o.active !== false && (!(o.expires_at || o.expiresAt) || Number(o.expires_at || o.expiresAt) > Date.now())); if (f) { setSelectedOffer(f); setPage('booking'); window.location.hash = '#booking'; } else showAlert(L('هذا العرض انتهى وقته.', 'Offer expired.', lang)); window.history.replaceState({}, '', window.location.pathname + window.location.hash); }
+else if (pg && VALID_PAGES.includes(pg) && pg !== 'admin') { setPage(pg); window.location.hash = '#' + pg; window.history.replaceState({}, '', window.location.pathname + window.location.hash); }
+}, [offers.length, config.customQRs?.length]);
 useEffect(() => {
-if (!currentCustomer?.phone || !sb) { setMyBookings([]); setMyGifts([]); return; }
-const cPhone = currentCustomer.phone;
-const loadCustData = () => {
-sb.from('customers').select('*').eq('phone', cPhone).maybeSingle().then(r => {
-if (r.data) {
-const d = r.data, localPv = localStorage.getItem('twix_session_pv');
-if (d.status === 'banned') { showAlert(L('⚠️ تم حظر الحساب: ', '⚠️ Account banned: ', lang) + (d.ban_reason || '')); setCurrentCustomer(null); return; }
-if (localPv && d.password_version && String(d.password_version) !== localPv) { showAlert(L('🔒 تم تغيير الرقم السري، أعد تسجيل الدخول.', '🔒 Password changed, please sign in again.', lang)); setCurrentCustomer(null); return; }
-setCurrentCustomer(p => ({ ...p, ...d }));
-}
-});
-sb.from('bookings').select('*').eq('phone', cPhone).order('created_at', { ascending: false }).then(r => setMyBookings(r.data || []));
-sb.from('gifts').select('*').eq('customer_phone', cPhone).order('created_at', { ascending: false }).then(r => setMyGifts(r.data || []));
-};
-loadCustData();
-const ch = sb.channel('customer-sync-' + cPhone)
-.on('postgres_changes', { event: '*', schema: 'public', table: 'customers', filter: 'phone=eq.' + cPhone }, () => loadCustData())
-.on('postgres_changes', { event: '*', schema: 'public', table: 'bookings', filter: 'phone=eq.' + cPhone }, () => sb.from('bookings').select('*').eq('phone', cPhone).order('created_at', { ascending: false }).then(r => setMyBookings(r.data || [])))
-.on('postgres_changes', { event: '*', schema: 'public', table: 'gifts', filter: 'customer_phone=eq.' + cPhone }, () => sb.from('gifts').select('*').eq('customer_phone', cPhone).order('created_at', { ascending: false }).then(r => setMyGifts(r.data || [])))
-.subscribe();
-return () => { sb.removeChannel(ch); };
+if (!currentCustomer?.phone || !getCustTok()) { setMyBookings([]); setMyGifts([]); setMyNotifications([]); setMyWaitlist([]); setDirectUnread(0); setPeerUnread(0); return; }
+let alive = true;
+const syncMe = () => twixApi('/auth/me', {}).then(d => {
+if (!alive || !d?.customer) return;
+setCurrentCustomer(p => ({ ...p, ...d.customer }));
+if (Array.isArray(d.myBookings)) setMyBookings(d.myBookings); if (Array.isArray(d.myGifts)) setMyGifts(d.myGifts);
+if (Array.isArray(d.notifications)) setMyNotifications(d.notifications); if (Array.isArray(d.myWaitlist)) setMyWaitlist(d.myWaitlist);
+setDirectUnread(Number(d.directUnread || 0)); setPeerUnread(Number(d.peerUnread || 0));
+if (d.pushAlias) osSyncLogin(d.pushAlias, d.pushToken);
+}).catch(err => { if (alive && err?.status === 401) { showAlert(L('🔒 انتهت الجلسة أو تم تحديث الحساب، سجل الدخول مجدداً.', '🔒 Session expired, sign in again.', lang)); setCurrentCustomer(null); } });
+syncMe(); const iv = setInterval(() => { if (!document.hidden) syncMe(); }, 15000);
+const onFoc = () => { if (!document.hidden) syncMe(); }; window.addEventListener('focus', onFoc);
+return () => { alive = false; clearInterval(iv); window.removeEventListener('focus', onFoc); };
 }, [currentCustomer?.phone]);
-useEffect(() => {
-const isBVer = currentCustomer?.birth_verified ?? currentCustomer?.birthVerified, bDate = currentCustomer?.birth_date || currentCustomer?.birthDate;
-if (!isBVer || !bDate || !sb) return;
-const yr = todayStr.slice(0, 4), bAmt = Number(config.rewardsConfig?.birthday ?? 25);
-if (bDate.slice(5, 10) === todayStr.slice(5, 10) && currentCustomer.last_birthday_reward_year !== yr && currentCustomer.lastBirthdayRewardYear !== yr) {
-submitGiftRequest({ customerPhone: currentCustomer.phone, customerName: currentCustomer.name, sourceType: 'birthday', title: "🎂 هدية عيد ميلادك (" + yr + ")", rewardType: 'wallet', amount: bAmt, uniqueKey: "bday-" + currentCustomer.phone + "-" + yr }).then(r => { if (r.ok) sb.from('customers').update({ last_birthday_reward_year: yr }).eq('phone', currentCustomer.phone); });
-}
-}, [currentCustomer?.phone, currentCustomer?.birth_verified, currentCustomer?.birthDate, todayStr]);
  const totalDevices = devices.filter(d => d.status !== 'maintenance').length || devices.length;
 const runningBkCount = todayBookings.filter(b => b.status === 'confirmed' && !(b.is_pack_order || b.isPackOrder) && ['running', 'paused'].includes(getBookingTimerInfo(b, now).state)).reduce((s, b) => s + ((b.booked_devices || b.bookedDevices)?.length || 1), 0);
 const busyCount = Math.min(totalDevices, Math.max(liveSessions.length, devices.filter(d => d.status === 'busy').length) + runningBkCount);
