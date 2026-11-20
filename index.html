@@ -3805,7 +3805,7 @@ return (
 {page === 'bundles' && <BundlesPage navigate={navigate} config={customerConfig} bundles={bundles} monthlyPacks={monthlyPacks} pricing={pricing} devices={devices} setPendingBooking={setPendingBooking} currentCustomer={currentCustomer} lang={lang} />}
 {page === 'parties' && <PartiesPage navigate={navigate} config={customerConfig} devices={devices} pricing={pricing} currentCustomer={currentCustomer} setPendingBooking={setPendingBooking} lang={lang} />}
 {page === 'challenges' && <ChallengesPage challenges={challenges} tournaments={tournaments} publicRanks={publicRanks} currentCustomer={currentCustomer} config={config} lang={lang} />}
-{page === 'predictions' && <PredictionsPage matches={matches} currentCustomer={currentCustomer} config={config} lang={lang} />}
+{page === 'predictions' && <PredictionsPage matches={matches} currentCustomer={currentCustomer} config={config} lang={lang} />predLeague={predLeague}}
 {page === 'wheel' && <LuckyWheelPage wheelSegments={wheelSegments} currentCustomer={currentCustomer} setCurrentCustomer={setCurrentCustomer} myGifts={myGifts} lang={lang} />}
 {page === 'squad_hub' && <SquadHubPage currentCustomer={currentCustomer} snacksMenu={snacksMenu} squadUnreadMap={squadUnreadMap} setSquadUnreadMap={setSquadUnreadMap} setMySquadsList={setMySquadsList} custSettings={custSettings} config={config} lang={lang} />}
 {page === 'memories' && <MemoriesPage memories={memories} currentCustomer={currentCustomer} lang={lang} />}
