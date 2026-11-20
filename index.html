@@ -3687,7 +3687,7 @@ if (m.config) setConfig(p => ({ ...p, ...m.config })); if (m.pricing) setPricing
 if (m.runtime) { if (typeof m.runtime.globalFrozen === 'boolean') setGlobalFrozen(m.runtime.globalFrozen); if (typeof m.runtime.screensFrozen === 'boolean') setScreensFrozen(m.runtime.screensFrozen); if (m.runtime.openingFloats) setOpeningFloats(m.runtime.openingFloats); }
 if (m.ai_pilot && typeof m.ai_pilot.active === 'boolean') setAiPilotMode(m.ai_pilot.active);
 if (Array.isArray(m.bundles?.list)) setBundles(m.bundles.list); if (Array.isArray(m.monthly_packs?.list)) setMonthlyPacks(m.monthly_packs.list);
-if (Array.isArray(m.wheel?.segments)) setWheelSegments(m.wheel.segments); if (Array.isArray(m.missions?.list)) setMissions(m.missions.list);
+if (Array.isArray(m.wheel?.segments)) setWheelSegments(m.wheel.segments); if (Array.isArray(m.missions?.list)) setMissions(m.missions.list); if (Array.isArray(m.tv_feed?.items)) setTvFeed(m.tv_feed.items); if (m.pred_league) setPredLeague(m.pred_league);
 };
 const loadLive = () => twixApi('/public/live', null, { method: 'GET', skipAuth: true }).then(d => {
 if (Array.isArray(d.devices) && d.devices.length) setDevices(d.devices);
