@@ -2095,9 +2095,10 @@ function AccountAchievementsBox({ currentCustomer, setCurrentCustomer, bookings,
   const stats = { hours_ps5: 0, hours_ps4: 0, multi_total: 0, snacks_total: 0 };
   doneBks.forEach(b => {
     const ds = b.devices_summary || b.devicesSummary || '';
-    const devs = b.booked_devices || b.bookedDevices || [{ type: ds.includes('PS5') ? 'PS5' : 'PS4', mode: ds.includes('ملتي') ? 'multi' : 'single', duration: b.duration }];
-    devs.forEach(d => { const h = Number(d.duration || 30) / 60; if (d.type === 'PS5') stats.hours_ps5 += h; else stats.hours_ps4 += h; if (d.mode === 'multi') stats.multi_total += 1; });
-    if (Number(b.total_snacks_cost ?? b.totalSnacksCost ?? 0) > 0) stats.snacks_total += 1;
+    const rawDevs = b.booked_devices || b.bookedDevices;
+const devs = (Array.isArray(rawDevs) && rawDevs.length) ? rawDevs : [{ type: ds.includes('PS5') ? 'PS5' : 'PS4', mode: (ds.includes('ملتي') || /multi/i.test(ds)) ? 'multi' : 'single', duration: b.duration }];
+devs.forEach(d => { const h = Number(d.duration || 30) / 60; if (d.type === 'PS5') stats.hours_ps5 += h; else stats.hours_ps4 += h; if (d.mode === 'multi') stats.multi_total += 1; });
+  if (Number(b.total_snacks_cost ?? b.totalSnacksCost ?? 0) > 0) stats.snacks_total += 1;
   });
   const curLvl = calculateInfiniteLevel(currentCustomer.xp || 50, currentCustomer.hours_played ?? currentCustomer.hoursPlayed ?? 0, lang).level;
   const claimedArr = currentCustomer.claimed_missions || currentCustomer.claimedMissions || [];
