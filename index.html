@@ -2970,7 +2970,7 @@ return (
 );
 }
 function AdminChatsAndCRMTab({ tabMode, directChats, allCustomers, allBookings, config, gq, todayStr, adminShift, isMaster, adminSecret, onRefresh, setDossierCust, setShowCreateCust, setShowCashTopup, approveCustomer, onAskAIForChat, onViewMedia }) {
-const { showPrompt, toast } = useTwixUI(); const [selPhone, setSelPhone] = useState(directChats[0]?.phone || '');
+const { showPrompt, toast } = useTwixUI(); const [selPhone, setSelPhone] = useState(directChats[0]?.phone || ''), [crmFilter, setCrmFilter] = useState('all');
 if (tabMode === 'chats') return (
 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
 <div className="bg-neutral-900 border border-neutral-800 p-3 rounded-3xl space-y-2 max-h-[70vh] overflow-y-auto no-scrollbar">
