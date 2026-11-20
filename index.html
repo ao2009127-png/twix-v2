@@ -1051,7 +1051,8 @@ const calcSingleDevCost = (d) => { const pDev = d.preferredDeviceId ? devices.fi
 const rawDevCost = isOfferMode ? Number(selectedOffer.price || 0) : bookedDevices.reduce((s, d) => s + calcSingleDevCost(d), 0);
 const hhDiscount = !isOfferMode && isHappyHourAt(config, Number((time || '17:00').split(':')[0])) ? Math.round(rawDevCost * (Number(config.happyHour?.discountPercent || 15) / 100)) : 0;
 const totalDevicesCost = Math.max(0, rawDevCost - hhDiscount), totalSnacksCost = snacksMenu.reduce((s, sn) => s + ((selectedSnacks[sn.id] || 0) * sn.price), 0);
-const subTotal = totalDevicesCost + totalSnacksCost, promoDiscount = appliedPromo ? Math.round(subTotal * (Number(appliedPromo.percent || 0) / 100)) : 0, finalTotalCost = Math.max(0, subTotal - promoDiscount);
+const activeAppliedPromo = appliedPromo && appliedPromo.code === promoCode.trim().toUpperCase() ? appliedPromo : null;
+const subTotal = totalDevicesCost + totalSnacksCost, promoDiscount = activeAppliedPromo ? Math.round(subTotal * (Number(activeAppliedPromo.percent || 0) / 100)) : 0, finalTotalCost = Math.max(0, subTotal - promoDiscount);
 const applyPromoCode = () => {
 const code = promoCode.trim().toUpperCase(), cPh = normalizeDigits(phone).trim(); if (!code) return;
 if ((currentCustomer?.used_promos || []).includes(code) || localStorage.getItem("twix_promo_" + code) || (cPh && localStorage.getItem("twix_promo_" + code + "_" + cPh))) return showAlert(L('تم استخدام هذا الكود مسبقاً.', 'Promo already used.', lang));
