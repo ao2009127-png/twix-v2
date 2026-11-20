@@ -562,12 +562,13 @@ const startRec = async () => {
 if (disabled || rec) return;
 if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return window.__twixAlert?.(L('المتصفح لا يدعم التسجيل — افتح الموقع من Chrome أو Safari بالرابط الرسمي.', 'Recording unsupported here.', lang));
 try {
-const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); streamRef.current = stream;
-const mime = ['audio/mp4', 'audio/aac', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg'].find(m => MediaRecorder.isTypeSupported?.(m)) || '';
-const mr = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream), chunks = [];
+const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: true } }); streamRef.current = stream;
+const mime = ['audio/mp4', 'audio/aac', 'audio/webm', 'audio/webm;codecs=opus', 'audio/ogg'].find(m => MediaRecorder.isTypeSupported?.(m)) || '';
+let mr; try { mr = mime ? new MediaRecorder(stream, { mimeType: mime, audioBitsPerSecond: 64000 }) : new MediaRecorder(stream, { audioBitsPerSecond: 64000 }); } catch { mr = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream); }
+const chunks = [];
 cancelRef.current = false; secRef.current = 0; setSecs(0);
 mr.ondataavailable = (e) => { if (e.data?.size > 0) chunks.push(e.data); };
-mr.onstop = () => { try { stream.getTracks().forEach(t => t.stop()); } catch {} if (cancelRef.current || !chunks.length) return; const blob = new Blob(chunks, { type: mr.mimeType || mime || 'audio/webm' }); setPreview({ blob, url: URL.createObjectURL(blob), dur: Math.max(1, secRef.current) }); };
+mr.onstop = () => { try { stream.getTracks().forEach(t => t.stop()); } catch {} if (cancelRef.current || !chunks.length) return; const cleanType = (mr.mimeType || mime || 'audio/webm').split(';')[0]; const blob = new Blob(chunks, { type: cleanType }); setPreview({ blob, url: URL.createObjectURL(blob), dur: Math.max(1, secRef.current) }); };
 mrRef.current = mr; mr.start(500); setRec(true); onRecordingChange?.(true);
 timerRef.current = setInterval(() => { secRef.current += 1; setSecs(secRef.current); if (secRef.current >= 45) stopRec(false); }, 1000);
 } catch (err) {
