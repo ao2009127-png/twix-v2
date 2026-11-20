@@ -3281,7 +3281,7 @@ return (
 </div></div>
 );
   }
-function AdminPage({ adminShift, setAdminShift, config, pricing, devices, busyCount, snacksMenu, bundles, monthlyPacks, wheelSegments, missions, matches, challenges, tournaments, hallRecords, reviews, memories, globalFrozen, screensFrozen, openingFloats, setOpeningFloats, offers, waitlist, aiPilotMode, setAiPilotMode, now, todayStr, navigate, refreshPublic = null }) {
+function AdminPage({ adminShift, setAdminShift, config, pricing, devices, busyCount, snacksMenu, bundles, monthlyPacks, wheelSegments, missions, matches, challenges, tournaments, hallRecords, reviews, memories, globalFrozen, screensFrozen, openingFloats, setOpeningFloats, offers, waitlist, aiPilotMode, setAiPilotMode, tvFeed = [], predLeague = null, now, todayStr, navigate, refreshPublic = null }) {
 const { showAlert, showConfirm, toast } = useTwixUI();
 const [inputPin, setInputPin] = useState(''), [pinError, setPinError] = useState(false), [pinErrMsg, setPinErrMsg] = useState(''), [showAdminPin, setShowAdminPin] = useState(false);
 const [adminSecret, setAdminSecret] = useState(() => sessionStorage.getItem('twix_admin_ai_secret') || '');
