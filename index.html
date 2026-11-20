@@ -2971,8 +2971,9 @@ return (
 </div>
 );
   }
-  function AdminOwnerTab({ shiftLogs, completedSales, allBookings, expenses, externalIncomes, adminLogs, allCustomers = [], todayStr, now, adminSecret, onRefresh, onPrintZReport, closeShiftClock, openShiftClock }) {
+  function AdminOwnerTab({ shiftLogs, completedSales, allBookings, expenses, externalIncomes, adminLogs, allCustomers = [], openingFloats = {}, todayStr, now, adminSecret, onRefresh, onPrintZReport, closeShiftClock, openShiftClock }) {
   const { showConfirm, toast } = useTwixUI();
+  const [logFilter, setLogFilter] = useState('all');
   const actShifts = shiftLogs?.activeShifts || {}, hist = shiftLogs?.history || [];
   const fmtDur = (m) => Math.floor(m / 60) + "س " + (m % 60) + "د";
   const sumH = (sh) => Number((hist.filter(h => h.shift === sh).reduce((s, h) => s + Number(h.durationMins || 0), 0) / 60).toFixed(1));
