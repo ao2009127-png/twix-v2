@@ -2489,7 +2489,7 @@ return (
 </div></div>
 );
   }
-function AdminArenaAndHallTab({ tournaments, matches, challenges, hallRecords, allCustomers = [], adminSecret, onRefresh = null, todayStr, settleMatchAndReward }) {
+function AdminArenaAndHallTab({ tournaments, matches, challenges, hallRecords, allCustomers = [], predLeague = null, adminSecret, onRefresh = null, todayStr, settleMatchAndReward }) {
 const { showAlert, showConfirm, showDoubleConfirm, toast } = useTwixUI();
 const [trT, setTrT] = useState(''), [trG, setTrG] = useState('EA FC 25'), [trF, setTrF] = useState(50), [trP, setTrP] = useState('500ج'), [trM, setTrM] = useState(16);
 const [addPPh, setAddPPh] = useState({}), [hrTitle, setHrTitle] = useState(''), [hrScore, setHrScore] = useState(''), [hrHolder, setHrHolder] = useState(''), [mA, setMA] = useState(''), [mB, setMB] = useState(''), [mT, setMT] = useState('9:00 م');
