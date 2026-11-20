@@ -3187,7 +3187,7 @@ useEffect(() => {
         }
       }
     }
-    if (!adminSecret) return;
+    if (!adminSecret || !isMaster) return;
     for (const rv of reviews.filter(x => !x.moderated && !modRef.current['rev_' + x.id]).slice(0, 3)) {
       modRef.current['rev_' + rv.id] = true;
       const r = await fetch(AI_WORKER_URL + '/moderate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ adminSecret, text: rv.comment }) }).then(x => x.json()).catch(() => ({ safe: true }));
