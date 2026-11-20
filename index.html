@@ -737,7 +737,7 @@ return (
 const [panelMode, setPanelMode] = useState(null); const [guideTab, setGuideTab] = useState('fifa'); const [miniBar, setMiniBar] = useState(false);
 const { showDoubleConfirm } = useTwixUI();
 const defThread = [{ id: 't1', title: L('محادثة جديدة', 'New Chat', lang), msgs: [{ sender: 'ai', text: L('أهلاً بك يا بطل في TWIX 🎮 أقدر أحجزلك (عادي/عرض/باقة/حفلة)، أساعدك في توقع الماتشات، أرشحلك خصم في التحديات، أو أظبطلك خطط فيفا!', 'Welcome to TWIX 🎮 I can book for you (solo/offers/bundles/parties), help pick match predictions, suggest challenge rivals, or coach tactics!', lang) }] }];
-const [threads, setThreads] = useState(() => { const s = safeJSONParse('twix_cust_ai_threads', defThread); return s.length ? s : defThread; });
+const [threads, setThreads] = useState(() => scrubAIThreads(safeJSONParse('twix_cust_ai_threads', defThread), defThread));
 const [activeTid, setActiveTid] = useState(() => threads[0]?.id || 't1'); const [showHist, setShowHist] = useState(false);
 const [aiQuery, setAiQuery] = useState(''); const [aiImg, setAiImg] = useState(null); const [isLoading, setIsLoading] = useState(false);
 const endRef = useRef(null); const aiImgRef = useRef(null); aiImgRef.current = aiImg; const sendRef = useRef(null);
