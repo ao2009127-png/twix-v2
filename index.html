@@ -3068,7 +3068,7 @@ const curT = threads.find(t => t.id === tid) || threads[0] || defT[0];
 const push = (m) => setThreads(p => p.map(t => t.id === curT.id ? { ...t, title: t.msgs.length <= 1 && m.sender === 'user' ? (m.text || 'أمر').slice(0, 24) : t.title, msgs: [...t.msgs, m] } : t));
 useEffect(() => { if (chatTargetPhone) setQ("اقرأ آخر محادثة العميل " + chatTargetPhone + " واقترحلي رد أو نفذ الرد لو أمرتك."); }, [chatTargetPhone]);
 const executeAIActions = async (actions = []) => {
-  const res = [], { todayStr, activeShiftKey, config, devices, snacksMenu, allCustomers, allBookings, offers, tournaments, debts, walletRequests = [], allGifts = [], inLoungeRequests = [], handlers, onRefresh } = execCtx;
+const res = [], { todayStr, activeShiftKey, config, devices, snacksMenu, allCustomers, allBookings, offers, tournaments, debts, walletRequests = [], allGifts = [], inLoungeRequests = [], bundles = [], monthlyPacks = [], wheelSegments = [], missions = [], handlers, onRefresh } = execCtx;
   const api = (action, body = {}) => twixApi('/admin', { action, ...body }, { adminSecret: aiKeySecret });
   const crud = (table, op, pl = {}) => api('crud', { table, op, ...pl });
   const findC = (p) => { const ph = normalizeDigits(p.phone || p.customerPhone || '').replace(/^\+2/, '').trim(); return (ph && allCustomers.find(c => c.phone === ph)) || (p.customerName && allCustomers.find(c => (c.name || '').includes(p.customerName.trim()))) || null; };
