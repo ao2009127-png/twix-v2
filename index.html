@@ -3284,7 +3284,14 @@ const loadAdmin = () => {
     if (Array.isArray(d.aiMemory)) setAiMemory(d.aiMemory);
     if (Array.isArray(d.adminLogs)) setAdminLogs(d.adminLogs);
     if (Array.isArray(d.userReports)) setUserReports(d.userReports);
-    if (d.shiftLogs) setShiftLogs(d.shiftLogs);
+    if (d.shiftLogs) {
+      setShiftLogs(d.shiftLogs);
+      if ((adminShift === 'shift_1' || adminShift === 'shift_2') && !d.shiftLogs.activeShifts?.[adminShift]) {
+        const entry = { id: 'sh-' + Date.now(), shift: adminShift, date: getCairoDateStr(), openedAtMs: Date.now(), openedTime: getCairoTimeStr() };
+        const nextSl = { activeShifts: { ...(d.shiftLogs.activeShifts || {}), [adminShift]: entry }, history: d.shiftLogs.history || [] };
+        twixApi('/admin', { action: 'crud', table: 'site_settings', op: 'upsert', data: { key: 'shift_logs', data: nextSl, updated_at: new Date().toISOString() } }, { adminSecret, adminToken: getAdmTok() }).then(() => setShiftLogs(nextSl)).catch(() => {});
+      }
+    }
   }).catch(err => {
     setAdminLoadErr(err?.status === 401 ? '🔒 انتهت جلسة الإدارة — اضغط 🔒 وسجل الدخول مجدداً' : ('⚠️ تعذر جلب الطلبات من السيرفر (' + (err?.status || 'اتصال') + '): ' + (err?.message || 'تحقق من الإنترنت')));
   });
