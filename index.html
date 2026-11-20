@@ -3076,7 +3076,7 @@ return (
 </div>
 );
   }
-  function AdminOwnerTab({ shiftLogs, completedSales, allBookings, expenses, externalIncomes, adminLogs, allCustomers = [], openingFloats = {}, todayStr, now, adminSecret, onRefresh, onPrintZReport, closeShiftClock, openShiftClock }) {
+  function AdminOwnerTab({ shiftLogs, completedSales, allBookings, expenses, externalIncomes, adminLogs, allCustomers = [], sessions = [], debts = [], openingFloats = {}, todayStr, now, adminSecret, onRefresh, onPrintZReport, closeShiftClock, openShiftClock }) {
   const { showConfirm, toast } = useTwixUI();
   const [logFilter, setLogFilter] = useState('all');
   const actShifts = shiftLogs?.activeShifts || {}, hist = shiftLogs?.history || [];
