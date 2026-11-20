@@ -1067,7 +1067,8 @@ if (name.trim().split(/\s+/).length < 2) return setErrorMsg(L('اكتب اسمك
 if (!validateEgyptianPhone(cleanPh)) return setErrorMsg(L('اكتب رقم هاتف مصري صحيح (11 رقماً).', 'Enter valid 11-digit Egyptian phone.', lang));
 if (!policyChecked) return setErrorMsg(L('يجب الموافقة على شروط الصالة.', 'Please accept lounge terms.', lang));
 const openH = Number(config.openHour ?? 12), closeH = Number(config.closeHour ?? 24), hr = Number((time || '17:00').split(':')[0]), mn = Number((time || '17:00').split(':')[1] || 0);
-if (date === getCairoDateStr() && parseCairoSlotMs(date, time) < Date.now() - 10 * 60000) return setErrorMsg(L('الميعاد المختار قد انتهى اليوم.', 'Selected slot passed.', lang));
+const isAfterMidnightSlot = closeH > 24 && hr < openH && hr < (closeH - 24);
+if (date === getCairoDateStr() && (parseCairoSlotMs(date, time) + (isAfterMidnightSlot ? 86400000 : 0)) < Date.now() - 10 * 60000) return setErrorMsg(L('الميعاد المختار قد انتهى اليوم.', 'Selected slot passed.', lang));
 if (hr < openH && !(closeH > 24 && hr < (closeH - 24))) return setErrorMsg(L('الصالة مغلقة في ساعات الصباح قبل ' + formatHour12(openH, lang), 'Lounge closed before ' + formatHour12(openH, lang), lang));
 const effDevs = isOfferMode ? [{ id: 1, type: selectedOffer.device_type || selectedOffer.deviceType || 'PS5', mode: selectedOffer.mode || 'single', duration: Number(selectedOffer.duration || 60), preferredDeviceId: '' }] : bookedDevices;
 const maxDur = Math.max(...effDevs.map(d => Number(d.duration || 30))), endHr = (hr >= openH ? hr : hr + 24) + (mn / 60) + (maxDur / 60);
