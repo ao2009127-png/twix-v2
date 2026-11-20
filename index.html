@@ -3358,8 +3358,8 @@ const handlers = {
 };
 const openLazyMedia = async (val, phone = '') => { if (!val && !phone) return; setViewDoc(val ? { type: 'path', path: val, phone } : { type: 'idCard', idCardPhone: phone }); };
 const approveCustomer = async (c) => {
-  await twixApi('/admin', { action: 'cust_approve', phone: c.phone }, { adminSecret });
-  loadAdmin(); playNotificationSound('cash'); toast('✓ تم التفعيل!');
+  try { await twixApi('/admin', { action: 'cust_approve', phone: c.phone }, { adminSecret }); loadAdmin(); playNotificationSound('cash'); toast('✓ تم التفعيل!'); }
+  catch (er) { showAlert(er?.message || 'تعذر تفعيل العميل'); }
 };
 const calcSessionPlayCost = (ses, nowMs) => {
   const devObj = devices.find(x => x.id === (ses.device_id || ses.deviceId)), segs = ses.segments || [];
