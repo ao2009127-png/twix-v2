@@ -2168,7 +2168,7 @@ return { autoDone: false, refundedWal, extPending: extPaid };
   }
  function AccountPage({ config, currentCustomer, setCurrentCustomer, bookings, gifts, missions, myWaitlist = [], setBookingDraft, reviews = [], navigate, now, handleRequestSmartExtension, handleEmergencyCancel, setOnTheWayTarget, setBookingQRTarget, lang, initialTab = 'bookings', chatInitDraft = '', onClearChatDraft }) {
 const { showAlert, showConfirm, toast } = useTwixUI();
-const [tab, setTab] = useState(initialTab), [bkSub, setBkSub] = useState('upcoming'), [showTopup, setShowTopup] = useState(false), [topAmt, setTopAmt] = useState(50);
+const [showGiftModal, setShowGiftModal] = useState(false), [gTo, setGTo] = useState(''), [gKind, setGKind] = useState('wallet'), [gAmt, setGAmt] = useState(20), [tab, setTab] = useState(initialTab), [bkSub, setBkSub] = useState('upcoming'), [showTopup, setShowTopup] = useState(false), [topAmt, setTopAmt] = useState(50);
 const [topPh, setTopPh] = useState(''), [topNm, setTopNm] = useState(''), [topRec, setTopRec] = useState(null), [topHash, setTopHash] = useState(''), [topRecB64, setTopRecB64] = useState('');
 const [showEdit, setShowEdit] = useState(false), [edName, setEdName] = useState(''), [edWa, setEdWa] = useState(''), [edPass, setEdPass] = useState(''), [edAva, setEdAva] = useState(null), [edBirth, setEdBirth] = useState(''), [edIdDoc, setEdIdDoc] = useState(null);
 const [reschedBk, setReschedBk] = useState(null), [resDate, setResDate] = useState(''), [resTime, setResTime] = useState('');
