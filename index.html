@@ -537,6 +537,27 @@ else resolve(c);
 qi.onerror = () => resolve(c); qi.src = qrUrl;
 });
 }
+function renderVSPosterCanvas({ p1 = '', p2 = '', game = '', stake = '', config = {} }) {
+try {
+const c = document.createElement('canvas'); c.width = 720; c.height = 1280; const ctx = c.getContext('2d');
+const g = ctx.createLinearGradient(0, 0, 720, 1280); g.addColorStop(0, '#09090b'); g.addColorStop(0.5, '#171717'); g.addColorStop(1, '#080808');
+ctx.fillStyle = g; ctx.fillRect(0, 0, 720, 1280);
+ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 12; ctx.strokeRect(24, 24, 672, 1232);
+ctx.textAlign = 'center';
+ctx.fillStyle = '#fbbf24'; ctx.font = '900 38px Cairo, sans-serif'; ctx.fillText(config?.loungeName || 'TWIX Gaming Lounge', 360, 130);
+ctx.fillStyle = '#a3a3a3'; ctx.font = 'bold 24px Cairo, sans-serif'; ctx.fillText('⚔️ OFFICIAL CHALLENGE POSTER', 360, 180);
+ctx.fillStyle = '#18181b'; ctx.fillRect(70, 260, 580, 190); ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 4; ctx.strokeRect(70, 260, 580, 190);
+ctx.fillStyle = '#ffffff'; ctx.font = '900 42px Cairo, sans-serif'; ctx.fillText(String(p1 || 'Player 1').slice(0, 24), 360, 370);
+ctx.fillStyle = '#f59e0b'; ctx.font = '900 84px Cairo, sans-serif'; ctx.fillText('VS', 360, 575);
+ctx.fillStyle = '#18181b'; ctx.fillRect(70, 640, 580, 190); ctx.strokeStyle = '#fb7185'; ctx.lineWidth = 4; ctx.strokeRect(70, 640, 580, 190);
+ctx.fillStyle = '#ffffff'; ctx.font = '900 42px Cairo, sans-serif'; ctx.fillText(String(p2 || 'Challenger').slice(0, 24), 360, 750);
+ctx.fillStyle = '#34d399'; ctx.font = '900 32px Cairo, sans-serif'; ctx.fillText('🎮 ' + String(game || 'FIFA / FC').slice(0, 34), 360, 940);
+if (stake) { ctx.fillStyle = '#fbbf24'; ctx.font = 'bold 26px Cairo, sans-serif'; ctx.fillText('🏆 ' + String(stake).slice(0, 40), 360, 1005); }
+ctx.fillStyle = '#737373'; ctx.font = 'bold 22px Cairo, sans-serif'; ctx.fillText(config?.cityLocation || 'TWIX Gaming Lounge', 360, 1170);
+const a = document.createElement('a'); a.download = 'TWIX-VS-' + Date.now() + '.png'; a.href = c.toDataURL('image/png'); a.click();
+playNotificationSound('cash');
+} catch {}
+}
 const TwixUIContext = createContext({ toast: () => {}, showAlert: async () => {}, showConfirm: async () => false, showDoubleConfirm: async () => false, showPrompt: async () => null });
 const useTwixUI = () => useContext(TwixUIContext);
 function TwixUIProvider({ lang = 'ar', children }) {
