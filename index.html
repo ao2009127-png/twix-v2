@@ -3236,13 +3236,14 @@ const [dossierCust, setDossierCust] = useState(null), [showNewOffer, setShowNewO
 const [showQRScanner, setShowQRScanner] = useState(false), [showQRPrint, setShowQRPrint] = useState(false), [showExpense, setShowExpense] = useState(false);
 const [showDebt, setShowDebt] = useState(false), [showReport, setShowReport] = useState(false), [showAIChat, setShowAIChat] = useState(false);
 const [shiftLogs, setShiftLogs] = useState({ activeShifts: {}, history: [] });
-const [aiChatPhone, setAiChatPhone] = useState(''), [viewDoc, setViewDoc] = useState(null), [receipt, setReceipt] = useState(null);
+const [aiChatPhone, setAiChatPhone] = useState(''), [viewDoc, setViewDoc] = useState(null), [receipt, setReceipt] = useState(null), [adminLoadErr, setAdminLoadErr] = useState('');
 const modRef = useRef({}), alarmedRef = useRef({}), seenRef = useRef(null);
 const isMaster = adminShift === 'master', activeShiftKey = adminShift === 'shift_2' ? 'shift_2' : 'shift_1';
 const loadAdmin = () => {
   if (!adminShift) return;
   refreshPublic?.();
-  twixApi('/admin', { action: 'dashboard' }, { adminSecret }).then(d => {
+  twixApi('/admin', { action: 'dashboard' }, { adminSecret, adminToken: getAdmTok() }).then(d => {
+    setAdminLoadErr('');
     if (Array.isArray(d.bookings)) setAllBookings(d.bookings);
     if (Array.isArray(d.customers)) setAllCustomers(d.customers);
     if (Array.isArray(d.walletRequests)) setWalletRequests(d.walletRequests);
@@ -3262,19 +3263,23 @@ const loadAdmin = () => {
     if (Array.isArray(d.adminLogs)) setAdminLogs(d.adminLogs);
     if (Array.isArray(d.userReports)) setUserReports(d.userReports);
     if (d.shiftLogs) setShiftLogs(d.shiftLogs);
-  }).catch(() => {});
+  }).catch(err => {
+    setAdminLoadErr(err?.status === 401 ? '🔒 انتهت جلسة الإدارة — اضغط 🔒 وسجل الدخول مجدداً' : ('⚠️ تعذر جلب الطلبات من السيرفر (' + (err?.status || 'اتصال') + '): ' + (err?.message || 'تحقق من الإنترنت')));
+  });
 };
 useEffect(() => {
   if (!adminShift) return;
   loadAdmin();
-  const iv = setInterval(() => { if (!document.hidden) loadAdmin(); }, 5000);
-  return () => clearInterval(iv);
+  const iv = setInterval(() => { if (!document.hidden) loadAdmin(); }, 4000);
+  const onVis = () => { if (!document.hidden) loadAdmin(); };
+  window.addEventListener('focus', onVis); document.addEventListener('visibilitychange', onVis);
+  return () => { clearInterval(iv); window.removeEventListener('focus', onVis); document.removeEventListener('visibilitychange', onVis); };
 }, [adminShift]);
 useEffect(() => {
 if (!adminShift) return;
-const pB = allBookings.filter(b => ['awaiting_admin_approval', 'pending_cancel_approval'].includes(b.status)).length, pT = inLoungeRequests.filter(r => r.status !== 'done' && r.status !== 'rejected').length, pW = walletRequests.filter(w => w.status === 'pending').length, pC = directChats.reduce((s, c) => s + Number(c.unread_for_admin || 0), 0);
-if (seenRef.current && (pB > seenRef.current.pB || pT > seenRef.current.pT || pW > seenRef.current.pW || pC > seenRef.current.pC)) { playNotificationSound('admin_new'); triggerBrowserNotification('🔔 إشعار جديد في TWIX', "حجوزات: " + pB + " | طاولة: " + pT + " | شحن: " + pW + " | شات: " + pC); }
-seenRef.current = { pB, pT, pW, pC };
+const pB = allBookings.filter(b => ['awaiting_admin_approval', 'pending_cancel_approval'].includes(b.status)).length, pT = inLoungeRequests.filter(r => r.status !== 'done' && r.status !== 'rejected').length, pW = walletRequests.filter(w => w.status === 'pending').length, pC = directChats.reduce((s, c) => s + Number(c.unread_for_admin || 0), 0), pCu = allCustomers.filter(c => c.status === 'pending_approval').length, pG = allGifts.filter(g => g.status === 'pending_admin').length, pBd = allCustomers.filter(c => c.birth_date && c.birth_doc_pending && !c.birth_verified).length, pTr = tournaments.reduce((s, t) => s + (t.pending_players || []).length, 0);
+if (seenRef.current && (pB > seenRef.current.pB || pT > seenRef.current.pT || pW > seenRef.current.pW || pC > seenRef.current.pC || pCu > seenRef.current.pCu || pG > seenRef.current.pG || pBd > seenRef.current.pBd || pTr > seenRef.current.pTr)) { playNotificationSound('admin_new'); triggerBrowserNotification('🔔 طلب موافقة جديد في TWIX', "حجوزات: " + pB + " | حسابات: " + pCu + " | شحن: " + pW + " | هدايا: " + pG + " | طاولة: " + pT + " | شات: " + pC); toast('🔔 وصلك طلب جديد ينتظر موافقة الإدارة!'); }
+seenRef.current = { pB, pT, pW, pC, pCu, pG, pBd, pTr };
 allBookings.forEach(b => {
 const ti = getBookingTimerInfo(b, now);
 if (ti.state === 'running' && ti.remainingSec <= 300 && ti.remainingSec > 0 && !alarmedRef.current['5m_' + b.id]) { alarmedRef.current['5m_' + b.id] = true; playNotificationSound('countdown'); triggerBrowserNotification('⏳ باقي 5 دقائق على انتهاء حجز!', b.ref + ' — ' + (b.customer_name || '')); toast('⏳ باقي أقل من 5 دقائق لحجز ' + b.ref + '!'); }
@@ -3285,8 +3290,9 @@ const tM = s.target_mins || s.targetMins, elS = Math.floor((now - new Date(s.sta
 if (tM && (tM * 60 - elS) <= 300 && (tM * 60 - elS) > 0 && !alarmedRef.current['5m_' + s.id]) { alarmedRef.current['5m_' + s.id] = true; playNotificationSound('countdown'); triggerBrowserNotification('⏳ باقي 5 دقائق على جلسة!', s.dev_name || s.devName); toast('⏳ باقي 5 دقائق على جلسة ' + (s.dev_name || s.devName)); }
 if (tM && elS >= tM * 60 && !alarmedRef.current[s.id]) { alarmedRef.current[s.id] = true; playNotificationSound('alarm'); triggerBrowserNotification('⏰ انتهى وقت جلسة!', s.dev_name || s.devName); }
 });
-}, [now, allBookings, inLoungeRequests, walletRequests, directChats, sessions, adminShift]);
-useEffect(() => {
+}, [now, allBookings, inLoungeRequests, walletRequests, directChats, sessions, allCustomers, allGifts, tournaments, adminShift]);
+
+  useEffect(() => {
   if (!adminShift || !aiPilotMode) return;
   const t = setTimeout(async () => {
     for (const c of allCustomers) {
