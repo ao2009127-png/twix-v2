@@ -3374,7 +3374,8 @@ const totExp = expenses.filter(e => (e.shift_id || 'shift_1') === activeShiftKey
 const floatAmt = Number(openingFloats?.[activeShiftKey] || 0), actualDrawerCash = floatAmt + inStoreRev + topupCashRev + extDrawerCash - totExp;
 const gq = globalSearch.trim(), quickCusts = gq ? allCustomers.filter(c => (c.name || '').includes(gq) || (c.phone || '').includes(gq)).slice(0, 4) : [], quickBks = gq ? allBookings.filter(b => (b.ref || '').includes(gq) || (b.customer_name || '').includes(gq) || (b.phone || '').includes(gq)).slice(0, 4) : [];
 const pBk = allBookings.filter(b => ['awaiting_admin_approval', 'pending_cancel_approval'].includes(b.status)).length, pTable = inLoungeRequests.filter(r => r.status !== 'done' && r.status !== 'rejected').length;
-const pFin = walletRequests.filter(w => w.status === 'pending').length + allGifts.filter(g => g.status === 'pending_admin').length + allCustomers.filter(c => c.birth_date && c.birth_doc_pending && !c.birth_verified).length;
+const pGiftCount = allGifts.filter(g => g.status === 'pending_admin').length;
+const pFin = walletRequests.filter(w => w.status === 'pending').length + pGiftCount + (isMaster ? allCustomers.filter(c => c.birth_date && c.birth_doc_pending && !c.birth_verified).length : 0);
 const pChats = directChats.reduce((s, c) => s + Number(c.unread_for_admin || 0), 0), pCust = allCustomers.filter(c => c.status === 'pending_approval').length;
 const tabs = isMaster
   ? [['overview', '📊 النظرة والدرج', 0], ['owner', '👑 المالك والشفتات', Object.keys(shiftLogs.activeShifts || {}).length], ['floor', '🎮 الصالة', sessions.length], ['bookings', '📅 الحجوزات', pBk], ['finance', '💳 الماليات والخارجي', pFin], ['table', '🛎️ الطاولة', pTable], ['chats', '💬 شات العملاء', pChats], ['crm', '👥 العملاء', pCust], ['arena', '🏆 البطولات', 0], ['channel', '📢 القناة', 0], ['ai_mod', '🤖 AI والرقابة', 0], ['settings', '⚙️ التحكم الشامل', 0]]
