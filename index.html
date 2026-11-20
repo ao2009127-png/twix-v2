@@ -140,9 +140,19 @@ return { ok: granted, blocked: ('Notification' in window) && Notification.permis
 } catch { return { ok: false, blocked: false }; }
 };
 const cleanAIText = (raw) => {
-let s = typeof raw === 'string' ? raw : (raw?.reply || raw?.text || raw?.message || '');
-if (typeof s === 'string' && s.trim().startsWith('{')) { try { const j = JSON.parse(s); s = j.reply || j.text || j.message || s; } catch {} }
-return String(s || '').replace(/\\n/g, '\n').replace(/```[\s\S]*?```/g, '').replace(/\*\*|##/g, '').trim();
+let s = raw;
+for (let i = 0; i < 4; i++) {
+if (s && typeof s === 'object') { const o = Array.isArray(s) ? s[0] : s; s = o?.reply ?? o?.text ?? o?.message ?? ''; continue; }
+if (typeof s === 'string' && s.trim().startsWith('{')) { try { const j = JSON.parse(s.trim()); s = j.reply ?? j.text ?? j.message ?? s; if (typeof s === 'string') break; continue; } catch { break; } }
+break;
+}
+if (typeof s !== 'string') return '';
+const out = s.replace(/\\n/g, '\n').replace(/```[\s\S]*?```/g, '').replace(/\*\*|##/g, '').trim();
+return out === '[object Object]' ? '' : out;
+};
+const scrubAIThreads = (arr, defArr) => {
+const cl = (Array.isArray(arr) ? arr : []).map(t => ({ ...t, msgs: (t?.msgs || []).filter(m => { const tx = typeof m?.text === 'string' ? m.text.trim() : cleanAIText(m?.text); return (tx && tx !== '[object Object]') || m?.image || m?.audioBase64; }).map(m => ({ ...m, text: typeof m?.text === 'string' ? m.text : cleanAIText(m?.text) })) })).filter(t => t.msgs.length > 0);
+return cl.length ? cl : defArr;
 };
   if (sb) {
 try {
