@@ -2586,7 +2586,9 @@ return (
 function AdminConfigForm({ config, isMaster, adminSecret, onRefresh }) {
   const { showAlert, toast } = useTwixUI();
   const [f, setF] = useState(config), [promoStr, setPromoStr] = useState((config.promoCodes || []).map(x => x.code + ":" + x.percent).join(', ')), [saving, setSaving] = useState(false);
+  const lastCfgSig = useRef('');
   useEffect(() => {
+    const sig = JSON.stringify(config); if (sig === lastCfgSig.current) return; lastCfgSig.current = sig;
     setF({ ...DEFAULT_CONFIG, ...config, wallets: { ...DEFAULT_CONFIG.wallets, ...(config.wallets || {}) }, socialLinks: { ...DEFAULT_CONFIG.socialLinks, ...(config.socialLinks || {}) }, rewardsConfig: { ...DEFAULT_CONFIG.rewardsConfig, ...(config.rewardsConfig || {}) }, happyHour: { ...DEFAULT_CONFIG.happyHour, ...(config.happyHour || {}) }, maintenanceClosed: { ...DEFAULT_CONFIG.maintenanceClosed, ...(config.maintenanceClosed || {}) }, turnConfig: config.turnConfig || { urls: '', username: '', credential: '' } });
     setPromoStr((config.promoCodes || []).map(x => x.code + ":" + x.percent).join(', '));
   }, [config]);
