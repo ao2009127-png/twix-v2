@@ -3518,8 +3518,9 @@ document.documentElement.classList.toggle('twix-font-xl', custSettings.fontSize 
 useEffect(() => {
 const onH = () => { const h = (window.location.hash || '').replace('#', ''); if (VALID_PAGES.includes(h) && h !== 'admin') setPage(h); };
 const onOn = () => setIsOnline(true), onOff = () => setIsOnline(false), u = () => unlockAudio();
-window.addEventListener('hashchange', onH); window.addEventListener('online', onOn); window.addEventListener('offline', onOff); window.addEventListener('pointerdown', u, { once: true });
-return () => { window.removeEventListener('hashchange', onH); window.removeEventListener('online', onOn); window.removeEventListener('offline', onOff); };
+const onPubFoc = () => { if (!document.hidden) refreshPublicRef.current?.(); };
+window.addEventListener('hashchange', onH); window.addEventListener('online', onOn); window.addEventListener('offline', onOff); window.addEventListener('focus', onPubFoc); window.addEventListener('pointerdown', u, { once: true });
+return () => { window.removeEventListener('hashchange', onH); window.removeEventListener('online', onOn); window.removeEventListener('offline', onOff); window.removeEventListener('focus', onPubFoc); };
 }, []);
 useEffect(() => { safeSetStorage('twix_config', config); }, [config]); useEffect(() => { safeSetStorage('twix_pricing', pricing); }, [pricing]);
 useEffect(() => { safeSetStorage('twix_devices', devices); }, [devices]); useEffect(() => { safeSetStorage('twix_snacks', snacksMenu); }, [snacksMenu]);
