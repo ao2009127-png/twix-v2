@@ -3379,7 +3379,7 @@ const pFin = walletRequests.filter(w => w.status === 'pending').length + pGiftCo
 const pChats = directChats.reduce((s, c) => s + Number(c.unread_for_admin || 0), 0), pCust = allCustomers.filter(c => c.status === 'pending_approval').length;
 const tabs = isMaster
   ? [['overview', '📊 النظرة والدرج', 0], ['owner', '👑 المالك والشفتات', Object.keys(shiftLogs.activeShifts || {}).length], ['floor', '🎮 الصالة', sessions.length], ['bookings', '📅 الحجوزات', pBk], ['finance', '💳 الماليات والخارجي', pFin], ['table', '🛎️ الطاولة', pTable], ['chats', '💬 شات العملاء', pChats], ['crm', '👥 العملاء', pCust], ['arena', '🏆 البطولات', 0], ['channel', '📢 القناة', 0], ['ai_mod', '🤖 AI والرقابة', 0], ['settings', '⚙️ التحكم الشامل', 0]]
-  : [['overview', '📊 شفتي اليوم', 0], ['floor', '🎮 الصالة', sessions.length], ['bookings', '📅 الحجوزات', pBk], ['table', '🛎️ الطاولة', pTable], ['chats', '💬 شات العملاء', pChats], ['crm', '👥 العملاء', pCust], ['finance', '💵 تسليم الشفت', pFin]];
+: [['overview', '📊 شفتي اليوم', 0], ['floor', '🎮 الصالة', sessions.length], ['bookings', '📅 الحجوزات', pBk], ['table', '🛎️ الطاولة', pTable], ['finance', '🎁 الهدايا والعهدة', pFin], ['chats', '💬 شات العملاء', pChats], ['crm', '👥 العملاء', pCust]];
 return (
 <div className="max-w-7xl mx-auto py-4 space-y-4 text-xs">
 <div className="bg-neutral-900 p-4 rounded-3xl border border-neutral-800 space-y-3">
