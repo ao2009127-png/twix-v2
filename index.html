@@ -953,8 +953,6 @@ function TVDisplayPage({ config, devices, liveSessions, todayBookings, challenge
 const [tvNow, setTvNow] = useState(Date.now()), lastTvRef = useRef('');
 useEffect(() => { let wl = null; reqWakeLock().then(w => wl = w); const iv = setInterval(() => setTvNow(Date.now()), 15000); return () => { clearInterval(iv); wl?.release?.().catch(() => {}); }; }, []);
 useEffect(() => { const top = tvFeed?.[0]; if (top?.id && top.id !== lastTvRef.current) { if (lastTvRef.current && (Date.now() - Number(top.at || 0)) < 180000) playNotificationSound('cash'); lastTvRef.current = top.id; } }, [tvFeed?.[0]?.id]);
-const [tvNow, setTvNow] = useState(Date.now());
-useEffect(() => { let wl = null; reqWakeLock().then(w => wl = w); const iv = setInterval(() => setTvNow(Date.now()), 15000); return () => { clearInterval(iv); wl?.release?.().catch(() => {}); }; }, []);
 const boss = challenges.find(c => c.is_boss || c.isBoss) || { player_name: L('شاغر للتحدي', 'Open Spot', lang), game: 'FIFA / FC', score: 0 };
 const activeOffers = offers.filter(o => o.active !== false && (!(o.expires_at || o.expiresAt) || Number(o.expires_at || o.expiresAt) > tvNow));
 return (
