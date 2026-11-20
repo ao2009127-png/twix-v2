@@ -1289,7 +1289,8 @@ return (
 </div>
 );
                         }
-  function PredictionsPage({ matches, currentCustomer, config, lang }) {
+function PredictionsPage({ matches, currentCustomer, config, predLeague = null, lang }) {
+const lgRows = Object.entries(predLeague?.scores || {}).map(([ph, v]) => ({ ph, ...v })).sort((a, b) => Number(b.pts || 0) - Number(a.pts || 0) || Number(b.exacts || 0) - Number(a.exacts || 0)).slice(0, 10);
 const [userPreds, setUserPreds] = useState({});
 const [busyId, setBusyId] = useState('');
 const { showAlert, toast } = useTwixUI();
