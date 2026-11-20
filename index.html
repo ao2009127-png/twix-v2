@@ -101,10 +101,11 @@ const getCustTok = () => { try { return localStorage.getItem('twix_cust_token') 
 const setCustTok = (t) => { try { if (t) localStorage.setItem('twix_cust_token', t); else localStorage.removeItem('twix_cust_token'); } catch {} };
 const getAdmTok = () => { try { return sessionStorage.getItem('twix_adm_token') || ''; } catch { return ''; } };
 const setAdmTok = (t) => { try { if (t) sessionStorage.setItem('twix_adm_token', t); else sessionStorage.removeItem('twix_adm_token'); } catch {} };
-async function twixApi(path, body = null, { method = 'POST', adminSecret = '', skipAuth = false } = {}) {
+async function twixApi(path, body = null, { method = 'POST', adminSecret = '', adminToken = '', skipAuth = false } = {}) {
 const headers = { 'Content-Type': 'application/json', 'X-Twix-Fp': getDeviceFingerprint().fp };
 if (!skipAuth) {
-const ct = getCustTok(), at = adminSecret || getAdmTok();
+const ct = getCustTok(), storedAdm = getAdmTok();
+const at = adminToken || (adminSecret && !String(adminSecret).startsWith('sha256:') ? adminSecret : '') || storedAdm || adminSecret;
 if (ct) headers['Authorization'] = 'Bearer ' + ct;
 if (at) headers['X-Twix-Admin'] = at;
 }
