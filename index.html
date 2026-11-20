@@ -1387,7 +1387,29 @@ return (
 <h1 className="text-2xl font-black text-white">🎡 {L('عجلة حظ TWIX الدوارة', 'TWIX Lucky Wheel', lang)}</h1>
 <div className="relative w-64 h-64 mx-auto flex items-center justify-center"><div className="absolute -top-4 z-20 text-3xl text-amber-400">▼</div><div style={{ transform: "rotate(" + spinDeg + "deg)", transition: "transform 2.5s cubic-bezier(0.17, 0.67, 0.12, 0.99)" }} className="w-full h-full rounded-full border-4 border-amber-500/60 bg-neutral-900 flex items-center justify-center overflow-hidden shadow-2xl"><div className="grid grid-cols-2 grid-rows-3 w-full h-full text-[10px] font-black p-2">{segs.map((s, i) => <div key={s.id || i} className={"flex items-center justify-center text-center p-1 border border-neutral-800 " + (i % 2 === 0 ? 'bg-neutral-950 text-neutral-300' : 'bg-neutral-900 text-amber-400')}><span>{lang === 'en' ? (s.labelEn || s.label) : s.label}</span></div>)}</div></div><button disabled={isSpinning} onClick={handleSpin} className="absolute z-10 w-16 h-16 rounded-full bg-amber-500 text-black font-black border-4 border-black">{isSpinning ? '⏳' : L('دَوّر!', 'SPIN!', lang)}</button></div>
 {spinOutcome && <div className="p-4 rounded-3xl border bg-neutral-900 border-amber-500/40"><h3 className="text-base font-black text-white">{lang === 'en' ? (spinOutcome.labelEn || spinOutcome.label) : spinOutcome.label}</h3></div>}
-{wheelGifts.length > 0 && <div className="bg-neutral-900 border border-neutral-800 p-4 rounded-3xl space-y-2 text-right"><strong className="text-white block">🎁 {L('جوائز العجلة:', 'Wheel Prizes:', lang)}</strong>{wheelGifts.map(g => { const sd = g.scheduled_date || g.scheduledDate, st = g.scheduled_time || g.scheduledTime; return <div key={g.id} className="p-2.5 bg-neutral-950 rounded-xl border border-neutral-800 flex justify-between"><div><strong className="text-white block">{lang === 'en' ? (g.title_en || g.titleEn || g.title) : g.title}</strong>{sd && <span className="text-[10px] text-emerald-400 font-mono">📅 {sd} {formatTime12(st || '', lang)}</span>}</div><span className="text-[10px] font-black text-amber-400">{trStatus(g.status, lang)}</span></div>; })}</div>}
+{wheelGifts.length > 0 && (
+  <div className="bg-neutral-900 border border-neutral-800 p-4 rounded-3xl space-y-2 text-right">
+    <strong className="text-white block">🎁 {L('جوائز العجلة (صالحة لمدة أسبوع من الفوز):', 'Wheel Prizes (7-day validity):', lang)}</strong>
+    {wheelGifts.map(g => {
+      const sd = g.scheduled_date || g.scheduledDate, st = g.scheduled_time || g.scheduledTime;
+      const isClaimed = g.status === 'claimed';
+      const expMs = Number(g.expires_at_ms || g.expiresAtMs || (new Date(g.created_at || Date.now()).getTime() + 7 * 86400000));
+      const isExpired = Date.now() > expMs && !isClaimed;
+      return (
+        <div key={g.id} className={"p-2.5 bg-neutral-950 rounded-xl border flex flex-wrap justify-between items-center gap-1.5 " + (isExpired ? 'border-neutral-800 opacity-60' : 'border-neutral-800')}>
+          <div>
+            <strong className="text-white block">{lang === 'en' ? (g.title_en || g.titleEn || g.title) : g.title}</strong>
+            {sd && <span className="text-[10px] text-emerald-400 font-mono block">📅 {sd} {formatTime12(st || '', lang)}</span>}
+            {!isClaimed && <div className="pt-0.5"><OfferCountdownBadge expiresAt={expMs} lang={lang} /></div>}
+          </div>
+          <span className={"text-[10px] font-black " + (isExpired ? 'text-rose-400' : 'text-amber-400')}>
+            {isExpired ? L('انتهت الصلاحية ⌛', 'Expired ⌛', lang) : trStatus(g.status, lang)}
+          </span>
+        </div>
+      );
+    })}
+  </div>
+)}
 </div>
 );
   }
