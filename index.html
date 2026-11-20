@@ -2554,7 +2554,8 @@ function AdminOffersAndCouponsPanel({ offers, coupons, todayStr, adminSecret, on
 function AdminPacksBundlesWheelPanel({ monthlyPacks, bundles, wheelSegments, missions, config, adminSecret, onRefresh }) {
   const { toast } = useTwixUI();
   const [npName, setNpName] = useState(''), [npDev, setNpDev] = useState('PS5'), [npH, setNpH] = useState(5), [npP, setNpP] = useState(400), [npD, setNpD] = useState(30), [npDesc, setNpDesc] = useState('');
-  const [nbName, setNbName] = useState(''), [nbH, setNbH] = useState(2), [nbMode, setNbMode] = useState('single'), [nbPct, setNbPct] = useState(10), [nbCond, setNbCond] = useState('');
+const [nbName, setNbName] = useState(''), [nbH, setNbH] = useState(2), [nbMode, setNbMode] = useState('single'), [nbPct, setNbPct] = useState(10), [nbCond, setNbCond] = useState('');
+const [nmTitle, setNmTitle] = useState(''), [nmMetric, setNmMetric] = useState('hours_ps5'), [nmStep, setNmStep] = useState(1), [nmMin, setNmMin] = useState(1), [nmMax, setNmMax] = useState(0), [nmGift, setNmGift] = useState(5), [nmXp, setNmXp] = useState(50);
   const saveSet = async (key, data) => { await twixApi('/admin', { action: 'crud', table: 'site_settings', op: 'upsert', data: { key, data, updated_at: new Date().toISOString() } }, { adminSecret }); onRefresh?.(); toast('✓'); };
   const savePacks = (list) => saveSet('monthly_packs', { list });
   const saveBundles = (list) => saveSet('bundles', { list });
