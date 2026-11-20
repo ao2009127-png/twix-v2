@@ -3323,6 +3323,7 @@ const loadAdmin = () => {
     if (Array.isArray(d.aiMemory)) setAiMemory(d.aiMemory);
     if (Array.isArray(d.adminLogs)) setAdminLogs(d.adminLogs);
     if (Array.isArray(d.userReports)) setUserReports(d.userReports);
+  if (d.ceoBrief) setCeoBrief(d.ceoBrief);
     if (d.shiftLogs) {
       setShiftLogs(d.shiftLogs);
       if ((adminShift === 'shift_1' || adminShift === 'shift_2') && !d.shiftLogs.activeShifts?.[adminShift]) {
