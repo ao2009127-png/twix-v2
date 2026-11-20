@@ -2181,6 +2181,7 @@ if (!(await showConfirm(L("تأكيد إلغاء الحجز (" + b.ref + ")؟", 
 setBusy(true);
 try {
 const r = await twixApi('/bookings/cancel', { bookingId: b.id });
+window.dispatchEvent(new Event('focus'));
 playNotificationSound('cash');
 const msg = (r.refundedWal > 0 ? (L("✅ تم استرجاع " + r.refundedWal + " ج في رصيدك بالبرنامج.\n", "✅ Refunded " + r.refundedWal + " EGP to App Wallet.\n", lang)) : '') + (r.extPending > 0 ? (L("⚠️ المتبقي لك " + r.extPending + " ج (تحويل خارجي) — تواصل مع المدير عبر الشات أو الواتساب الآن!", "⚠️ Remaining " + r.extPending + " EGP (e-wallet) — contact Manager via Chat or WhatsApp!", lang)) : (r.autoDone ? L('تم الإلغاء بنجاح.', 'Cancelled cleanly.', lang) : L('تم إرسال طلب الإلغاء لموافقة المدير.', 'Cancel request sent for Admin review.', lang)));
 showAlert(msg, L('حالة الإلغاء والاسترداد', 'Cancellation & Refund Status', lang));
