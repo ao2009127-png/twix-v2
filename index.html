@@ -2394,7 +2394,7 @@ function AdminArenaAndHallTab({ tournaments, matches, challenges, hallRecords, a
 const { showAlert, showConfirm, showDoubleConfirm, toast } = useTwixUI();
 const [trT, setTrT] = useState(''), [trG, setTrG] = useState('EA FC 25'), [trF, setTrF] = useState(50), [trP, setTrP] = useState('500ج'), [trM, setTrM] = useState(16);
 const [addPPh, setAddPPh] = useState({}), [hrTitle, setHrTitle] = useState(''), [hrScore, setHrScore] = useState(''), [hrHolder, setHrHolder] = useState(''), [mA, setMA] = useState(''), [mB, setMB] = useState(''), [mT, setMT] = useState('9:00 م');
-const crud = (table, op, pl = {}) => twixApi('/admin', { action: 'crud', table, op, ...pl }, { adminSecret });
+const crud = (table, op, pl = {}) => twixApi('/admin', { action: 'crud', table, op, ...pl }, { adminSecret }).then(r => { onRefresh?.(); return r; });
 const createTournament = async (e) => {
 e.preventDefault(); if (!trT.trim()) return;
 await crud('tournaments', 'insert', { data: { id: "tr-" + Date.now(), title: trT.trim(), game: trG.trim(), entry_fee: Number(trF || 0), prize_text: trP.trim(), max_players: Math.max(2, Number(trM || 16)), approved_players: [], pending_players: [], bracket_matches: [], status: 'open', bracket_note: '' } });
