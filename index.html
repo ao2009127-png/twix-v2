@@ -3115,7 +3115,7 @@ function AdminAIChatModal({ adminSecret, setAdminSecret, adminShift, buildCtx, e
   const defT = [{ id: 'a1', title: 'جلسة الإدارة', msgs: [{ sender: 'ai', text: 'أهلاً بك! أمرني بأي استفسار أو مهمة وهنفذها فوراً حسب صلاحياتك.' }] }];
   const [threads, setThreads] = useState(() => { const s = safeJSONParse('twix_admin_ai_threads', defT); return s.length ? s : defT; });
   const [tid, setTid] = useState(() => threads[0]?.id || 'a1'), [showH, setShowH] = useState(false), [showSec, setShowSec] = useState(!adminSecret), [showAiPin, setShowAiPin] = useState(false);
-  const [aiRole, setAiRole] = useState(adminShift || 'shift_1'), [aiKeySecret, setAiKeySecret] = useState(adminSecret || ''), [pinBusy, setPinBusy] = useState(false);
+  const [aiRole, setAiRole] = useState(adminShift || 'shift_1'), [aiKeySecret, setAiKeySecret] = useState(adminSecret || ''), [aiAdmTok, setAiAdmTok] = useState(''), [pinBusy, setPinBusy] = useState(false);
   const [q, setQ] = useState(''), [img, setImg] = useState(null), [loading, setLoading] = useState(false);
   const imgRef = useRef(null); imgRef.current = img; const sendRef = useRef(null);
   useEffect(() => { setAiRole(adminShift || 'shift_1'); setAiKeySecret(adminSecret || ''); if (adminSecret) setShowSec(false); }, [adminShift, adminSecret]);
@@ -3129,7 +3129,7 @@ function AdminAIChatModal({ adminSecret, setAdminSecret, adminShift, buildCtx, e
     try {
       const h = v.startsWith('sha256:') ? v : await sha256Hex(normalizeDigits(v));
       const res = await twixApi('/auth/admin-login', { pinHash: h }, { skipAuth: true }).catch(() => null);
-      if (res?.role) { setAiRole(res.role); setAiKeySecret(h); setShowSec(false); e.target.reset(); playNotificationSound('cash'); toast(res.role === 'master' ? '👑 وضع المالك نشط في الـ AI!' : ('👤 وضع الشفت (' + res.role + ')')); return; }
+      if (res?.role) { setAiRole(res.role); setAiKeySecret(h); if (res.adminToken) setAiAdmTok(res.adminToken); setShowSec(false); e.target.reset(); playNotificationSound('cash'); toast(res.role === 'master' ? '👑 وضع المالك نشط في الـ AI!' : ('👤 وضع الشفت (' + res.role + ')')); return; }
   const chk = await fetch(AI_WORKER_URL + "/admin-history", { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ adminSecret: v, action: 'get' }) }).catch(() => null);
       if (chk && chk.ok) { setAiRole('master'); setAiKeySecret(v); setShowSec(false); e.target.reset(); playNotificationSound('cash'); toast('👑 وضع المالك نشط!'); return; }
       playNotificationSound('alert'); showAlert('⚠️ الرقم السري غير صحيح!');
@@ -3140,7 +3140,7 @@ const push = (m) => setThreads(p => p.map(t => t.id === curT.id ? { ...t, title:
 useEffect(() => { if (chatTargetPhone) setQ("اقرأ آخر محادثة العميل " + chatTargetPhone + " واقترحلي رد أو نفذ الرد لو أمرتك."); }, [chatTargetPhone]);
 const executeAIActions = async (actions = []) => {
 const res = [], { todayStr, activeShiftKey, config, devices, snacksMenu, allCustomers, allBookings, offers, tournaments, debts, walletRequests = [], allGifts = [], inLoungeRequests = [], bundles = [], monthlyPacks = [], wheelSegments = [], missions = [], handlers, onRefresh } = execCtx;
-  const api = (action, body = {}) => twixApi('/admin', { action, ...body }, { adminSecret: aiKeySecret });
+  const api = (action, body = {}) => twixApi('/admin', { action, ...body }, { adminSecret: aiKeySecret, adminToken: aiAdmTok });
   const crud = (table, op, pl = {}) => api('crud', { table, op, ...pl });
   const findC = (p) => { const ph = normalizeDigits(p.phone || p.customerPhone || '').replace(/^\+2/, '').trim(); return (ph && allCustomers.find(c => c.phone === ph)) || (p.customerName && allCustomers.find(c => (c.name || '').includes(p.customerName.trim()))) || null; };
   const findB = (p) => allBookings.find(b => b.id === p.bookingId || b.ref === p.ref || (p.phone && b.phone === p.phone && ['awaiting_admin_approval', 'pending_cancel_approval', 'confirmed'].includes(b.status)));
