@@ -3423,8 +3423,12 @@ return (
         <div className="text-[10px] text-right space-y-1 pt-1.5 border-t border-dashed">
           <div>الحضور: <strong className="font-mono">{zReport.openedTime} → {zReport.closedTime}</strong></div>
           <div>المدة: <strong>{Math.floor((zReport.durationMins || 0) / 60)}س {(zReport.durationMins || 0) % 60}د</strong></div>
-          <div>مبيعات الصالة والكافتيريا: <strong className="font-mono">{zReport.inStoreRev ?? 0} ج</strong></div>
-          <div>المصاريف: <strong className="font-mono">-{zReport.totExp ?? 0} ج</strong></div>
+          {zReport.sessionsRev !== undefined && <div>جلسات ولعب ({zReport.salesCount || 0}): <strong className="font-mono">{zReport.sessionsRev} ج ({Math.round((zReport.playedMins || 0) / 60 * 10) / 10}س)</strong></div>}
+          {zReport.cafeteriaRev !== undefined && <div>كافتيريا مستقلة: <strong className="font-mono">{zReport.cafeteriaRev} ج</strong></div>}
+          {zReport.topupDebtRev !== undefined && <div>شحن وسداد شكك: <strong className="font-mono">{zReport.topupDebtRev} ج</strong></div>}
+          <div>إجمالي الوارد: <strong className="font-mono">{zReport.inStoreRev ?? 0} ج</strong></div>
+          {Number(zReport.refundsOut || 0) > 0 && <div>استردادات من الدرج: <strong className="font-mono">-{zReport.refundsOut} ج</strong></div>}
+          <div>إجمالي المصاريف: <strong className="font-mono">-{zReport.totExp ?? 0} ج</strong></div>
           {zReport.drawerExpected !== undefined && <div>المتوقع بالدرج: <strong className="font-mono">{zReport.drawerExpected} ج</strong></div>}
           {zReport.drawerCounted !== undefined && <div>الجرد الفعلي: <strong className="font-mono">{zReport.drawerCounted} ج (فرق: {zReport.diff ?? 0}ج)</strong></div>}
         </div>
