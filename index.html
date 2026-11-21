@@ -3538,10 +3538,9 @@ const finishSes = async (ses, totalBill, mins, check, dmg = 0, splitPay = null) 
   loadAdmin(); if (r?.sale) setReceipt(r.sale); playNotificationSound('cash');
 };
 const settleMatchAndReward = async (m, sA, sB) => {
-  if (!m || m.status !== 'open') return 0; let w = 0; const pr = m.predictions || {}, prize = Number(config.rewardsConfig?.prediction ?? 35);
-  for (const ph of Object.keys(pr)) if (Number(pr[ph].scoreA) === Number(sA) && Number(pr[ph].scoreB) === Number(sB)) { w++; await twixApi('/admin', { action: 'dossier_edit', phone: ph, walDelta: prize, reason: "⚽ فوز توقع (" + (m.team_a || m.teamA) + " " + sA + "-" + sB + " " + (m.team_b || m.teamB) + ")" }, { adminSecret }).catch(() => {}); }
-  await twixApi('/admin', { action: 'crud', table: 'matches', op: 'update', query: 'id=eq.' + encodeURIComponent(m.id), data: { score_a: sA, score_b: sB, status: 'closed' } }, { adminSecret });
-  loadAdmin(); playNotificationSound('cash'); return w;
+  if (!m || m.status !== 'open') return 0;
+  const r = await twixApi('/admin', { action: 'settle_match_league', matchId: m.id, scoreA: sA, scoreB: sB }, { adminSecret });
+  loadAdmin(); playNotificationSound('cash'); return Number(r?.winners || 0);
 };
 const openShiftClock = async (sh) => {
   if (sh !== 'shift_1' && sh !== 'shift_2') return;
