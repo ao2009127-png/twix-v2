@@ -1823,7 +1823,17 @@ const [squadData, setSquadData] = useState(null), [myRole, setMyRole] = useState
 const [needPin, setNeedPin] = useState(false), [pendAppr, setPendAppr] = useState(false), [hasMore, setHasMore] = useState(false), [peerPre, setPeerPre] = useState(null);
 const lastWinnerRef = useRef(''), splitTimer = useRef(null), invTokRef = useRef(''), loadedCodeRef = useRef('');
 const exitRoom = () => { try { localStorage.removeItem('twix_active_squad'); } catch {} loadedCodeRef.current = ''; setServerMsgs([]); setSquadData(null); setNeedPin(false); setPendAppr(false); setActiveCode(''); };
-useEffect(() => { const p = safeJSONParse('twix_pending_squad', null, sessionStorage); if (p?.code) { invTokRef.current = p.inviteToken || ''; setActiveCode(normCode(p.code)); try { sessionStorage.removeItem('twix_pending_squad'); } catch {} } }, []);
+useEffect(() => {
+const applyNav = () => {
+const p = safeJSONParse('twix_pending_squad', null, sessionStorage);
+if (p?.code) { invTokRef.current = p.inviteToken || ''; setActiveCode(normCode(p.code)); setHubTab('chat'); try { sessionStorage.removeItem('twix_pending_squad'); } catch {} }
+const pp = safeJSONParse('twix_pending_peer', null, sessionStorage);
+if (pp) { if (pp.phone) setPeerPre(pp); setHubTab('peer'); try { sessionStorage.removeItem('twix_pending_peer'); } catch {} }
+};
+applyNav();
+window.addEventListener('twix:squad', applyNav);
+return () => window.removeEventListener('twix:squad', applyNav);
+}, []);
 useEffect(() => {
   if (!currentCustomer) return;
   twixApi('/squad', { action: 'list' }).then(d => {
