@@ -3980,11 +3980,14 @@ if (!bk) return; const ti = getBookingTimerInfo(bk, Date.now()), totM = Number(b
 if (!(await showConfirm(L("⚠️ إلغاء طارئ (" + bk.ref + "): استهلكت " + elM + "د (" + used + "ج) | متبقي " + refDue + "ج؟", "⚠️ Emergency Cancel (" + bk.ref + "): Used " + elM + "m (" + used + " EGP)?", lang), '', true))) return;
 await sendQuickInLounge('emergency_cancel', "إلغاء طارئ " + bk.ref + " (" + used + "ج)", 'alert', { bookingId: bk.id, bookingRef: bk.ref, elapsedMins: elM, usedCost: used, refundDue: refDue }); toast(L('تم إرسال طلب الإلغاء الطارئ.', 'Emergency cancel sent.', lang));
 };
-const unreadNotifs = myNotifications.filter(n => !n.is_read);
+const unreadNotifs = myNotifications.filter(n => !n.is_read && n.category !== 'direct_chat' && n.category !== 'peer_chat');
+const totalBellUnread = unreadNotifs.length + Math.max(directUnread, myNotifications.filter(n => !n.is_read && n.category === 'direct_chat').length) + Math.max(peerUnread, myNotifications.filter(n => !n.is_read && n.category === 'peer_chat').length);
 const markNotifCatRead = (cat = 'all') => {
 if (!currentCustomer) return;
 setMyNotifications(p => p.map(n => (cat === 'all' || (n.category || 'general') === cat) ? { ...n, is_read: true } : n));
-twixApi('/notifications/read', { category: cat }).catch(() => {});
+if (cat === 'all' || cat === 'direct_chat') setDirectUnread(0);
+if (cat === 'all' || cat === 'peer_chat') setPeerUnread(0);
+twixApi('/notifications/read', { category: cat }).then(() => toast(L('✓ تم التعليم كمقروء', '✓ Marked as read', lang))).catch(() => {});
 };
 const navLinks = [['home', L('الرئيسية', 'Home', lang)], ['booking', L('احجز 🎮', 'Book 🎮', lang)], ['bundles', L('🎁 الباقات', '🎁 Bundles', lang)], ['parties', L('🎉 الحفلات', '🎉 Parties', lang)], ['channel', L('📢 القناة', '📢 Channel', lang)], ['challenges', L('⚔️ الساحة', '⚔️ Arena', lang)], ['predictions', L('⚽ التوقعات', '⚽ Predict', lang)], ['wheel', L('🎡 العجلة', '🎡 Wheel', lang)], ['squad_hub', L('👥 الشلة', '👥 Squad', lang)], ['in_lounge', L('🛎️ الطاولة', '🛎️ Table', lang)], ['guide', L('📜 الدليل', '📜 Guide', lang)]];
 const customerConfig = globalFrozen ? { ...config, maintenanceClosed: { active: true, message: '⚠️ الصالة متوقفة مؤقتاً لوجود مشكلة فنية طارئة — الحجز متوقف مؤقتاً وسنعود حالاً 🎮', messageEn: '⚠️ Lounge temporarily frozen due to a technical issue — bookings paused briefly 🎮' } } : config;
