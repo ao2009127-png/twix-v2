@@ -883,7 +883,19 @@ if (drf) setAiBookingDraft(drf);
 } catch { pushMsg({ sender: 'ai', ...offlineFallbackReply(q) }); } finally { setIsLoading(false); }
 };
 sendRef.current = sendToAI;
-const chips = [[L('🎉 احجز بالـ AI', '🎉 Book via AI', lang), L('عايز أحجز شاشة دلوقتي', 'Help me book a screen now', lang)], [L('💸 أرخص باقة', '💸 Best Deal', lang), L('رشحلي أرخص باقة أو عرض', 'Compare cheapest deal for me', lang)], [L('⚽ التوقعات', '⚽ Predictions', lang), L('أقترح إيه في توقعات الماتشات؟', 'Suggest match score predictions', lang)], [L('⚔️ التحديات', '⚔️ Rivals', lang), L('أختار مين في التحديات؟', 'Who should I challenge?', lang)], [L('🟢 الفاضي الآن', '🟢 Free Screens', lang), L('إيه الشاشات الفاضية دلوقتي؟', 'Which screens are free now?', lang)]];
+const chips = [
+[L('🎉 احجز بالـ AI', '🎉 Book via AI', lang), L('عايز أحجز شاشة دلوقتي', 'Help me book a screen now', lang)],
+[L('💸 بميزانيتي', '💸 Best Deal', lang), L('احسبلي أرخص توليفة أو باقة أو ساعات شهرية توفرلي فلوسي', 'Find me the cheapest bundle/offer/pack deal', lang)],
+[L('📸 حلل ماتشي/تحدي اليوم', '📸 Match Coach', lang), L('هصورلك إحصائيات ماتشي دلوقتي — حللهولي تكتيكياً، ولو كسبت بفرق هدفين فعّل لي مكافأة تحدي اليوم!', 'Analyze my match stats screenshot & claim Daily Quest XP if eligible!', lang)],
+[L('✨ ملخصي (Wrapped)', '✨ My Wrapped', lang), L('اعمل لي بطاقة TWIX Wrapped احتفالية بمستوايا وساعاتي وألعابي وإنجازاتي وكود إحالتي', 'Make me a celebratory TWIX Wrapped stats card', lang)],
+[L('🤝 نافسني (Matchmaker)', '🤝 Matchmaker', lang), L('رشحلي خصم مناسب لمستوايا ولعبتي المفضلة في التحديات المفتوحة', 'Find me a fair rival in open challenges', lang)],
+[L('⚽ خطط فيفا/بيس', '⚽ FIFA Tactics', lang), L('اقترحلي خطة وتكتيك في EA FC 25 (وأقدر أصورلك تشكيلتي بالكاميرا 📷)', 'Suggest FIFA tactics & squad tips', lang)],
+[L('🔮 توقع الماتش', '⚽ Predict', lang), L('إيه الماتشات المفتوحة للتوقع دلوقتي ورشحلي توقع', 'Show open matches & help predict', lang)],
+[L('⚔️ الساحة والبطولات', '⚔️ Arena', lang), L('وريني التحديات والبطولات المفتوحة وساعدني أنشر تحدي', 'Show open challenges & tournaments', lang)],
+[L('🛎️ اطلب لطاولتي', '🛎️ Table Call', lang), L('أنا جوه الصالة وعايز أنادي الكابتن أو أطلب حاجة لطاولتي', 'Call lounge staff to my table', lang)],
+[L('🟢 الفاضي الآن', '🟢 Free Now', lang), L('إيه الشاشات الفاضية والألعاب المتاحة عليها دلوقتي؟', 'Which screens & games are free now?', lang)],
+[L('🎁 حسابي والهدايا', '🎁 My Account', lang), L('ملخص رصيدي وساعاتي وهداياي وهل عجلة الحظ متاحة لي؟', 'Summarize my wallet, hours & wheel', lang)]
+];
 const inChatPg = ['squad_hub', 'account', 'channel'].includes((window.location.hash || '').replace('#', ''));
 return (
 <div className={"fixed left-2 sm:left-3 z-40 text-xs " + (inChatPg && !panelMode ? 'bottom-16' : 'bottom-3')}>
