@@ -249,7 +249,7 @@ const tp = String(fileBlob?.type || '').toLowerCase();
 const ext = tp.includes('png') ? 'png' : ((tp.includes('mp4') || tp.includes('m4a') || tp.includes('aac')) ? (tp.startsWith('audio') ? 'm4a' : 'mp4') : (tp.includes('webm') ? 'webm' : (tp.includes('ogg') ? 'ogg' : (tp.includes('mpeg') ? 'mp3' : 'jpg'))));
 return twixApi('/media/sign-upload', { bucket, folder, ext, sizeBytes: fileBlob.size || 0 }).then(sig => new Promise((resolve, reject) => {
 let putUrl = String(sig?.signedUrl || sig?.signedURL || sig?.url || '').trim();
-if (!putUrl) return reject(new Error('السيرفر لم يرجع رابط الرفع'));
+if (!putUrl) return reject(new Error('رد السيرفر: ' + JSON.stringify(sig || {}).slice(0, 150)));
 if (putUrl.startsWith('/storage/v1/')) putUrl = SUPABASE_URL + putUrl;
 else if (putUrl.startsWith('/object/')) putUrl = SUPABASE_URL + '/storage/v1' + putUrl;
 else if (putUrl.startsWith(SUPABASE_URL + '/object/')) putUrl = putUrl.replace(SUPABASE_URL + '/object/', SUPABASE_URL + '/storage/v1/object/');
