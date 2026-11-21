@@ -3021,7 +3021,7 @@ if (tabMode === 'table') {
     </div>
   );
 }
-const visibleBks = isMaster ? allBookings : allBookings.filter(b => b.date >= todayStr || ['awaiting_admin_approval', 'pending_cancel_approval', 'confirmed'].includes(b.status));
+const visibleBks = isMaster ? allBookings : allBookings.filter(b => ((b.shift_id || 'shift_1') === activeShiftKey || b.status === 'awaiting_admin_approval') && (b.date >= todayStr || ['awaiting_admin_approval', 'pending_cancel_approval', 'confirmed'].includes(b.status)));
 const prio = (st) => st === 'awaiting_admin_approval' ? 0 : (st === 'pending_cancel_approval' ? 1 : (st === 'confirmed' ? 2 : 3));
 const filtered = visibleBks.filter(b => bkFilter === 'no_show' ? ['late_arrival', 'same_day_makeup', 'expired_forfeited'].includes(getBookingNoShowState(b, now)) : (bkFilter === 'all' || b.status === bkFilter)).sort((a, b) => prio(a.status) - prio(b.status));
 return (
