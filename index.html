@@ -1213,7 +1213,7 @@ const [hybridWalInput, setHybridWalInput] = useState(() => !bk ? 0 : Math.min(cu
 const [selectedWalletType, setSelectedWalletType] = useState(walletMap[0]?.id || 'vodafone');
 const [senderPhone, setSenderPhone] = useState(bk?.phone || currentCustomer?.phone || ''), [senderWalletName, setSenderWalletName] = useState(bk?.customerName || '');
 const [receiptScreenshot, setReceiptScreenshot] = useState(null), [receiptHash, setReceiptHash] = useState(''), [receiptPreviewB64, setReceiptPreviewB64] = useState('');
-const [copiedNumber, setCopiedNumber] = useState(false), [isSubmitting, setIsSubmitting] = useState(false), [submittedBk, setSubmittedBk] = useState(null), [errorMsg, setErrorMsg] = useState('');
+const [splitPartnerPh, setSplitPartnerPh] = useState(''), [copiedNumber, setCopiedNumber] = useState(false), [isSubmitting, setIsSubmitting] = useState(false), [submittedBk, setSubmittedBk] = useState(null), [errorMsg, setErrorMsg] = useState('');
 if (submittedBk) return <PaymentSuccessView submittedBk={submittedBk} config={config} navigate={navigate} lang={lang} />;
 if (!bk) return <div className="text-center py-20 space-y-3 text-xs"><p className="text-neutral-400">{L('لا يوجد حجز معلق.', 'No pending booking.', lang)}</p><button onClick={() => navigate('booking')} className="bg-amber-500 text-black font-bold px-4 py-2 rounded-xl">{L('صفحة الحجز 🎮', 'Booking Page 🎮', lang)}</button></div>;
 let walletDeduction = 0, remainingCashToTransfer = bk.totalCost;
