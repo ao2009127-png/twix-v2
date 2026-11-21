@@ -2143,8 +2143,7 @@ if (deviceLocked) return showAlert(L('⚠️ مسموح بحساب واحد فق
 if (nm.split(/\s+/).length < 2) return showAlert(L('اكتب الاسم ثنائياً.', 'Enter full name.', lang));
 if (!validateEgyptianPhone(ph) || !validateEgyptianPhone(wa)) return showAlert(L('تأكد من رقم الاتصال والواتساب (11 رقم).', 'Check phone & WhatsApp (11 digits).', lang));
 if (signupPass.trim().length < 4) return showAlert(L('الرقم السري لا يقل عن 4 حروف.', 'Password 4+ chars.', lang));
-if (!signupAvatar) return showAlert(L('يرجى اختيار صورة للبروفايل أولاً.', 'Upload profile photo first.', lang));
-if (signupBirth && !signupIdPath) return showAlert(L('لتفعيل هدية عيد الميلاد أرفق البطاقة، أو امسح تاريخ الميلاد.', 'Attach ID for birthday gift, or clear birth date.', lang));
+if (signupBirth && (!signupAvatar || !signupIdPath)) return showAlert(L('لتفعيل هدية عيد الميلاد يجب رفع صورتك الشخصية وصورة البطاقة أو شهادة الميلاد، أو امسح تاريخ الميلاد للتسجيل بدونهم.', 'To enable Birthday Gift, upload BOTH your profile photo & ID/Birth Certificate, or clear birth date.', lang));
 setBusy(true);
 try {
 const { fp, hw } = getDeviceFingerprint(), wl = config.whitelistedDevices || [], isWl = wl.includes(hw) || wl.includes(fp);
