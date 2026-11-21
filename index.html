@@ -1184,6 +1184,7 @@ return (
 );
               }
   function PaymentSuccessView({ submittedBk, config, navigate, lang }) {
+const { toast } = useTwixUI();
 const qrTxt = window.location.origin + window.location.pathname + "?ticket=" + submittedBk.ref;
 return (
 <div className="max-w-md mx-auto py-6 text-xs"><div className="bg-neutral-900 border border-emerald-500/50 p-6 rounded-3xl text-center space-y-3">
