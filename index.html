@@ -3356,15 +3356,19 @@ const send = async ({ text = '', audioBase64 = null, durationSec = 0 } = {}) => 
 const txt = (text || q).trim(), im = imgRef.current; if ((!txt && !im && !audioBase64) || loading) return;
 if (!aiKeySecret) { setShowSec(true); return showAlert('أدخل رمز الشفت أو المالك أولاً!'); }
 imgRef.current = null; setImg(null); setQ('');
-const hist = (curT.msgs || []).slice(-8).map(m => ({ sender: m.sender, text: cleanAIText(m.text) })).filter(m => m.text);
-push({ sender: 'user', text: txt || (audioBase64 ? '' : '📸'), image: im, audioBase64, durationSec }); setLoading(true);
+const mId = 'm-' + Date.now(), hist = (curT.msgs || []).slice(-8).map(m => ({ sender: m.sender, text: m.audioTranscript || cleanAIText(m.text) })).filter(m => m.text);
+push({ id: mId, sender: 'user', text: txt || (audioBase64 ? '' : '📸'), image: im, audioBase64, durationSec }); setLoading(true);
 try {
 const ctx = await buildCtx(txt, chatTargetPhone, aiRole);
 const r = await fetch(AI_WORKER_URL + "/admin-chat", { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Twix-Admin': aiAdmTok || (aiKeySecret && !String(aiKeySecret).startsWith('sha256:') ? aiKeySecret : '') || getAdmTok() || aiKeySecret }, body: JSON.stringify({ adminSecret: aiKeySecret, message: txt, history: hist, imageBase64: im, audioBase64, loungeContext: ctx }) });
 const d = await r.json().catch(() => ({}));
 if (r.status === 401) { setShowSec(true); push({ sender: 'ai', text: '⚠️ خطأ (401): رمز الإدارة غير صحيح — عدّله من الخانة فوق فوراً!' }); }
 else if (!r.ok) push({ sender: 'ai', text: d?.reply || ("⚠️ خطأ (" + r.status + ")") });
-else { let ex = ''; if (Array.isArray(d?.actions) && d.actions.length) { const rl = await executeAIActions(d.actions); if (rl.length) ex = '\n\n📌 التنفيذ:\n' + rl.join('\n'); } const repTxt = cleanAIText(d?.reply ?? d?.text ?? d?.message) || 'تم.'; push({ sender: 'ai', text: repTxt + ex }); }
+else {
+if (audioBase64 && d?.transcribedText) setThreads(p => p.map(t => t.id === curT.id ? { ...t, msgs: t.msgs.map(m => m.id === mId ? { ...m, audioTranscript: d.transcribedText } : m) } : t));
+let ex = ''; if (Array.isArray(d?.actions) && d.actions.length) { const rl = await executeAIActions(d.actions); if (rl.length) ex = '\n\n📌 التنفيذ:\n' + rl.join('\n'); }
+push({ sender: 'ai', text: (cleanAIText(d?.reply ?? d?.text ?? d?.message) || 'تم.') + ex });
+}
 } catch { push({ sender: 'ai', text: '⚠️ تعذر الاتصال بالسيرفر.' }); } finally { setLoading(false); }
 };
 sendRef.current = send;
