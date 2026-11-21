@@ -1219,7 +1219,7 @@ if (!bk) return <div className="text-center py-20 space-y-3 text-xs"><p classNam
 let walletDeduction = 0, remainingCashToTransfer = bk.totalCost;
 if (paymentMethod === 'wallet_full') { walletDeduction = bk.totalCost; remainingCashToTransfer = 0; }
 else if (paymentMethod === 'hybrid') { const mx = Math.max(1, Math.min(customerWallet, bk.totalCost - 1)); walletDeduction = Math.max(1, Math.min(mx, Number(hybridWalInput || 1))); remainingCashToTransfer = Math.max(0, bk.totalCost - walletDeduction); }
-else if (paymentMethod === 'prepaid_hours') { remainingCashToTransfer = prepaidExtraDue; }
+else if (paymentMethod === 'prepaid_hours') { remainingCashToTransfer = prepaidExtraDue; } else if (paymentMethod === 'split_pay') { walletDeduction = Math.ceil(bk.totalCost / 2); remainingCashToTransfer = 0; }
 const targetWalletNum = (walletMap.find(w => w.id === selectedWalletType)?.num) || config.phone;
 const handleExecutePayment = async () => {
 if (isSubmitting) return; setErrorMsg('');
