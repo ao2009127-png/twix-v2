@@ -122,7 +122,7 @@ try {
 if (!alias) return;
 localStorage.setItem('twix_push_alias', alias);
 if (token) localStorage.setItem('twix_push_token', token);
-window.OneSignalDeferred?.push(os => (token ? os.login?.(alias, token) : os.login?.(alias)));
+window.OneSignalDeferred?.push(async os => { try { await os.login?.(alias); } catch {} });
 } catch {}
 };
 const osSyncLogout = () => {
