@@ -2326,7 +2326,7 @@ return (<div className="bg-neutral-900 border border-neutral-800 p-5 rounded-3xl
 <div className="flex gap-2 bg-neutral-950 p-1 rounded-2xl border border-neutral-800"><button onClick={() => setBkSub('upcoming')} className={"flex-1 py-1.5 rounded-xl font-black " + (bkSub === 'upcoming' ? 'bg-amber-500 text-black' : 'text-neutral-400')}>{L('حالي وقادم', 'Upcoming', lang)} ({upBks.length})</button><button onClick={() => setBkSub('archive')} className={"flex-1 py-1.5 rounded-xl font-black " + (bkSub === 'archive' ? 'bg-amber-500 text-black' : 'text-neutral-400')}>{L('منتهي وأرشيف', 'Archive', lang)} ({bookings.length - upBks.length})</button></div>
 {shownBks.length === 0 ? <p className="text-neutral-500 text-center py-6">{L('لا توجد حجوزات هنا.', 'No bookings here.', lang)}</p> : shownBks.map(b => {
 const ti = getBookingTimerInfo(b, now), ns = getBookingNoShowState(b, now), isPack = !!(b.is_pack_order || b.isPackOrder);
-const canCancel = ['awaiting_admin_approval', 'confirmed'].includes(b.status) && ti.state === 'scheduled' && ns === 'normal' && !isPack;
+const canCancel = ['awaiting_admin_approval', 'awaiting_split_partner', 'confirmed'].includes(b.status) && ti.state === 'scheduled' && ns === 'normal' && !isPack;
 const canResched = canCancel && Number(b.rescheduled_count || 0) < 1 && (parseCairoSlotMs(b.date, b.time) - now) >= 3600000;
 const canRate = b.status === 'confirmed' && !isPack && (ti.state === 'finished' || b.checked_in || b.checkedIn) && !isRated(b);
 const extPend = Number(b.ext_refund_pending ?? b.extRefundPending ?? 0), rejR = b.rejected_reason || b.rejectedReason, cNote = b.cancel_note || b.cancelNote;
