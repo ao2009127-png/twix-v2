@@ -3396,8 +3396,7 @@ const loadAdmin = () => {
 if (Array.isArray(d.tvFeed)) setTvFeed(d.tvFeed);
 if (d.predLeague) setPredLeague(d.predLeague);
 if (d.ceoBrief !== undefined) setCeoBrief(d.ceoBrief);
-  if (d.ceoBrief) setCeoBrief(d.ceoBrief);
-    if (d.shiftLogs) {
+      if (d.shiftLogs) {
       setShiftLogs(d.shiftLogs);
       if ((adminShift === 'shift_1' || adminShift === 'shift_2') && !d.shiftLogs.activeShifts?.[adminShift]) {
         const entry = { id: 'sh-' + Date.now(), shift: adminShift, date: getCairoDateStr(), openedAtMs: Date.now(), openedTime: getCairoTimeStr() };
