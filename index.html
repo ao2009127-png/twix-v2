@@ -781,7 +781,7 @@ return (
   function GamingAIAssistant({ config, pricing, devices, snacksMenu, offers, tournaments, currentCustomer, myBookings, myGifts, aiBookingDraft, setAiBookingDraft, navigate, setSelectedOffer, setBookingDraft, lang, bundles = DEFAULT_BUNDLES, monthlyPacks = DEFAULT_MONTHLY_PACKS, liveSessions = [], missions = DEFAULT_MISSIONS, matches = [], challenges = [] }) {
 const [panelMode, setPanelMode] = useState(null); const [guideTab, setGuideTab] = useState('fifa'); const [miniBar, setMiniBar] = useState(false);
 const { showDoubleConfirm } = useTwixUI();
-const defThread = [{ id: 't1', title: L('محادثة جديدة', 'New Chat', lang), msgs: [{ sender: 'ai', text: L('أهلاً بك يا بطل في TWIX 🎮 أقدر أحجزلك (عادي/عرض/باقة/حفلة)، أساعدك في توقع الماتشات، أرشحلك خصم في التحديات، أو أظبطلك خطط فيفا!', 'Welcome to TWIX 🎮 I can book for you (solo/offers/bundles/parties), help pick match predictions, suggest challenge rivals, or coach tactics!', lang) }] }];
+const defThread = [{ id: 't1', title: L('محادثة جديدة', 'New Chat', lang), msgs: [{ sender: 'ai', text: L('أهلاً يا صاحبي! أنا هنا معاك لو حابب ندردش في أي حاجة، تتكلم في الكورة أو الألعاب، أو لو احتجت أي مساعدة في TWIX 😊', "Hey buddy! I'm here if you want to chat about anything, talk football or gaming, or need help with TWIX 😊", lang) }] }];
 const [threads, setThreads] = useState(() => scrubAIThreads(safeJSONParse('twix_cust_ai_threads', defThread), defThread));
 const [activeTid, setActiveTid] = useState(() => threads[0]?.id || 't1'); const [showHist, setShowHist] = useState(false);
 const [aiQuery, setAiQuery] = useState(''); const [aiImg, setAiImg] = useState(null); const [isLoading, setIsLoading] = useState(false);
