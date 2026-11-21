@@ -3475,34 +3475,84 @@ if (tM && (tM * 60 - elS) <= 300 && (tM * 60 - elS) > 0 && !alarmedRef.current['
 if (tM && elS >= tM * 60 && !alarmedRef.current[s.id]) { alarmedRef.current[s.id] = true; playNotificationSound('alarm'); triggerBrowserNotification('⏰ انتهى وقت جلسة!', s.dev_name || s.devName); }
 });
 }, [now, allBookings, inLoungeRequests, walletRequests, directChats, sessions, allCustomers, allGifts, tournaments, adminShift]);
-
-  useEffect(() => {
+useEffect(() => {
   if (!adminShift || !aiPilotMode) return;
   const t = setTimeout(async () => {
+    const nowMs = Date.now(), yr = todayStr.slice(0, 4);
     for (const c of allCustomers) {
       if (c.status === 'pending_approval' && !modRef.current['acc_' + c.phone]) {
         modRef.current['acc_' + c.phone] = true;
-        if (validateEgyptianPhone(c.phone) && (c.name || '').trim().split(/\s+/).length >= 2 && (c.avatar_url || c.avatarUrl) && !hasLocalProfanity(c.name)) {
+        const bOk = !c.birth_date || ((c.avatar_url || c.avatarUrl) && c.birth_doc_pending);
+        if (validateEgyptianPhone(c.phone) && (c.name || '').trim().split(/\s+/).length >= 2 && !hasLocalProfanity(c.name) && bOk) {
           await twixApi('/admin', { action: 'cust_approve', phone: c.phone }, { adminSecret }).catch(() => {});
         }
       }
     }
+    for (const b of allBookings) {
+      if (b.status !== 'confirmed' || b.is_pack_order || (!isMaster && (b.shift_id || 'shift_1') !== activeShiftKey)) continue;
+      if (!b.checked_in && !b.no_show_marked && !b.on_the_way_eta && !['running', 'paused', 'finished'].includes(b.timer_status) && b.date === todayStr) {
+        const sm = parseCairoSlotMs(b.date, b.time);
+        if (nowMs > sm + 20 * 60000 && nowMs < sm + 180 * 60000 && !modRef.current['ns_' + b.id]) {
+          modRef.current['ns_' + b.id] = true;
+          await twixApi('/admin', { action: 'no_show', id: b.id }, { adminSecret }).catch(() => {});
+          await twixApi('/admin', { action: 'waitlist_blast', deviceType: (b.devices_summary || '').includes('PS4') ? 'PS4' : 'PS5' }, { adminSecret }).catch(() => {});
+          toast('🤖 AI Pilot: تحرير شاشة ' + b.ref + ' بعد 20د تأخير ومناداة الانتظار!');
+        }
+      }
+      const ti = getBookingTimerInfo(b, nowMs);
+      if (b.timer_status === 'running' && ti.state === 'ended' && ti.overtimeSec >= 300 && !modRef.current['fin_' + b.id]) {
+        modRef.current['fin_' + b.id] = true;
+        await handlers.controlTimer(b, 'finish').catch(() => {});
+        toast('🤖 AI Pilot: إنهاء حجز ' + b.ref + ' وإضافة الساعات للعميل!');
+      }
+    }
+    for (const ch of directChats) {
+      if (Number(ch.unread_for_admin || 0) > 0 && ch.last_sender === 'customer' && (nowMs - Number(ch.updated_at_ms || 0)) >= 120000) {
+        const dk = 'dc_' + ch.phone + '_' + ch.updated_at_ms;
+        if (!modRef.current[dk]) { modRef.current[dk] = true; await twixApi('/admin', { action: 'pilot_chat_reply', phone: ch.phone }, { adminSecret }).catch(() => {}); }
+      }
+    }
+    for (const g of allGifts) {
+      if (g.status === 'pending_admin' && (g.source_type || 'wheel') === 'wheel' && /شاي|شيبسي|كانز|15 دقيقة|tea|chips|soda|15 free/i.test(g.title || '') && !modRef.current['gft_' + g.id]) {
+        modRef.current['gft_' + g.id] = true; await handlers.approveGift(g, todayStr, '18:00').catch(() => {});
+      }
+    }
+    for (const db of debts.filter(x => !x.paid && (x.due_date || x.date) <= todayStr && !modRef.current['dbt_' + x.id]).slice(0, 2)) { modRef.current['dbt_' + db.id] = true; toast('⏰ AI Pilot: شكك مستحق اليوم — ' + db.customer_name + ' (' + db.amount + 'ج)'); }
     if (!adminSecret || !isMaster) return;
+    for (const sn of snacksMenu.filter(s => s.available !== false && Number(s.stock ?? 0) <= 0 && !modRef.current['oos_' + sn.id])) {
+      modRef.current['oos_' + sn.id] = true;
+      await twixApi('/admin', { action: 'crud', table: 'snacks', op: 'update', query: 'id=eq.' + encodeURIComponent(sn.id), data: { available: false } }, { adminSecret }).catch(() => {});
+    }
+    for (const c of allCustomers.filter(x => x.birth_verified && x.birth_date && x.birth_date.slice(5, 10) === todayStr.slice(5, 10))) {
+      const bk = 'bd_' + c.phone + '_' + yr;
+      if (!modRef.current[bk] && !allGifts.some(g => g.customer_phone === c.phone && g.source_type === 'birthday' && String(g.created_at || '').startsWith(yr))) {
+        modRef.current[bk] = true; const bAmt = Number(config.rewardsConfig?.birthday ?? 25);
+        await twixApi('/admin', { action: 'crud', table: 'gifts', op: 'insert', data: { id: 'gft-bd-' + Date.now(), customer_phone: c.phone, customer_name: c.name, title: '🎂 هدية عيد ميلاد (' + bAmt + 'ج)', title_en: '🎂 Birthday Gift (' + bAmt + ' EGP)', source_type: 'birthday', status: 'claimed', scheduled_date: todayStr, expires_at_ms: nowMs + 7 * 86400000, created_at: new Date().toISOString() } }, { adminSecret }).catch(() => {});
+        await twixApi('/admin', { action: 'dossier_edit', phone: c.phone, walDelta: bAmt, reason: '🎂 تهنئة وهدية عيد ميلادك من TWIX!' }, { adminSecret }).catch(() => {});
+      }
+    }
     for (const rv of reviews.filter(x => !x.moderated && !modRef.current['rev_' + x.id]).slice(0, 3)) {
       modRef.current['rev_' + rv.id] = true;
       const r = await fetch(AI_WORKER_URL + '/moderate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ adminSecret, text: rv.comment }) }).then(x => x.json()).catch(() => ({ safe: true }));
       if (r && r.safe === false) await twixApi('/admin', { action: 'crud', table: 'reviews', op: 'delete', query: 'id=eq.' + encodeURIComponent(rv.id) }, { adminSecret }).catch(() => {});
-      else await twixApi('/admin', { action: 'crud', table: 'reviews', op: 'update', query: 'id=eq.' + encodeURIComponent(rv.id), data: { moderated: true } }, { adminSecret }).catch(() => {});
+      else await twixApi('/admin', { action: 'crud', table: 'reviews', op: 'update', query: 'id=eq.' + encodeURIComponent(rv.id), data: { moderated: true, ...(!rv.admin_reply && Number(rv.rating || 5) >= 4 ? { admin_reply: 'منورنا يا بطل في ' + (config.loungeName || 'TWIX') + '! شرفنا دايماً 🎮🔥' } : {}) } }, { adminSecret }).catch(() => {});
     }
-    for (const m of memories.filter(x => !x.moderated && !modRef.current['mem_' + x.id]).slice(0, 2)) {
+    for (const m of memories.filter(x => !x.moderated && !modRef.current['mem_' + m.id]).slice(0, 2)) {
       modRef.current['mem_' + m.id] = true;
       const r = await fetch(AI_WORKER_URL + '/moderate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ adminSecret, text: m.caption }) }).then(x => x.json()).catch(() => ({ safe: true }));
       if (r && r.safe === false) await twixApi('/admin', { action: 'crud', table: 'memories', op: 'delete', query: 'id=eq.' + encodeURIComponent(m.id) }, { adminSecret }).catch(() => {});
       else await twixApi('/admin', { action: 'crud', table: 'memories', op: 'update', query: 'id=eq.' + encodeURIComponent(m.id), data: { moderated: true } }, { adminSecret }).catch(() => {});
     }
+    for (const ch of challenges.filter(x => !modRef.current['chm_' + x.id] && hasLocalProfanity(x.stake || '')).slice(0, 3)) { modRef.current['chm_' + ch.id] = true; await twixApi('/admin', { action: 'crud', table: 'challenges', op: 'delete', query: 'id=eq.' + encodeURIComponent(ch.id) }, { adminSecret }).catch(() => {}); }
+    for (const sg of suggestions.filter(x => !modRef.current['sgm_' + x.id] && hasLocalProfanity(x.wish || '')).slice(0, 3)) { modRef.current['sgm_' + sg.id] = true; await twixApi('/admin', { action: 'crud', table: 'suggestions', op: 'delete', query: 'id=eq.' + encodeURIComponent(sg.id) }, { adminSecret }).catch(() => {}); }
+    const hrNow = getCairoHour(), totD = devices.filter(d => d.status !== 'maintenance').length || devices.length, busyD = sessions.length + allBookings.filter(b => b.status === 'confirmed' && !b.is_pack_order && ['running', 'paused'].includes(getBookingTimerInfo(b, nowMs).state)).length;
+    if (hrNow >= 12 && hrNow < 16 && totD > 0) {
+      if (busyD <= Math.floor(totD * 0.25) && !config.happyHour?.active && !modRef.current['hh_on_' + todayStr]) { modRef.current['hh_on_' + todayStr] = true; await twixApi('/admin', { action: 'crud', table: 'site_settings', op: 'upsert', data: { key: 'config', data: { ...config, happyHour: { active: true, discountPercent: Number(config.happyHour?.discountPercent || 10), startHour: 12, endHour: 16 } }, updated_at: new Date().toISOString() } }, { adminSecret }).catch(() => {}); toast('⏰ AI Pilot: الصالة فاضية — تم تفعيل Happy Hour تلقائياً!'); }
+      else if (busyD >= Math.ceil(totD * 0.65) && config.happyHour?.active && !modRef.current['hh_off_' + todayStr]) { modRef.current['hh_off_' + todayStr] = true; await twixApi('/admin', { action: 'crud', table: 'site_settings', op: 'upsert', data: { key: 'config', data: { ...config, happyHour: { ...(config.happyHour || {}), active: false } }, updated_at: new Date().toISOString() } }, { adminSecret }).catch(() => {}); }
+    }
   }, 1500);
   return () => clearTimeout(t);
-}, [adminShift, aiPilotMode, allCustomers, memories, reviews, adminSecret]);
+}, [adminShift, aiPilotMode, allCustomers, allBookings, allGifts, snacksMenu, directChats, memories, reviews, challenges, suggestions, sessions, debts, adminSecret]);
 const rawH = createAdminHandlers({ adminShift, activeShiftKey, todayStr, config, pricing, devices, now });
 const handlers = {
   ...rawH,
