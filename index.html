@@ -3250,17 +3250,18 @@ return (
 function AdminAIChatModal({ adminSecret, setAdminSecret, adminShift, buildCtx, execCtx, chatTargetPhone, onClose }) {
   const { showAlert, showDoubleConfirm, toast } = useTwixUI();
   const defT = [{ id: 'a1', title: 'جلسة الإدارة', msgs: [{ sender: 'ai', text: 'أهلاً بك! أمرني بأي استفسار أو مهمة وهنفذها فوراً حسب صلاحياتك.' }] }];
-  const [threads, setThreads] = useState(() => scrubAIThreads(safeJSONParse('twix_admin_ai_threads', defT), defT));
-  const [tid, setTid] = useState(() => threads[0]?.id || 'a1'), [showH, setShowH] = useState(false), [showSec, setShowSec] = useState(!adminSecret), [showAiPin, setShowAiPin] = useState(false);
-  const [aiRole, setAiRole] = useState(adminShift || 'shift_1'), [aiKeySecret, setAiKeySecret] = useState(adminSecret || ''), [aiAdmTok, setAiAdmTok] = useState(''), [pinBusy, setPinBusy] = useState(false);
-  const [q, setQ] = useState(''), [img, setImg] = useState(null), [loading, setLoading] = useState(false);
-  const imgRef = useRef(null); imgRef.current = img; const sendRef = useRef(null);
-  useEffect(() => { setAiRole(adminShift || 'shift_1'); setAiKeySecret(adminSecret || ''); if (adminSecret) setShowSec(false); }, [adminShift, adminSecret]);
-  useEffect(() => {
-  const cl = threads.slice(0, 20).map(t => ({ ...t, msgs: (t.msgs || []).slice(-20).map(m => ({ sender: m.sender, text: cleanAIText(m.text) })).filter(m => m.text) })); 
-  safeSetStorage('twix_admin_ai_threads', cl);
-    if (aiKeySecret && aiRole === 'master') fetch(AI_WORKER_URL + "/admin-history", { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ adminSecret: aiKeySecret, action: 'save', threads: cl.slice(0, 12) }) }).catch(() => {});
-  }, [threads, aiKeySecret, aiRole]);
+  const thKey = 'twix_admin_ai_threads_' + (adminShift || 'shift');
+const [threads, setThreads] = useState(() => scrubAIThreads(safeJSONParse(thKey, defT), defT));
+const [tid, setTid] = useState(() => threads[0]?.id || 'a1'), [showH, setShowH] = useState(false), [showSec, setShowSec] = useState(!adminSecret), [showAiPin, setShowAiPin] = useState(false);
+const [aiRole, setAiRole] = useState(adminShift || 'shift_1'), [aiKeySecret, setAiKeySecret] = useState(adminSecret || ''), [aiAdmTok, setAiAdmTok] = useState(''), [pinBusy, setPinBusy] = useState(false);
+const [q, setQ] = useState(''), [img, setImg] = useState(null), [loading, setLoading] = useState(false);
+const imgRef = useRef(null); imgRef.current = img; const sendRef = useRef(null);
+useEffect(() => { setAiRole(adminShift || 'shift_1'); setAiKeySecret(adminSecret || ''); if (adminSecret) setShowSec(false); const nx = scrubAIThreads(safeJSONParse('twix_admin_ai_threads_' + (adminShift || 'shift'), defT), defT); setThreads(nx); setTid(nx[0]?.id || 'a1'); }, [adminShift, adminSecret]);
+useEffect(() => {
+const cl = threads.slice(0, 20).map(t => ({ ...t, msgs: (t.msgs || []).slice(-20).map(m => ({ sender: m.sender, text: cleanAIText(m.text) || (m.audioTranscript ? ('🎤 ' + m.audioTranscript) : '') })).filter(m => m.text) }));
+safeSetStorage(thKey, cl);
+if (aiKeySecret && aiRole === 'master') fetch(AI_WORKER_URL + "/admin-history", { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ adminSecret: aiKeySecret, action: 'save', threads: cl.slice(0, 12) }) }).catch(() => {});
+}, [threads, aiKeySecret, aiRole, thKey]);
   const handleVerifyAiPin = async (e) => {
     e.preventDefault(); const v = e.target.secIn.value.trim(); if (!v || pinBusy) return; setPinBusy(true);
     try {
