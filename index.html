@@ -3041,7 +3041,7 @@ return (<div key={b.id} className={"p-3.5 bg-neutral-950 rounded-2xl border spac
   const [giftSched, setGiftSched] = useState({}), [countedCash, setCountedCash] = useState(actualDrawerCash);
   const [extAmt, setExtAmt] = useState(''), [extSrc, setExtSrc] = useState(''), [extMethod, setExtMethod] = useState('cash'), [extInDrawer, setExtInDrawer] = useState(false);
   const pendingBirthdays = isMaster ? allCustomers.filter(c => (c.birth_date || c.birthDate) && c.birth_doc_pending && !(c.birth_verified ?? c.birthVerified)) : [];
-  const pendingWallets = walletRequests.filter(w => w.status === 'pending'), pendingGifts = allGifts.filter(g => g.status === 'pending_admin'), approvedGifts = allGifts.filter(g => g.status === 'approved_scheduled');
+  const pendingWallets = walletRequests.filter(w => w.status === 'pending' && (isMaster || !w.shift_id || w.shift_id === activeShiftKey)), pendingGifts = allGifts.filter(g => g.status === 'pending_admin'), approvedGifts = allGifts.filter(g => g.status === 'approved_scheduled');
   const approveWallet = async (w, ok = true) => { await twixApi('/admin', { action: 'wallet_review', id: w.id, approve: ok }, { adminSecret }); onRefresh?.(); playNotificationSound(ok ? 'cash' : 'alert'); toast(ok ? '✓ تم الشحن!' : '✕ تم الرفض'); };
   const addExternal = async (e) => {
     e.preventDefault(); const amt = Number(extAmt || 0); if (amt <= 0 || !extSrc.trim()) return;
