@@ -198,6 +198,7 @@ const hasLocalProfanity = (txt) => { const clean = (txt || '').toLowerCase().tri
 const L = (ar, en, lang = 'ar') => (lang === 'en' ? (en || ar) : ar);
 const TR_STATUS = {
 confirmed: ['مؤكد ✅', 'Confirmed ✅'], awaiting_admin_approval: ['بانتظار المدير ⏳', 'Pending Admin ⏳'],
+awaiting_split_partner: ['بانتظار دفع الشريك 🤝', 'Awaiting Partner 🤝'],
 pending_cancel_approval: ['طلب إلغاء/استرداد ⏳', 'Cancel Review ⏳'], rejected: ['مرفوض ✕', 'Rejected ✕'],
 withdrawn: ['مسحوب', 'Withdrawn'], cancelled_auto: ['ملغي (رد للمحفظة)', 'Cancelled (Wallet Refunded)'],
 cancelled_emergency: ['إلغاء طارئ', 'Emergency Cancel'], pending_admin: ['بانتظار الاعتماد ⏳', 'Pending Review ⏳'],
