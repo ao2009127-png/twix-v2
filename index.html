@@ -879,7 +879,7 @@ const actNote = d?.custAction ? await execCustAct(d.custAction) : '';
 const rep = cleanAIText(d?.reply ?? d?.text ?? d?.message) || actNote || offlineFallbackReply(q).text;
 const actP = typeof d?.actionPage === 'string' ? d.actionPage.replace(/^#/, '') : null;
 const drf = (d?.bookingDraft && typeof d.bookingDraft === 'object' && (d.bookingDraft.bookingType || d.bookingDraft.offerId || d.bookingDraft.bundleId || d.bookingDraft.packId || d.bookingDraft.deviceType)) ? { ...d.bookingDraft, date: /^\d{4}-\d{2}-\d{2}$/.test(d.bookingDraft.date || '') ? d.bookingDraft.date : getCairoDateStr(), time: /^\d{2}:\d{2}$/.test(d.bookingDraft.time || '') ? d.bookingDraft.time : '19:00' } : null;
-pushMsg({ sender: 'ai', text: actNote && !rep.includes(actNote) ? (rep + '\n\n' + actNote) : rep, actionPage: actP || detectPage(q, rep), draftSnapshot: drf });
+pushMsg({ sender: 'ai', text: actNote && !rep.includes(actNote) ? (rep + '\n\n' + actNote) : rep, actionPage: actP || null, draftSnapshot: drf });
 if (drf) setAiBookingDraft(drf);
 }
 } catch { pushMsg({ sender: 'ai', ...offlineFallbackReply(q) }); } finally { setIsLoading(false); }
