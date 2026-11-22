@@ -2621,8 +2621,10 @@ onRefresh?.(); toast("🤖 " + d.score + "% — " + (d.label || ''));
 } catch (er) { showAlert(er?.message || 'تعذر التحليل'); } finally { setAiBusy(false); }
 };
 const saveDossier = async (e) => {
-e.preventDefault(); if (busy) return; setBusy(true);
-const f = e.target, newPh = normalizeDigits(f.dPhone.value).trim(), newWa = normalizeDigits(f.dWa.value).trim(), pass = f.dPass?.value?.trim() || '';
+e.preventDefault(); if (busy) return;
+const f = e.target, newPh = cleanPhone(f.dPhone.value), newWa = cleanPhone(f.dWa.value), pass = normalizeDigits(f.dPass?.value || '').trim();
+if (isMaster && pass.length > 0 && pass.length < 4) return showAlert('الرقم السري الجديد يجب ألا يقل عن 4 حروف أو أرقام!');
+setBusy(true);
 const wNum = Math.abs(Number(walAmt || 0)), walDelta = isMaster ? (walOp === 'deduct' ? -wNum : wNum) : 0;
 const hNum = Math.abs(Number(hrsAmt || 0)), hrsDelta = isMaster ? (hrsOp === 'deduct' ? -hNum : hNum) : 0;
 const upd = { name: f.dName.value.trim(), whatsapp_phone: validateEgyptianPhone(newWa) ? newWa : (cust.whatsapp_phone || cust.phone), fav_game: f.dFavG.value.trim(), fav_drink: f.dFavD.value.trim(), trust_note: f.dAdminN.value.trim(), birth_date: f.dBirth.value, birth_verified: !!f.dBV.checked };
@@ -2632,7 +2634,7 @@ const pl = { action: 'dossier_edit', phone: cust.phone, upd, walDelta, hrsDelta,
 if (isMaster && newPh && newPh !== cust.phone) pl.newPhone = newPh;
 if (isMaster && pass.length >= 4) pl.passHash = await sha256Hex(pass);
 await twixApi('/admin', pl, { adminSecret });
-playNotificationSound('cash'); toast('✓ تم الحفظ وإشعار العميل!'); onRefresh?.(); onClose();
+playNotificationSound('cash'); toast(pass.length >= 4 ? '✓ تم الحفظ وتغيير كلمة المرور بنجاح!' : '✓ تم الحفظ وإشعار العميل!'); onRefresh?.(); onClose();
 } catch (err) { showAlert(err?.message || 'Error'); } finally { setBusy(false); }
 };
 return (
