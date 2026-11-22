@@ -625,7 +625,7 @@ const chunks = [];
 cancelRef.current = false; secRef.current = 0; setSecs(0);
 mr.ondataavailable = (e) => { if (e.data?.size > 0) chunks.push(e.data); };
 mr.onstop = () => { try { stream.getTracks().forEach(t => t.stop()); } catch {} if (cancelRef.current || !chunks.length) return; const cleanType = (mr.mimeType || mime || 'audio/webm').split(';')[0]; const blob = new Blob(chunks, { type: cleanType }); setPreview({ blob, url: URL.createObjectURL(blob), dur: Math.max(1, secRef.current) }); };
-mrRef.current = mr; mr.start(500); setRec(true); onRecordingChange?.(true);
+mrRef.current = mr; mr.start(); setRec(true); onRecordingChange?.(true);
 timerRef.current = setInterval(() => { secRef.current += 1; setSecs(secRef.current); if (secRef.current >= 45) stopRec(false); }, 1000);
 } catch (err) {
 const blocked = err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError';
