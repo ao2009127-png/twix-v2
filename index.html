@@ -1778,16 +1778,18 @@ try { const off = await pc.createOffer({ iceRestart: true }); await pc.setLocalD
 };
 const makePeer = (pk, init) => {
 const existing = peersRef.current[pk];
-if (existing && existing.connectionState !== 'closed') return existing;
-const pc = new RTCPeerConnection({ iceServers: iceServersRef.current || [{ urls: 'stun:stun.l.google.com:19302' }] });
+let pc;
+try { pc = new RTCPeerConnection({ iceServers: iceServersRef.current || [{ urls: 'stun:stun.l.google.com:19302' }] }); }
+catch { pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }); setCallDbg('⚠️ رابط TURN غير صحيح في الإعدادات'); }
 peersRef.current[pk] = pc; peerAtRef.current[pk] = Date.now(); iceQRef.current[pk] = iceQRef.current[pk] || [];
 setConnStates(p => ({ ...p, [pk]: 'connecting' }));
 localStreamRef.current?.getTracks().forEach(t => pc.addTrack(t, localStreamRef.current));
 pc.onicecandidate = (e) => { if (e.candidate) queueOutIce(pk, e.candidate.toJSON()); };
+const waitT = setTimeout(() => { if (joinedRef.current && peersRef.current[pk] === pc && !['connected', 'completed'].includes(pc.iceConnectionState)) setCallDbg(!hasTurnRef.current ? '⚠️ داتا/وايفاي يحتاج سيرفر TURN — أضفه في لوحة الإدارة ← التحكم الشامل' : '⚠️ جاري المحاولة عبر TURN — لو مطوّل تأكد من بيانات TURN أو استخدم Metered بورت 443'); }, 6500);
 pc.oniceconnectionstatechange = () => {
 const st = pc.iceConnectionState;
-if (st === 'connected' || st === 'completed') { setConnStates(p => ({ ...p, [pk]: 'connected' })); setCallDbg(''); }
-else if (st === 'failed') setCallDbg(!hasTurnRef.current ? '⚠️ الشبكة تمنع الاتصال المباشر — أضف TURN في الإعدادات' : '⚠️ فشل ربط الشبكة (ICE)');
+if (st === 'connected' || st === 'completed') { clearTimeout(waitT); setConnStates(p => ({ ...p, [pk]: 'connected' })); setCallDbg(''); }
+else if (st === 'failed') { clearTimeout(waitT); setCallDbg(!hasTurnRef.current ? '⚠️ الشبكة تمنع الاتصال المباشر — أضف TURN في الإعدادات' : '⚠️ فشل ربط TURN — تأكد من البيانات أو استخدم Metered بورت 443'); }
 };
 pc.ontrack = (e) => {
 let ms = remoteStreamMapRef.current[pk];
