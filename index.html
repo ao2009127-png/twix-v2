@@ -1771,16 +1771,21 @@ for (const c of q) await pc.addIceCandidate(new RTCIceCandidate(c)).catch(() => 
 };
 const restartPeerIce = async (pk) => {
 const pc = peersRef.current[pk]; if (!pc || pc.signalingState === 'closed') return;
-try { const off = await pc.createOffer({ iceRestart: true }); await pc.setLocalDescription(off); sendSig(pk, 'offer', pc.localDescription); } catch {}
+try { const off = await pc.createOffer({ iceRestart: true }); await pc.setLocalDescription(off); sendSig(pk, 'offer', { type: pc.localDescription.type, sdp: pc.localDescription.sdp }); } catch {}
 };
 const makePeer = (pk, init) => {
 const existing = peersRef.current[pk];
 if (existing && existing.connectionState !== 'closed') return existing;
 const pc = new RTCPeerConnection({ iceServers: iceServersRef.current || [{ urls: 'stun:stun.l.google.com:19302' }] });
-peersRef.current[pk] = pc; iceQRef.current[pk] = iceQRef.current[pk] || [];
+peersRef.current[pk] = pc; peerAtRef.current[pk] = Date.now(); iceQRef.current[pk] = iceQRef.current[pk] || [];
 setConnStates(p => ({ ...p, [pk]: 'connecting' }));
 localStreamRef.current?.getTracks().forEach(t => pc.addTrack(t, localStreamRef.current));
 pc.onicecandidate = (e) => { if (e.candidate) queueOutIce(pk, e.candidate.toJSON()); };
+pc.oniceconnectionstatechange = () => {
+const st = pc.iceConnectionState;
+if (st === 'connected' || st === 'completed') { setConnStates(p => ({ ...p, [pk]: 'connected' })); setCallDbg(''); }
+else if (st === 'failed') setCallDbg(!hasTurnRef.current ? '⚠️ الشبكة تمنع الاتصال المباشر — أضف TURN في الإعدادات' : '⚠️ فشل ربط الشبكة (ICE)');
+};
 pc.ontrack = (e) => {
 let ms = remoteStreamMapRef.current[pk];
 if (!ms) { ms = new MediaStream(); remoteStreamMapRef.current[pk] = ms; }
@@ -1790,12 +1795,13 @@ if (e.track.kind === 'audio') addAudioMeter(ms, pk);
 };
 pc.onconnectionstatechange = () => {
 setConnStates(p => ({ ...p, [pk]: pc.connectionState }));
+if (pc.connectionState === 'connected') setCallDbg('');
 clearTimeout(retryTmrRef.current[pk]);
 if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
-retryTmrRef.current[pk] = setTimeout(() => { if (joinedRef.current && peersRef.current[pk] === pc && pc.connectionState !== 'connected' && (myKey > pk || pc.connectionState === 'failed')) restartPeerIce(pk); }, 3800);
+retryTmrRef.current[pk] = setTimeout(() => { if (joinedRef.current && peersRef.current[pk] === pc && pc.connectionState !== 'connected' && (myKey > pk || pc.connectionState === 'failed')) restartPeerIce(pk); }, 3500);
 }
 };
-if (init) pc.createOffer().then(off => pc.setLocalDescription(off)).then(() => sendSig(pk, 'offer', pc.localDescription)).catch(() => {});
+if (init) pc.createOffer().then(off => pc.setLocalDescription(off)).then(() => sendSig(pk, 'offer', { type: pc.localDescription.type, sdp: pc.localDescription.sdp })).catch(e => setCallDbg('خطأ عرض: ' + (e?.message || '')));
 return pc;
 };
 useEffect(() => {
@@ -1815,7 +1821,7 @@ if (s.type === 'offer') {
 const polite = myKey < pk;
 if (pc.signalingState !== 'stable') { if (!polite) continue; try { await pc.setLocalDescription({ type: 'rollback' }); } catch { dropPeer(pk); pc = makePeer(pk, false); } }
 await pc.setRemoteDescription(new RTCSessionDescription(s.data)); await flushInIce(pk, pc);
-const ans = await pc.createAnswer(); await pc.setLocalDescription(ans); sendSig(pk, 'answer', pc.localDescription);
+const ans = await pc.createAnswer(); await pc.setLocalDescription(ans); sendSig(pk, 'answer', { type: pc.localDescription.type, sdp: pc.localDescription.sdp });
 } else if (s.type === 'answer' && pc.signalingState === 'have-local-offer') {
 await pc.setRemoteDescription(new RTCSessionDescription(s.data)); await flushInIce(pk, pc);
 } else if (s.type === 'ice' || s.type === 'ice_batch') {
@@ -1824,7 +1830,7 @@ if (pc.remoteDescription?.type) { for (const c of list) await pc.addIceCandidate
 else iceQRef.current[pk] = [...(iceQRef.current[pk] || []), ...list];
 }
 }
-} catch {} finally { pollingRef.current = false; }
+} catch (e) { setCallDbg('خطأ إشارة: ' + (e?.message || '')); } finally { pollingRef.current = false; }
 };
 poll(); const iv = setInterval(poll, 1200), hb = setInterval(() => syncCall('heartbeat'), 20000);
 return () => { clearInterval(iv); clearInterval(hb); };
