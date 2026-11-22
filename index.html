@@ -1703,12 +1703,9 @@ return (
 </div>
 );
 }
-function SquadCallRoom({ activeCode, callState, onRefresh, myKey, myName, myRole, groupMuted, peerMode = false, peerPhone = '', lang }) {
-const { showAlert, toast } = useTwixUI();
-const [joined, setJoined] = useState(false), [muted, setMuted] = useState(false), [camOff, setCamOff] = useState(false), [facing, setFacing] = useState('user');
-const [remoteStreams, setRemoteStreams] = useState({}), [connStates, setConnStates] = useState({}), [speakingMap, setSpeakingMap] = useState({});
+const [remoteStreams, setRemoteStreams] = useState({}), [connStates, setConnStates] = useState({}), [speakingMap, setSpeakingMap] = useState({}), [callDbg, setCallDbg] = useState('');
 const localVidRef = useRef(null), localStreamRef = useRef(null), peersRef = useRef({}), remoteStreamMapRef = useRef({});
-const iceQRef = useRef({}), iceBufRef = useRef({}), iceTmrRef = useRef({}), retryTmrRef = useRef({}), iceServersRef = useRef(null);
+const iceQRef = useRef({}), iceBufRef = useRef({}), iceTmrRef = useRef({}), retryTmrRef = useRef({}), iceServersRef = useRef(null), hasTurnRef = useRef(false), peerAtRef = useRef({});
 const sigOutQ = useRef(Promise.resolve()), pollingRef = useRef(false), ringRef = useRef(null), monCtxRef = useRef(null);
 const analsRef = useRef({}), wlRef = useRef(null), joinedRef = useRef(false), spkRef = useRef({});
 joinedRef.current = joined;
@@ -1716,7 +1713,7 @@ const callApi = (action, extra = {}) => twixApi(peerMode ? '/peer' : '/squad', p
 const dropPeer = (pk) => {
 clearTimeout(iceTmrRef.current[pk]); clearTimeout(retryTmrRef.current[pk]);
 try { peersRef.current[pk]?.close(); } catch {}
-delete peersRef.current[pk]; delete analsRef.current[pk]; delete iceQRef.current[pk]; delete iceBufRef.current[pk]; delete remoteStreamMapRef.current[pk];
+delete peersRef.current[pk]; delete analsRef.current[pk]; delete iceQRef.current[pk]; delete iceBufRef.current[pk]; delete remoteStreamMapRef.current[pk]; delete peerAtRef.current[pk];
 setRemoteStreams(p => { const n = { ...p }; delete n[pk]; return n; });
 setConnStates(p => { const n = { ...p }; delete n[pk]; return n; });
 };
@@ -1724,16 +1721,17 @@ const cleanupLocal = () => {
 Object.keys(peersRef.current).forEach(dropPeer);
 try { monCtxRef.current?.close(); } catch {} monCtxRef.current = null; analsRef.current = {}; spkRef.current = {};
 try { localStreamRef.current?.getTracks().forEach(t => t.stop()); } catch {}
-localStreamRef.current = null; wlRef.current?.release?.().catch(() => {}); wlRef.current = null; setJoined(false); setSpeakingMap({});
+localStreamRef.current = null; wlRef.current?.release?.().catch(() => {}); wlRef.current = null; setJoined(false); setSpeakingMap({}); setCallDbg('');
 };
 const syncCall = (callAction, mode = 'video') => callApi('call_sync', { callAction, mode }).then(d => { onRefresh?.(d?.call || null); return d; }).catch(() => null);
 const loadIce = async () => {
 if (iceServersRef.current) return iceServersRef.current;
-const s = await twixApi('/turn-credentials', null, { method: 'GET', skipAuth: true }).then(d => d.iceServers).catch(() => null);
-iceServersRef.current = Array.isArray(s) && s.length ? s : [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
+const d = await twixApi('/turn-credentials', null, { method: 'GET', skipAuth: true }).catch(() => null);
+hasTurnRef.current = !!d?.hasTurn;
+iceServersRef.current = Array.isArray(d?.iceServers) && d.iceServers.length ? d.iceServers : [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
 return iceServersRef.current;
 };
-const sendSig = (toKey, type, data) => { sigOutQ.current = sigOutQ.current.then(() => callApi('call_sig', { toKey, type, data })).catch(() => {}); return sigOutQ.current; };
+const sendSig = (toKey, type, data) => { sigOutQ.current = sigOutQ.current.then(() => callApi('call_sig', { toKey, type, data })).catch(e => setCallDbg('خطأ إرسال: ' + (e?.message || 'شبكة'))); return sigOutQ.current; };
 const queueOutIce = (pk, cand) => {
 iceBufRef.current[pk] = [...(iceBufRef.current[pk] || []), cand];
 if (iceTmrRef.current[pk]) return;
@@ -1748,7 +1746,7 @@ useEffect(() => {
 const parts = callState?.participants || []; clearInterval(ringRef.current);
 if (callState?.active && parts.length && !joinedRef.current && !groupMuted) { playNotificationSound('alarm'); ringRef.current = setInterval(() => playNotificationSound('countdown'), 3500); }
 if ((!callState?.active || !parts.length) && joinedRef.current) { cleanupLocal(); toast(L('انتهت المكالمة.', 'Call ended.', lang)); }
-Object.keys(peersRef.current).forEach(pk => { if (!parts.some(p => p.key === pk)) dropPeer(pk); });
+Object.keys(peersRef.current).forEach(pk => { if (!parts.some(p => p.key === pk) && (Date.now() - (peerAtRef.current[pk] || 0)) > 8000) dropPeer(pk); });
 }, [callState?.active, callState?.participants?.length, groupMuted]);
 const addAudioMeter = (stream, pk) => {
 try {
