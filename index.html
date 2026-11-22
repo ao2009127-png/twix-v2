@@ -1767,31 +1767,69 @@ if (chg) { spkRef.current = nxt; setSpeakingMap(nxt); }
 }, 240);
 return () => clearInterval(iv);
 }, [joined]);
-const makePeer = async (pk, init) => {
-if (peersRef.current[pk]) return peersRef.current[pk];
-const pc = new RTCPeerConnection({ iceServers: await getIce() }); peersRef.current[pk] = pc;
+const flushInIce = async (pk, pc) => {
+const q = iceQRef.current[pk] || []; iceQRef.current[pk] = [];
+for (const c of q) await pc.addIceCandidate(new RTCIceCandidate(c)).catch(() => {});
+};
+const restartPeerIce = async (pk) => {
+const pc = peersRef.current[pk]; if (!pc || pc.signalingState === 'closed') return;
+try { const off = await pc.createOffer({ iceRestart: true }); await pc.setLocalDescription(off); sendSig(pk, 'offer', pc.localDescription); } catch {}
+};
+const makePeer = (pk, init) => {
+const existing = peersRef.current[pk];
+if (existing && existing.connectionState !== 'closed') return existing;
+const pc = new RTCPeerConnection({ iceServers: iceServersRef.current || [{ urls: 'stun:stun.l.google.com:19302' }] });
+peersRef.current[pk] = pc; iceQRef.current[pk] = iceQRef.current[pk] || [];
+setConnStates(p => ({ ...p, [pk]: 'connecting' }));
 localStreamRef.current?.getTracks().forEach(t => pc.addTrack(t, localStreamRef.current));
-pc.onicecandidate = (e) => { if (e.candidate) sendSig(pk, 'ice', e.candidate.toJSON()); };
-pc.onconnectionstatechange = () => { if (['failed', 'closed', 'disconnected'].includes(pc.connectionState)) dropPeer(pk); };
-pc.ontrack = (e) => { if (e.streams?.[0]) { setRemoteStreams(p => ({ ...p, [pk]: e.streams[0] })); addAudioMeter(e.streams[0], pk); } };
-if (init) { try { const off = await pc.createOffer(); await pc.setLocalDescription(off); sendSig(pk, 'offer', off); } catch {} }
+pc.onicecandidate = (e) => { if (e.candidate) queueOutIce(pk, e.candidate.toJSON()); };
+pc.ontrack = (e) => {
+let ms = remoteStreamMapRef.current[pk];
+if (!ms) { ms = new MediaStream(); remoteStreamMapRef.current[pk] = ms; }
+if (!ms.getTracks().some(t => t.id === e.track.id)) { ms.getTracks().filter(t => t.kind === e.track.kind).forEach(o => ms.removeTrack(o)); ms.addTrack(e.track); }
+setRemoteStreams(p => ({ ...p, [pk]: new MediaStream(ms.getTracks()) }));
+if (e.track.kind === 'audio') addAudioMeter(ms, pk);
+};
+pc.onconnectionstatechange = () => {
+setConnStates(p => ({ ...p, [pk]: pc.connectionState }));
+clearTimeout(retryTmrRef.current[pk]);
+if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
+retryTmrRef.current[pk] = setTimeout(() => { if (joinedRef.current && peersRef.current[pk] === pc && pc.connectionState !== 'connected' && (myKey > pk || pc.connectionState === 'failed')) restartPeerIce(pk); }, 3800);
+}
+};
+if (init) pc.createOffer().then(off => pc.setLocalDescription(off)).then(() => sendSig(pk, 'offer', pc.localDescription)).catch(() => {});
 return pc;
 };
 useEffect(() => {
 if (!joined || !activeCode) return;
 (callState?.participants || []).filter(p => p.key !== myKey).forEach(p => { if (!peersRef.current[p.key] && myKey > p.key) makePeer(p.key, true); });
 const poll = async () => {
+if (pollingRef.current || !joinedRef.current) return;
+pollingRef.current = true;
 try {
-const r = await twixApi('/squad', { action: 'call_sig', code: activeCode, sigAction: 'poll' });
-for (const s of (r.signals || [])) {
-const pc = await makePeer(s.from_key, false);
-if (s.type === 'offer') { await pc.setRemoteDescription(new RTCSessionDescription(s.data)); const ans = await pc.createAnswer(); await pc.setLocalDescription(ans); sendSig(s.from_key, 'answer', ans); }
-else if (s.type === 'answer' && !pc.currentRemoteDescription) await pc.setRemoteDescription(new RTCSessionDescription(s.data));
-else if (s.type === 'ice') await pc.addIceCandidate(new RTCIceCandidate(s.data)).catch(() => {});
+const r = await callApi('call_sig', { sigAction: 'poll' });
+for (const s of (r?.signals || [])) {
+const pk = s.from_key; if (!pk || pk === myKey) continue;
+if (s.type === 'bye') { dropPeer(pk); continue; }
+if (s.type === 'hello') { if (peersRef.current[pk]) dropPeer(pk); if (myKey > pk) makePeer(pk, true); continue; }
+let pc = makePeer(pk, false);
+if (s.type === 'offer') {
+const polite = myKey < pk;
+if (pc.signalingState !== 'stable') { if (!polite) continue; try { await pc.setLocalDescription({ type: 'rollback' }); } catch { dropPeer(pk); pc = makePeer(pk, false); } }
+await pc.setRemoteDescription(new RTCSessionDescription(s.data)); await flushInIce(pk, pc);
+const ans = await pc.createAnswer(); await pc.setLocalDescription(ans); sendSig(pk, 'answer', pc.localDescription);
+} else if (s.type === 'answer' && pc.signalingState === 'have-local-offer') {
+await pc.setRemoteDescription(new RTCSessionDescription(s.data)); await flushInIce(pk, pc);
+} else if (s.type === 'ice' || s.type === 'ice_batch') {
+const list = Array.isArray(s.data) ? s.data : [s.data];
+if (pc.remoteDescription?.type) { for (const c of list) await pc.addIceCandidate(new RTCIceCandidate(c)).catch(() => {}); }
+else iceQRef.current[pk] = [...(iceQRef.current[pk] || []), ...list];
 }
-} catch {}
+}
+} catch {} finally { pollingRef.current = false; }
 };
-poll(); const iv = setInterval(poll, 2000); return () => clearInterval(iv);
+poll(); const iv = setInterval(poll, 1200), hb = setInterval(() => syncCall('heartbeat'), 20000);
+return () => { clearInterval(iv); clearInterval(hb); };
 }, [joined, activeCode, callState?.participants?.length]);
 const launchMedia = async (mode) => {
 if (!navigator.mediaDevices?.getUserMedia) return showAlert(L('افتح الموقع برابط HTTPS للسماح بالمايك والكاميرا.', 'Use HTTPS.', lang));
