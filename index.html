@@ -1703,6 +1703,9 @@ return (
 </div>
 );
 }
+function SquadCallRoom({ activeCode, callState, onRefresh, myKey, myName, myRole, groupMuted, peerMode = false, peerPhone = '', lang }) {
+const { showAlert, toast } = useTwixUI();
+const [joined, setJoined] = useState(false), [muted, setMuted] = useState(false), [camOff, setCamOff] = useState(false), [facing, setFacing] = useState('user');
 const [remoteStreams, setRemoteStreams] = useState({}), [connStates, setConnStates] = useState({}), [speakingMap, setSpeakingMap] = useState({}), [callDbg, setCallDbg] = useState('');
 const localVidRef = useRef(null), localStreamRef = useRef(null), peersRef = useRef({}), remoteStreamMapRef = useRef({});
 const iceQRef = useRef({}), iceBufRef = useRef({}), iceTmrRef = useRef({}), retryTmrRef = useRef({}), iceServersRef = useRef(null), hasTurnRef = useRef(false), peerAtRef = useRef({});
