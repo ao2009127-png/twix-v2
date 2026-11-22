@@ -2205,18 +2205,12 @@ const [signupIdPath, setSignupIdPath] = useState(null), [signupRef, setSignupRef
 const [guestPhone, setGuestPhone] = useState(''), [guestBookings, setGuestBookings] = useState(null), [busy, setBusy] = useState(false);
 const handleLogin = async (e) => {
 e.preventDefault(); if (busy) return;
-const cleanPh = normalizeDigits(loginPhone).trim();
+const cleanPh = cleanPhone(loginPhone);
 if (!validateEgyptianPhone(cleanPh)) return showAlert(L('رقم هاتف مصري غير صحيح.', 'Invalid Egyptian phone.', lang));
 setBusy(true);
 try {
 const { fp, hw } = getDeviceFingerprint(), hPass = await sha256Hex(normalizeDigits(loginPass).trim());
 const res = await twixApi('/auth/login', { phone: cleanPh, passHash: hPass, fp, hw }, { skipAuth: true });
-if (!res?.ok) {
-if (res?.error === 'PENDING') { setIsPending(true); return; }
-if (res?.error === 'BANNED') return showAlert(L('⚠️ الحساب محظور: ', '⚠️ Banned: ', lang) + (res.reason || ''));
-if (res?.error === 'WRONG_PASS') return showAlert(L('الرقم السري غير صحيح!', 'Wrong password!', lang));
-return showAlert(L('الرقم غير مسجل!', 'Phone not registered!', lang));
-}
 const c = res.customer, prevPh = safeJSONParse('twix_customer', null)?.phone;
 if (prevPh && prevPh !== c.phone) try { localStorage.removeItem('twix_cust_ai_threads'); } catch {}
 setCustTok(res.token); osSyncLogin(res.pushAlias, res.pushToken);
@@ -2225,32 +2219,47 @@ if (!wl.includes(hw) && !wl.includes(fp)) { safeSetStorage('twix_dev_signups', '
 safeSetStorage('twix_session_pv', String(c.password_version || 1)); setCurrentCustomer(c); playNotificationSound('cash'); toast(L('تم تسجيل الدخول!', 'Signed in!', lang));
 } catch (err) {
 const m = err?.message || '';
-if (m === 'LOCKED') showAlert(L('⚠️ تم قفل الدخول 15 دقيقة بعد 5 محاولات خاطئة!', '⚠️ Locked 15m after 5 tries!', lang));
+if (m === 'PENDING') { setIsPending(true); return; }
+if (m === 'BANNED') showAlert(L('⚠️ الحساب محظور: ', '⚠️ Banned: ', lang) + (err?.data?.reason || ''));
+else if (m === 'WRONG_PASS') showAlert(L('الرقم السري غير صحيح!', 'Wrong password!', lang));
+else if (m === 'NOT_FOUND') showAlert(L('الرقم غير مسجل!', 'Phone not registered!', lang));
+else if (m === 'LOCKED') showAlert(L('⚠️ تم قفل الدخول 15 دقيقة بعد 5 محاولات خاطئة!', '⚠️ Locked 15m after 5 tries!', lang));
 else if (m === 'DEVICE_BANNED') showAlert(L('🚫 هذا الجهاز محظور من دخول الصالة.', '🚫 Device banned.', lang));
-else showAlert(m || L('تعذر تسجيل الدخول.', 'Login failed.', lang));
+else if (/failed to fetch|network/i.test(m)) showAlert(L('تعذر الاتصال بالسيرفر، تأكد من الإنترنت أو الرابط الرسمي.', 'Connection failed, check internet.', lang));
+else showAlert(L('تعذر تسجيل الدخول.', 'Login failed.', lang));
 } finally { setBusy(false); }
 };
 const handleSignup = async (e) => {
 e.preventDefault(); if (busy) return;
-const nm = signupName.trim(), ph = normalizeDigits(signupPhone).trim(), wa = normalizeDigits(sameWa ? ph : signupWa).trim();
+const nm = signupName.replace(/\s+/g, ' ').trim(), ph = cleanPhone(signupPhone), wa = cleanPhone(sameWa ? ph : signupWa);
 if (deviceLocked) return showAlert(L('⚠️ مسموح بحساب واحد فقط لكل جهاز.', '⚠️ Max 1 account per device.', lang));
 if (nm.split(/\s+/).length < 2) return showAlert(L('اكتب الاسم ثنائياً.', 'Enter full name.', lang));
 if (!validateEgyptianPhone(ph) || !validateEgyptianPhone(wa)) return showAlert(L('تأكد من رقم الاتصال والواتساب (11 رقم).', 'Check phone & WhatsApp (11 digits).', lang));
-if (signupPass.trim().length < 4) return showAlert(L('الرقم السري لا يقل عن 4 حروف.', 'Password 4+ chars.', lang));
+if (normalizeDigits(signupPass).trim().length < 4) return showAlert(L('الرقم السري لا يقل عن 4 حروف.', 'Password 4+ chars.', lang));
 if (signupBirth && (!signupAvatar || !signupIdPath)) return showAlert(L('لتفعيل هدية عيد الميلاد يجب رفع صورتك الشخصية وصورة البطاقة أو شهادة الميلاد، أو امسح تاريخ الميلاد للتسجيل بدونهم.', 'To enable Birthday Gift, upload BOTH your profile photo & ID/Birth Certificate, or clear birth date.', lang));
 setBusy(true);
 try {
 const { fp, hw } = getDeviceFingerprint(), wl = config.whitelistedDevices || [], isWl = wl.includes(hw) || wl.includes(fp);
 const refCode = signupRef.trim().toUpperCase(), validRef = refCode && refCode !== ("TX-" + ph.slice(-4)) ? refCode : '';
-const hPass = await sha256Hex(normalizeDigits(signupPass).trim()), pv = Date.now();
-const res = await twixApi('/auth/signup', { name: nm, phone: ph, wa, passHash: hPass, pv, birth: signupBirth || '', idCardPath: signupIdPath || '', ref: validRef, fp, hw, avatarUrl: signupAvatar }, { skipAuth: true });
-if (!res?.ok) {
-const map = { NAME_EXISTS: '⚠️ هذا الاسم مسجل لعميل آخر!', PHONE_EXISTS: 'هذا الرقم مسجل بالفعل!', DEVICE_LIMIT: '⚠️ مسموح بحساب واحد فقط على نفس الجهاز!', DEVICE_BANNED: '🚫 هذا الجهاز محظور!', INVALID_INPUT: 'تحقق من الاسم والموبايل!' };
-return showAlert(map[res?.error] || L('تعذر إتمام التسجيل.', 'Signup failed.', lang));
-}
+const hPass = await sha256Hex(normalizeDigits(signupPass).trim()), pv = Math.floor(Date.now() / 1000);
+await twixApi('/auth/signup', { name: nm, phone: ph, wa, passHash: hPass, pv, birth: signupBirth || '', idCardPath: signupIdPath || '', ref: validRef, fp, hw, avatarUrl: signupAvatar }, { skipAuth: true });
 if (!isWl) { setDeviceLocked(true); safeSetStorage('twix_dev_signups', '1'); }
 safeSetStorage('twix_session_pv', String(pv)); setIsPending(true); playNotificationSound('cash');
-} catch (err) { showAlert(err?.message || L('تعذر إتمام التسجيل.', 'Signup failed.', lang)); } finally { setBusy(false); }
+} catch (err) {
+const m = String(err?.message || '');
+const map = {
+NAME_EXISTS: L('⚠️ هذا الاسم مسجل لعميل آخر! أضف اسم الجد.', '⚠️ Name already registered!', lang),
+PHONE_EXISTS: L('هذا الرقم مسجل بالفعل! جرب تسجيل الدخول.', 'Phone already registered! Try signing in.', lang),
+DEVICE_LIMIT: L('⚠️ مسموح بحساب واحد فقط على نفس الجهاز.', '⚠️ Max 1 account per device.', lang),
+DEVICE_BANNED: L('🚫 هذا الجهاز محظور من دخول الصالة.', '🚫 Device banned.', lang),
+INVALID_INPUT: L('تحقق من كتابة الاسم ثنائياً ورقم الموبايل (11 رقم).', 'Check full name & 11-digit phone.', lang),
+BIRTH_DOCS_REQUIRED: L('لتفعيل هدية عيد الميلاد يجب رفع صورتك الشخصية وصورة البطاقة معاً.', 'Birthday gift requires photo & ID.', lang),
+FAILED: L('تعذر إتمام التسجيل — تأكد من البيانات وحاول مرة أخرى.', 'Signup failed — please check inputs and retry.', lang)
+};
+if (map[m]) showAlert(map[m]);
+else if (/failed to fetch|network/i.test(m)) showAlert(L('تعذر الاتصال بالسيرفر، تأكد من الإنترنت وافتح الرابط الرسمي.', 'Connection error, check internet.', lang));
+else showAlert(L('تعذر إتمام التسجيل، حاول مجدداً.', 'Signup failed, please retry.', lang));
+} finally { setBusy(false); }
 };
 if (isPending) return <div className="max-w-md mx-auto py-12 text-center space-y-4 text-xs"><div className="text-4xl">⏳</div><h2 className="text-xl font-black text-white">{L('حسابك قيد المراجعة والتفعيل', 'Account Pending Approval', lang)}</h2><p className="text-neutral-300 bg-neutral-900 p-4 rounded-2xl border border-neutral-800">{L('يتم مراجعة حسابك من الإدارة وسيتفعل قريباً.', 'Management is reviewing your account.', lang)}</p><button onClick={() => { setIsPending(false); navigate('home'); }} className="px-6 py-2.5 bg-amber-500 text-black font-black rounded-xl">{L('الرئيسية', 'Home', lang)}</button></div>;
 return (
