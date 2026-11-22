@@ -1840,21 +1840,33 @@ for (const s of (r?.signals || [])) {
 const pk = s.from_key; if (!pk || pk === myKey) continue;
 if (s.type === 'bye') { dropPeer(pk); continue; }
 if (s.type === 'hello') { if (peersRef.current[pk]) dropPeer(pk); if (myKey > pk) makePeer(pk, true); continue; }
+const sData = typeof s.data === 'string' ? JSON.parse(s.data) : s.data;
 let pc = makePeer(pk, false);
 if (s.type === 'offer') {
-const polite = myKey < pk;
-if (pc.signalingState !== 'stable') { if (!polite) continue; try { await pc.setLocalDescription({ type: 'rollback' }); } catch { dropPeer(pk); pc = makePeer(pk, false); } }
-await pc.setRemoteDescription(new RTCSessionDescription(s.data)); await flushInIce(pk, pc);
-const ans = await pc.createAnswer(); await pc.setLocalDescription(ans); sendSig(pk, 'answer', { type: pc.localDescription.type, sdp: pc.localDescription.sdp });
-} else if (s.type === 'answer' && pc.signalingState === 'have-local-offer') {
-await pc.setRemoteDescription(new RTCSessionDescription(s.data)); await flushInIce(pk, pc);
+setCallDbg('استلمت عرض الاتصال.. جاري الرد');
+await pc.setRemoteDescription(new RTCSessionDescription(sData));
+await flushInIce(pk, pc);
+const ans = await pc.createAnswer();
+await pc.setLocalDescription(ans);
+await sendSig(pk, 'answer', { type: pc.localDescription.type, sdp: pc.localDescription.sdp });
+setCallDbg('تم الرد.. جاري فتح الخط');
+} else if (s.type === 'answer') {
+setCallDbg('تم استلام الموافقة.. جاري التوصيل');
+if (pc.signalingState === 'have-local-offer') {
+await pc.setRemoteDescription(new RTCSessionDescription(sData));
+await flushInIce(pk, pc);
+}
 } else if (s.type === 'ice' || s.type === 'ice_batch') {
-const list = Array.isArray(s.data) ? s.data : [s.data];
-if (pc.remoteDescription?.type) { for (const c of list) await pc.addIceCandidate(new RTCIceCandidate(c)).catch(() => {}); }
-else iceQRef.current[pk] = [...(iceQRef.current[pk] || []), ...list];
+const list = Array.isArray(sData) ? sData : [sData];
+for (const c of list) {
+if (!c) continue;
+const cObj = typeof c === 'string' ? JSON.parse(c) : c;
+if (pc.remoteDescription?.type) await pc.addIceCandidate(new RTCIceCandidate(cObj)).catch(() => {});
+else iceQRef.current[pk] = [...(iceQRef.current[pk] || []), cObj];
 }
 }
-} catch (e) { setCallDbg('خطأ إشارة: ' + (e?.message || '')); } finally { pollingRef.current = false; }
+}
+} catch (e) { setCallDbg('تنبيه: ' + (e?.message || '')); } finally { pollingRef.current = false; }
 };
 poll(); const iv = setInterval(poll, 1200), hb = setInterval(() => syncCall('heartbeat'), 20000);
 return () => { clearInterval(iv); clearInterval(hb); };
