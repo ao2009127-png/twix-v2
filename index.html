@@ -1686,74 +1686,33 @@ const vTrack = stream?.getVideoTracks()?.[0] || null;
 const hasVid = !!(vTrack && vTrack.readyState !== 'ended');
 useEffect(() => {
 const el = vidRef.current;
-if (el && stream) {
-if (el.srcObject !== stream) el.srcObject = stream;
-el.play?.().catch(() => {});
-}
-}, [stream, vTrack?.id, stream?.getTracks().length]);
-const stBadge = connState === 'connected' ? '🟢' : (connState === 'failed' || connState === 'disconnected' ? '🔄' : '⏳');
-return (
-<div className={"relative bg-black rounded-2xl overflow-hidden h-28 border-2 flex items-center justify-center " + (speaking ? 'border-rose-500' : 'border-neutral-800')}>
-<video ref={vidRef} autoPlay playsInline className={"w-full h-full object-cover " + (hasVid ? '' : 'hidden')} />
-{!hasVid && <div className="flex flex-col items-center gap-1"><span className="text-2xl">👤</span><span className="text-[10px] text-neutral-300 font-bold">{connState === 'connected' ? L('صوت فقط', 'Audio', lang) : L('جاري الاتصال...', 'Connecting...', lang)}</span></div>}
-<div className="absolute top-1 left-1 bg-black/75 px-1.5 py-0.5 rounded text-[9px]">{stBadge}</div>
-<div className="absolute bottom-1 right-1 flex items-center gap-1 bg-black/80 px-2 py-0.5 rounded-lg"><span className="text-[10px] text-white">{(name || 'عضو').split(' ')[0]}</span>{speaking && <span className="text-[10px] animate-ping">🎙️</span>}</div>
-</div>
-);
-}
-function SquadCallRoom({ activeCode, callState, onRefresh, myKey, myName, myRole, groupMuted, peerMode = false, peerPhone = '', lang }) {
+function SquadCallRoom({ activeCode, callState, onRefresh, myKey, myName, myRole, groupMuted, lang }) {
 const { showAlert, toast } = useTwixUI();
 const [joined, setJoined] = useState(false), [muted, setMuted] = useState(false), [camOff, setCamOff] = useState(false), [facing, setFacing] = useState('user');
-const [remoteStreams, setRemoteStreams] = useState({}), [connStates, setConnStates] = useState({}), [speakingMap, setSpeakingMap] = useState({}), [callDbg, setCallDbg] = useState('');
-const localVidRef = useRef(null), localStreamRef = useRef(null), peersRef = useRef({}), remoteStreamMapRef = useRef({});
-const iceQRef = useRef({}), iceBufRef = useRef({}), iceTmrRef = useRef({}), retryTmrRef = useRef({}), iceServersRef = useRef(null), hasTurnRef = useRef(false), peerAtRef = useRef({});
-const sigOutQ = useRef(Promise.resolve()), pollingRef = useRef(false), ringRef = useRef(null), monCtxRef = useRef(null);
-const analsRef = useRef({}), wlRef = useRef(null), joinedRef = useRef(false), spkRef = useRef({});
+const [remoteStreams, setRemoteStreams] = useState({}), [speakingMap, setSpeakingMap] = useState({});
+const localVidRef = useRef(null), localStreamRef = useRef(null), peersRef = useRef({}), ringRef = useRef(null), monCtxRef = useRef(null), analsRef = useRef({}), wlRef = useRef(null), joinedRef = useRef(false);
 joinedRef.current = joined;
-const callApi = (action, extra = {}) => twixApi(peerMode ? '/peer' : '/squad', peerMode ? { action, peerPhone, chatId: activeCode, ...extra } : { action, code: activeCode, ...extra });
-const dropPeer = (pk) => {
-clearTimeout(iceTmrRef.current[pk]); clearTimeout(retryTmrRef.current[pk]);
-try { peersRef.current[pk]?.close(); } catch {}
-delete peersRef.current[pk]; delete analsRef.current[pk]; delete iceQRef.current[pk]; delete iceBufRef.current[pk]; delete remoteStreamMapRef.current[pk]; delete peerAtRef.current[pk];
-setRemoteStreams(p => { const n = { ...p }; delete n[pk]; return n; });
-setConnStates(p => { const n = { ...p }; delete n[pk]; return n; });
-};
+const dropPeer = (pk) => { try { peersRef.current[pk]?.close(); } catch {} delete peersRef.current[pk]; delete analsRef.current[pk]; setRemoteStreams(p => { const n = { ...p }; delete n[pk]; return n; }); };
 const cleanupLocal = () => {
 Object.keys(peersRef.current).forEach(dropPeer);
-try { monCtxRef.current?.close(); } catch {} monCtxRef.current = null; analsRef.current = {}; spkRef.current = {};
+try { monCtxRef.current?.close(); } catch {} monCtxRef.current = null; analsRef.current = {};
 try { localStreamRef.current?.getTracks().forEach(t => t.stop()); } catch {}
-localStreamRef.current = null; wlRef.current?.release?.().catch(() => {}); wlRef.current = null; setJoined(false); setSpeakingMap({}); setCallDbg('');
+localStreamRef.current = null; wlRef.current?.release?.().catch(() => {}); wlRef.current = null; setJoined(false); setSpeakingMap({});
 };
-const syncCall = (callAction, mode = 'video') => callApi('call_sync', { callAction, mode }).then(d => { onRefresh?.(d?.call || null); return d; }).catch(() => null);
-const loadIce = async () => {
-if (iceServersRef.current) return iceServersRef.current;
-const d = await twixApi('/turn-credentials', null, { method: 'GET', skipAuth: true }).catch(() => null);
-hasTurnRef.current = !!d?.hasTurn;
-iceServersRef.current = Array.isArray(d?.iceServers) && d.iceServers.length ? d.iceServers : [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
-return iceServersRef.current;
-};
-const sendSig = (toKey, type, data) => { sigOutQ.current = sigOutQ.current.then(() => callApi('call_sig', { toKey, type, data })).catch(e => setCallDbg('خطأ إرسال: ' + (e?.message || 'شبكة'))); return sigOutQ.current; };
-const queueOutIce = (pk, cand) => {
-iceBufRef.current[pk] = [...(iceBufRef.current[pk] || []), cand];
-if (iceTmrRef.current[pk]) return;
-iceTmrRef.current[pk] = setTimeout(() => { iceTmrRef.current[pk] = null; const batch = iceBufRef.current[pk] || []; iceBufRef.current[pk] = []; if (batch.length) sendSig(pk, 'ice_batch', batch); }, 110);
-};
-useEffect(() => {
-const onEx = () => { if (joinedRef.current) { Object.keys(peersRef.current).forEach(pk => sendSig(pk, 'bye', {})); syncCall('leave'); } };
-window.addEventListener('beforeunload', onEx); window.addEventListener('pagehide', onEx);
-return () => { window.removeEventListener('beforeunload', onEx); window.removeEventListener('pagehide', onEx); clearInterval(ringRef.current); if (joinedRef.current) onEx(); cleanupLocal(); };
-}, [activeCode]);
+const syncCall = (action, mode = 'video') => twixApi('/squad', { action: 'call_sync', code: activeCode, callAction: action, mode }).then(() => onRefresh?.()).catch(() => {});
+const getIce = () => twixApi('/turn-credentials', null, { method: 'GET', skipAuth: true }).then(d => d.iceServers || [{ urls: 'stun:stun.l.google.com:19302' }]).catch(() => [{ urls: 'stun:stun.l.google.com:19302' }]);
+const sendSig = (toK, type, data) => twixApi('/squad', { action: 'call_sig', code: activeCode, toKey: toK, type, data }).catch(() => {});
+useEffect(() => { const onEx = () => { if (joinedRef.current) syncCall('leave'); }; window.addEventListener('beforeunload', onEx); window.addEventListener('pagehide', onEx); return () => { window.removeEventListener('beforeunload', onEx); window.removeEventListener('pagehide', onEx); clearInterval(ringRef.current); if (joinedRef.current) syncCall('leave'); cleanupLocal(); }; }, [activeCode]);
 useEffect(() => {
 const parts = callState?.participants || []; clearInterval(ringRef.current);
 if (callState?.active && parts.length && !joinedRef.current && !groupMuted) { playNotificationSound('alarm'); ringRef.current = setInterval(() => playNotificationSound('countdown'), 3500); }
 if ((!callState?.active || !parts.length) && joinedRef.current) { cleanupLocal(); toast(L('انتهت المكالمة.', 'Call ended.', lang)); }
-Object.keys(peersRef.current).forEach(pk => { if (!parts.some(p => p.key === pk) && (Date.now() - (peerAtRef.current[pk] || 0)) > 8000) dropPeer(pk); });
+Object.keys(peersRef.current).forEach(pk => { if (!parts.some(p => p.key === pk)) dropPeer(pk); });
 }, [callState?.active, callState?.participants?.length, groupMuted]);
 const addAudioMeter = (stream, pk) => {
 try {
 if (!stream.getAudioTracks().length) return;
 if (!monCtxRef.current) monCtxRef.current = new (window.AudioContext || window.webkitAudioContext)();
-if (monCtxRef.current.state === 'suspended') monCtxRef.current.resume().catch(() => {});
 const src = monCtxRef.current.createMediaStreamSource(stream), an = monCtxRef.current.createAnalyser(); an.fftSize = 64; src.connect(an); analsRef.current[pk] = an;
 } catch {}
 };
@@ -1761,163 +1720,79 @@ useEffect(() => {
 if (!joined) return;
 const iv = setInterval(() => {
 const nxt = {}; let chg = false;
-for (const [k, an] of Object.entries(analsRef.current)) { const b = new Uint8Array(an.frequencyBinCount); an.getByteFrequencyData(b); const spk = (b.reduce((a, x) => a + x, 0) / b.length) > 18; nxt[k] = spk; if (!!spkRef.current[k] !== spk) chg = true; }
-if (chg) { spkRef.current = nxt; setSpeakingMap(nxt); }
-}, 240);
+for (const [k, an] of Object.entries(analsRef.current)) { const b = new Uint8Array(an.frequencyBinCount); an.getByteFrequencyData(b); const spk = (b.reduce((a, x) => a + x, 0) / b.length) > 18; nxt[k] = spk; if (!!speakingMap[k] !== spk) chg = true; }
+if (chg) setSpeakingMap(nxt);
+}, 220);
 return () => clearInterval(iv);
-}, [joined]);
-const applyCandidate = async (pc, cand) => {
-if (!cand || !cand.candidate) return;
-try { await pc.addIceCandidate(cand); } catch {}
-};
-const flushInIce = async (pk, pc) => {
-const q = iceQRef.current[pk] || []; iceQRef.current[pk] = [];
-for (const c of q) await applyCandidate(pc, c);
-};
-const restartPeerIce = async (pk) => {
-const pc = peersRef.current[pk]; if (!pc || pc.signalingState === 'closed') return;
-try { const off = await pc.createOffer({ iceRestart: true }); await pc.setLocalDescription(off); sendSig(pk, 'offer', { type: pc.localDescription.type, sdp: pc.localDescription.sdp }); } catch {}
-};
-const makePeer = (pk, init) => {
-const existing = peersRef.current[pk];
-let pc;
-try { pc = new RTCPeerConnection({ iceServers: iceServersRef.current || [{ urls: 'stun:stun.l.google.com:19302' }] }); }
-catch { pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }); setCallDbg('⚠️ رابط TURN غير صحيح في الإعدادات'); }
-peersRef.current[pk] = pc; peerAtRef.current[pk] = Date.now(); iceQRef.current[pk] = iceQRef.current[pk] || [];
-setConnStates(p => ({ ...p, [pk]: 'connecting' }));
+}, [joined, speakingMap]);
+const makePeer = async (pk, init) => {
+if (peersRef.current[pk]) return peersRef.current[pk];
+const pc = new RTCPeerConnection({ iceServers: await getIce() }); peersRef.current[pk] = pc;
 localStreamRef.current?.getTracks().forEach(t => pc.addTrack(t, localStreamRef.current));
-const diag = { host: 0, srflx: 0, relay: 0, err: '' };
-pc.onicecandidate = (e) => {
-if (e.candidate) {
-const tp = e.candidate.type || (String(e.candidate.candidate).match(/typ (\w+)/)?.[1] || '');
-if (tp) diag[tp] = (diag[tp] || 0) + 1;
-queueOutIce(pk, e.candidate.toJSON());
-}
-};
-pc.onicecandidateerror = (e) => { if (e.errorCode >= 400) diag.err = e.errorCode + ' (' + (e.url || '').slice(0, 28) + ')'; };
-const waitT = setTimeout(() => {
-if (joinedRef.current && peersRef.current[pk] === pc && !['connected', 'completed'].includes(pc.iceConnectionState)) {
-setCallDbg('ICE:' + pc.iceConnectionState + ' | host:' + diag.host + ' srflx:' + diag.srflx + ' relay:' + diag.relay + (diag.err ? ' | Err:' + diag.err : '') + (!hasTurnRef.current ? ' | بدون TURN' : ''));
-}
-}, 6500);
-pc.oniceconnectionstatechange = () => {
-const st = pc.iceConnectionState;
-if (st === 'connected' || st === 'completed') {
-setConnStates(p => ({ ...p, [pk]: 'connected' }));
-setCallDbg('');
-} else if (st === 'checking') {
-setCallDbg('جاري اختبار مسارات الصوت والفيديو...');
-} else if (st === 'failed') {
-setCallDbg('⚠️ فشل مسار الاتصال، جاري إعادة المحاولة تلقائياً...');
-}
-};
+pc.onicecandidate = (e) => { if (e.candidate) sendSig(pk, 'ice', e.candidate.toJSON()); };
+pc.onconnectionstatechange = () => { if (['failed', 'closed', 'disconnected'].includes(pc.connectionState)) dropPeer(pk); };
 pc.ontrack = (e) => {
-let ms = remoteStreamMapRef.current[pk];
-if (!ms) { ms = new MediaStream(); remoteStreamMapRef.current[pk] = ms; }
-if (!ms.getTracks().some(t => t.id === e.track.id)) { ms.getTracks().filter(t => t.kind === e.track.kind).forEach(o => ms.removeTrack(o)); ms.addTrack(e.track); }
-setRemoteStreams(p => ({ ...p, [pk]: new MediaStream(ms.getTracks()) }));
-if (e.track.kind === 'audio') addAudioMeter(ms, pk);
+const st = e.streams?.[0] || new MediaStream([e.track]);
+setRemoteStreams(p => ({ ...p, [pk]: st }));
+addAudioMeter(st, pk);
 };
-pc.onconnectionstatechange = () => {
-setConnStates(p => ({ ...p, [pk]: pc.connectionState }));
-if (pc.connectionState === 'connected') setCallDbg('');
-clearTimeout(retryTmrRef.current[pk]);
-if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
-retryTmrRef.current[pk] = setTimeout(() => { if (joinedRef.current && peersRef.current[pk] === pc && pc.connectionState !== 'connected' && (myKey > pk || pc.connectionState === 'failed')) restartPeerIce(pk); }, 3500);
-}
-};
-if (init) pc.createOffer().then(off => pc.setLocalDescription(off)).then(() => sendSig(pk, 'offer', { type: pc.localDescription.type, sdp: pc.localDescription.sdp })).catch(e => setCallDbg('خطأ عرض: ' + (e?.message || '')));
-else {
-setTimeout(() => {
-if (joinedRef.current && peersRef.current[pk] === pc && pc.signalingState === 'stable' && !pc.remoteDescription?.type) {
-pc.createOffer().then(off => pc.setLocalDescription(off)).then(() => sendSig(pk, 'offer', { type: pc.localDescription.type, sdp: pc.localDescription.sdp })).catch(() => {});
-}
-}, 3000);
-}
+if (init) { try { const off = await pc.createOffer(); await pc.setLocalDescription(off); sendSig(pk, 'offer', off); } catch {} }
 return pc;
 };
 useEffect(() => {
 if (!joined || !activeCode) return;
 (callState?.participants || []).filter(p => p.key !== myKey).forEach(p => { if (!peersRef.current[p.key] && myKey > p.key) makePeer(p.key, true); });
 const poll = async () => {
-if (pollingRef.current || !joinedRef.current) return;
-pollingRef.current = true;
 try {
-const r = await callApi('call_sig', { sigAction: 'poll' });
+const r = await twixApi('/squad', { action: 'call_sig', code: activeCode, sigAction: 'poll' });
 for (const s of (r?.signals || [])) {
-const pk = s.from_key; if (!pk || pk === myKey) continue;
-if (s.type === 'bye') { dropPeer(pk); continue; }
-if (s.type === 'hello') { if (peersRef.current[pk]) dropPeer(pk); if (myKey > pk) makePeer(pk, true); continue; }
+const pc = await makePeer(s.from_key, false);
 const sData = typeof s.data === 'string' ? JSON.parse(s.data) : s.data;
-let pc = makePeer(pk, false);
-if (s.type === 'offer') {
-setCallDbg('استلمت عرض الاتصال.. جاري الرد');
-await pc.setRemoteDescription(new RTCSessionDescription(sData));
-await flushInIce(pk, pc);
-const ans = await pc.createAnswer();
-await pc.setLocalDescription(ans);
-await sendSig(pk, 'answer', { type: pc.localDescription.type, sdp: pc.localDescription.sdp });
-setCallDbg('تم الرد.. جاري فتح الخط');
-} else if (s.type === 'answer') {
-setCallDbg('تم استلام الموافقة.. جاري التوصيل');
-if (pc.signalingState === 'have-local-offer') {
-await pc.setRemoteDescription(new RTCSessionDescription(sData));
-await flushInIce(pk, pc);
+if (s.type === 'offer') { await pc.setRemoteDescription(new RTCSessionDescription(sData)); const ans = await pc.createAnswer(); await pc.setLocalDescription(ans); sendSig(s.from_key, 'answer', ans); }
+else if (s.type === 'answer' && !pc.currentRemoteDescription) await pc.setRemoteDescription(new RTCSessionDescription(sData));
+else if (s.type === 'ice') await pc.addIceCandidate(new RTCIceCandidate(sData)).catch(() => {});
 }
-} else if (s.type === 'ice' || s.type === 'ice_batch') {
-const list = Array.isArray(sData) ? sData : [sData];
-for (const c of list) {
-if (!c) continue;
-const cObj = typeof c === 'string' ? JSON.parse(c) : c;
-if (pc.remoteDescription?.type) {
-await applyCandidate(pc, cObj);
-} else {
-iceQRef.current[pk] = [...(iceQRef.current[pk] || []), cObj];
-}
-}
-}
-}
-} catch (e) { setCallDbg('تنبيه: ' + (e?.message || '')); } finally { pollingRef.current = false; }
+} catch {}
 };
-poll(); const iv = setInterval(poll, 1200), hb = setInterval(() => syncCall('heartbeat'), 20000);
-return () => { clearInterval(iv); clearInterval(hb); };
+poll(); const iv = setInterval(poll, 1500); return () => clearInterval(iv);
 }, [joined, activeCode, callState?.participants?.length]);
 const launchMedia = async (mode) => {
-if (joinedRef.current) return;
-if (!navigator.mediaDevices?.getUserMedia) return showAlert(L('افتح الموقع برابط HTTPS للسماح بالمايك والكاميرا.', 'Use HTTPS.', lang));
+if (disabled || rec) return;
+if (!navigator.mediaDevices?.getUserMedia) return showAlert(L('المتصفح لا يدعم الكاميرا أو المايك.', 'Media unsupported.', lang));
 try {
-const [stream] = await Promise.all([navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: mode === 'video' ? { facingMode: facing } : false }), loadIce()]);
-localStreamRef.current = stream; setCamOff(mode !== 'video'); setMuted(false); setCallDbg('');
-const res = await syncCall('join', mode);
-setJoined(true); reqWakeLock().then(w => wlRef.current = w);
+const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: mode === 'video' ? { facingMode: facing } : false });
+localStreamRef.current = stream; setCamOff(mode !== 'video'); setMuted(false); setJoined(true); reqWakeLock().then(w => wlRef.current = w);
 setTimeout(() => { if (localVidRef.current) { localVidRef.current.srcObject = stream; localVidRef.current.play?.().catch(() => {}); } }, 80);
-addAudioMeter(stream, myKey);
-const curP = (res?.call?.participants || callState?.participants || []).filter(p => p.key !== myKey);
-curP.forEach(p => { sendSig(p.key, 'hello', { at: Date.now() }); if (myKey > p.key && !peersRef.current[p.key]) makePeer(p.key, true); });
+addAudioMeter(stream, myKey); await syncCall('join', mode);
 } catch { showAlert(L('🔒 اسمح بصلاحية الميكروفون/الكاميرا من إعدادات المتصفح.', 'Allow Mic/Cam permission.', lang)); }
 };
 const flipCam = async () => {
 const nxt = facing === 'user' ? 'environment' : 'user'; setFacing(nxt);
 try { const ns = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: nxt } } }), nt = ns.getVideoTracks()[0], old = localStreamRef.current?.getVideoTracks()?.[0]; if (old && nt) { localStreamRef.current.removeTrack(old); old.stop(); localStreamRef.current.addTrack(nt); Object.values(peersRef.current).forEach(pc => pc.getSenders().find(s => s.track?.kind === 'video')?.replaceTrack(nt)); if (localVidRef.current) localVidRef.current.srcObject = localStreamRef.current; } } catch {}
 };
-const leaveCall = () => { Object.keys(peersRef.current).forEach(pk => sendSig(pk, 'bye', {})); syncCall('leave'); cleanupLocal(); };
 const callParts = callState?.participants || [];
 return (
 <div className="space-y-2 text-xs">
-{!joined && <div className="flex gap-1.5"><button type="button" onClick={() => launchMedia('audio')} className="px-3 py-1.5 bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-black rounded-xl">📞 {L('مكالمة صوت', 'Voice', lang)}</button><button type="button" onClick={() => launchMedia('video')} className="px-3 py-1.5 bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 font-black rounded-xl">📹 {peerMode ? L('فيديو', 'Video', lang) : L('فيديو شلة', 'Video', lang)}</button></div>}
+{!joined && <div className="flex gap-1.5"><button type="button" onClick={() => launchMedia('audio')} className="px-3 py-1.5 bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-black rounded-xl">📞 {L('مكالمة صوت', 'Voice', lang)}</button><button type="button" onClick={() => launchMedia('video')} className="px-3 py-1.5 bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 font-black rounded-xl">📹 {L('فيديو شلة', 'Video', lang)}</button></div>}
 {callState?.active && callParts.length > 0 && !joined && <div className="p-3 bg-emerald-500/20 border-2 border-emerald-500 rounded-2xl flex justify-between items-center animate-pulse"><div><strong className="text-emerald-200 block">🔔 {L('مكالمة جارية الآن!', 'Active Call!', lang)}</strong><span className="text-[10px] text-white">{callState.starter_name || 'صاحبك'} ({callParts.length})</span></div><button onClick={() => launchMedia(callState.mode || 'video')} className="px-4 py-2 bg-emerald-500 text-black font-black rounded-xl">{L('انضمام 📞', 'Join', lang)}</button></div>}
 {joined && <div className="p-3 bg-neutral-950 border-2 border-emerald-500/60 rounded-3xl space-y-2">
-{callDbg && <div className="text-[10px] text-center text-amber-300 font-mono bg-black/60 p-1.5 rounded-xl border border-amber-500/30">{callDbg}</div>}
 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
 <div className={"relative bg-black rounded-2xl overflow-hidden h-28 border-2 " + (speakingMap[myKey] ? 'border-rose-500' : 'border-amber-500/40')}><video ref={localVidRef} autoPlay playsInline muted className="w-full h-full object-cover" /><div className="absolute bottom-1 right-1 flex items-center gap-1 bg-black/80 px-2 py-0.5 rounded-lg"><span className="text-[10px] text-amber-300">{myName.split(' ')[0]}</span>{speakingMap[myKey] && <span className="text-[10px] animate-ping">🎙️</span>}</div></div>
-{callParts.filter(p => p.key !== myKey).map(p => <RemoteCallTile key={p.key} stream={remoteStreams[p.key]} name={p.name} speaking={speakingMap[p.key]} connState={connStates[p.key] || 'connecting'} lang={lang} />)}
-{Object.entries(remoteStreams).filter(([pk]) => !callParts.some(p => p.key === pk)).map(([pk, st]) => <RemoteCallTile key={pk} stream={st} name={pk} speaking={speakingMap[pk]} connState={connStates[pk] || 'connected'} lang={lang} />)}
+{callParts.filter(p => p.key !== myKey).map(p => {
+const st = remoteStreams[p.key];
+return (
+<div key={p.key} className={"relative bg-black rounded-2xl overflow-hidden h-28 border-2 " + (speakingMap[p.key] ? 'border-rose-500' : 'border-neutral-800')}>
+<video autoPlay playsInline ref={el => { if (el && el.srcObject !== st) { el.srcObject = st; el.play?.().catch(() => {}); } }} className="w-full h-full object-cover" />
+<div className="absolute bottom-1 right-1 flex items-center gap-1 bg-black/80 px-2 py-0.5 rounded-lg"><span className="text-[10px] text-white">{p.name.split(' ')[0]}</span>{speakingMap[p.key] && <span className="text-[10px] animate-ping">🎙️</span>}</div>
+</div>
+);
+})}
 </div>
 <div className="flex flex-wrap justify-center gap-1.5 pt-1">
 <button onClick={() => { localStreamRef.current?.getAudioTracks().forEach(t => t.enabled = muted); setMuted(!muted); }} className={"px-3 py-1.5 rounded-xl font-bold " + (muted ? 'bg-rose-600 text-white' : 'bg-neutral-800 text-white')}>{muted ? '🔇' : '🎙️'}</button>
-{localStreamRef.current?.getVideoTracks().length > 0 && <><button onClick={() => { localStreamRef.current?.getVideoTracks().forEach(t => t.enabled = camOff); setCamOff(!camOff); }} className={"px-3 py-1.5 rounded-xl font-bold " + (camOff ? 'bg-rose-600 text-white' : 'bg-neutral-800 text-white')}>📷</button><button onClick={flipCam} className="px-3 py-1.5 rounded-xl font-bold bg-neutral-800 text-cyan-300">🔄</button></>}
-<button onClick={leaveCall} className="px-3.5 py-1.5 bg-rose-600 text-white font-black rounded-xl">{L('خروج', 'Leave', lang)}</button>
-{!peerMode && (myRole === 'owner' || myRole === 'admin') && <button onClick={() => { Object.keys(peersRef.current).forEach(pk => sendSig(pk, 'bye', {})); syncCall('end_all'); cleanupLocal(); }} className="px-3 py-1.5 bg-rose-900 text-rose-200 font-black rounded-xl">{L('إنهاء للكل', 'End All', lang)}</button>}
+{!camOff && <><button onClick={() => { localStreamRef.current?.getVideoTracks().forEach(t => t.enabled = camOff); setCamOff(!camOff); }} className="px-3 py-1.5 rounded-xl font-bold bg-neutral-800 text-white">📷</button><button onClick={flipCam} className="px-3 py-1.5 rounded-xl font-bold bg-neutral-800 text-cyan-300">🔄</button></>}
+<button onClick={() => { syncCall('leave'); cleanupLocal(); }} className="px-3.5 py-1.5 bg-rose-600 text-white font-black rounded-xl">{L('خروج', 'Leave', lang)}</button>
+{(myRole === 'owner' || myRole === 'admin') && <button onClick={() => { syncCall('end_all'); cleanupLocal(); }} className="px-3 py-1.5 bg-rose-900 text-rose-200 font-black rounded-xl">{L('إنهاء للكل', 'End All', lang)}</button>}
 </div>
 </div>}
 </div>
