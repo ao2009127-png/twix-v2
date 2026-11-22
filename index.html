@@ -618,8 +618,8 @@ const startRec = async () => {
 if (disabled || rec) return;
 if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return window.__twixAlert?.(L('المتصفح لا يدعم التسجيل — افتح الموقع من Chrome أو Safari بالرابط الرسمي.', 'Recording unsupported here.', lang));
 try {
-const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: true } }); streamRef.current = stream;
-const mime = ['audio/mp4', 'audio/aac', 'audio/webm', 'audio/webm;codecs=opus', 'audio/ogg'].find(m => MediaRecorder.isTypeSupported?.(m)) || '';
+const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); streamRef.current = stream;
+const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg', 'audio/mp4', 'audio/aac'].find(m => MediaRecorder.isTypeSupported?.(m)) || '';
 let mr; try { mr = mime ? new MediaRecorder(stream, { mimeType: mime, audioBitsPerSecond: 64000 }) : new MediaRecorder(stream, { audioBitsPerSecond: 64000 }); } catch { mr = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream); }
 const chunks = [];
 cancelRef.current = false; secRef.current = 0; setSecs(0);
