@@ -1784,8 +1784,20 @@ catch { pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.co
 peersRef.current[pk] = pc; peerAtRef.current[pk] = Date.now(); iceQRef.current[pk] = iceQRef.current[pk] || [];
 setConnStates(p => ({ ...p, [pk]: 'connecting' }));
 localStreamRef.current?.getTracks().forEach(t => pc.addTrack(t, localStreamRef.current));
-pc.onicecandidate = (e) => { if (e.candidate) queueOutIce(pk, e.candidate.toJSON()); };
-const waitT = setTimeout(() => { if (joinedRef.current && peersRef.current[pk] === pc && !['connected', 'completed'].includes(pc.iceConnectionState)) setCallDbg(!hasTurnRef.current ? '⚠️ داتا/وايفاي يحتاج سيرفر TURN — أضفه في لوحة الإدارة ← التحكم الشامل' : '⚠️ جاري المحاولة عبر TURN — لو مطوّل تأكد من بيانات TURN أو استخدم Metered بورت 443'); }, 6500);
+const diag = { host: 0, srflx: 0, relay: 0, err: '' };
+pc.onicecandidate = (e) => {
+if (e.candidate) {
+const tp = e.candidate.type || (String(e.candidate.candidate).match(/typ (\w+)/)?.[1] || '');
+if (tp) diag[tp] = (diag[tp] || 0) + 1;
+queueOutIce(pk, e.candidate.toJSON());
+}
+};
+pc.onicecandidateerror = (e) => { if (e.errorCode >= 400) diag.err = e.errorCode + ' (' + (e.url || '').slice(0, 28) + ')'; };
+const waitT = setTimeout(() => {
+if (joinedRef.current && peersRef.current[pk] === pc && !['connected', 'completed'].includes(pc.iceConnectionState)) {
+setCallDbg('ICE:' + pc.iceConnectionState + ' | host:' + diag.host + ' srflx:' + diag.srflx + ' relay:' + diag.relay + (diag.err ? ' | Err:' + diag.err : '') + (!hasTurnRef.current ? ' | بدون TURN' : ''));
+}
+}, 6500);
 pc.oniceconnectionstatechange = () => {
 const st = pc.iceConnectionState;
 if (st === 'connected' || st === 'completed') { clearTimeout(waitT); setConnStates(p => ({ ...p, [pk]: 'connected' })); setCallDbg(''); }
