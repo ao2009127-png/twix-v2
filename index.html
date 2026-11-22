@@ -1681,17 +1681,15 @@ return (
 );
   }
 function RemoteCallTile({ stream, name, speaking, connState, lang }) {
-const vidRef = useRef(null), [vidMuted, setVidMuted] = useState(true);
+const vidRef = useRef(null);
 const vTrack = stream?.getVideoTracks()?.[0] || null;
-const hasVid = !!(vTrack && vTrack.readyState === 'live' && !vidMuted);
+const hasVid = !!(vTrack && vTrack.readyState !== 'ended');
 useEffect(() => {
 const el = vidRef.current;
-if (el && stream) { if (el.srcObject !== stream) el.srcObject = stream; el.play?.().catch(() => {}); }
-if (!vTrack) { setVidMuted(true); return; }
-setVidMuted(!!vTrack.muted);
-const onU = () => setVidMuted(false), onM = () => setVidMuted(true);
-vTrack.addEventListener('unmute', onU); vTrack.addEventListener('mute', onM); vTrack.addEventListener('ended', onM);
-return () => { vTrack.removeEventListener('unmute', onU); vTrack.removeEventListener('mute', onM); vTrack.removeEventListener('ended', onM); };
+if (el && stream) {
+if (el.srcObject !== stream) el.srcObject = stream;
+el.play?.().catch(() => {});
+}
 }, [stream, vTrack?.id, stream?.getTracks().length]);
 const stBadge = connState === 'connected' ? '🟢' : (connState === 'failed' || connState === 'disconnected' ? '🔄' : '⏳');
 return (
