@@ -1616,12 +1616,20 @@ const loadStories = async () => { try { const d = await twixApi('/squad', { acti
 useEffect(() => { loadStories(); const iv = setInterval(() => { if (!document.hidden) loadStories(); }, 10000); return () => clearInterval(iv); }, [activeCode, hideSeen]);
 const grouped = Object.values(stories.reduce((acc, s) => { const k = s.author_key; if (!acc[k]) acc[k] = { key: k, name: s.author_name, avatar: s.author_avatar, list: [] }; acc[k].list.push(s); return acc; }, {}));
 const curList = viewGrp ? (grouped.find(g => g.key === viewGrp)?.list || []) : [], activeV = curList[sIdx] || null;
-const markLocalSeen = (st) => { const arr = safeJSONParse(seenKey, []); if (!arr.includes(st.id)) safeSetStorage(seenKey, [...arr.slice(-150), st.id]); if (!hideSeen && !st.is_mine) twixApi('/squad', { action: 'story_view', id: st.id, code: activeCode, hideSeen }).catch(() => {}); };
+const markLocalSeen = (st) => {
+const arr = safeJSONParse(seenKey, []);
+if (!arr.includes(st.id)) safeSetStorage(seenKey, [...arr.slice(-150), st.id]);
+if (!hideSeen && !st.is_mine) twixApi('/squad', { action: 'story_view', id: st.id, code: activeCode, hideSeen }).catch(() => {});
+};
 useEffect(() => {
 if (!activeV) return; markLocalSeen(activeV); setProg(0); if (activeV.video_path || activeV.audio_path) return;
-const iv = setInterval(() => { if (paused) return; setProg(p => { if (p >= 100) { if (sIdx + 1 < curList.length) { setSIdx(sIdx + 1); return 0; } setViewGrp(null); return 0; } return p + 2; }); }, 100);
+const iv = setInterval(() => { if (!paused) setProg(p => Math.min(100, p + 2)); }, 100);
 return () => clearInterval(iv);
 }, [activeV?.id, paused]);
+useEffect(() => {
+if (!activeV || prog < 100) return;
+if (sIdx + 1 < curList.length) { setSIdx(sIdx + 1); setProg(0); } else { setViewGrp(null); setProg(0); }
+}, [prog, activeV?.id]);
 const postStory = async ({ audioPath = null, durationSec = 0 } = {}) => {
 if (busy || (!stText.trim() && !stMedia && !audioPath)) return; setBusy(true);
 try {
