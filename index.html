@@ -1802,8 +1802,14 @@ setCallDbg('ICE:' + pc.iceConnectionState + ' | host:' + diag.host + ' srflx:' +
 }, 6500);
 pc.oniceconnectionstatechange = () => {
 const st = pc.iceConnectionState;
-if (st === 'connected' || st === 'completed') { clearTimeout(waitT); setConnStates(p => ({ ...p, [pk]: 'connected' })); setCallDbg(''); }
-else if (st === 'failed') { clearTimeout(waitT); setCallDbg(!hasTurnRef.current ? '⚠️ الشبكة تمنع الاتصال المباشر — أضف TURN في الإعدادات' : '⚠️ فشل ربط TURN — تأكد من البيانات أو استخدم Metered بورت 443'); }
+if (st === 'connected' || st === 'completed') {
+setConnStates(p => ({ ...p, [pk]: 'connected' }));
+setCallDbg('');
+} else if (st === 'checking') {
+setCallDbg('جاري اختبار مسارات الصوت والفيديو...');
+} else if (st === 'failed') {
+setCallDbg('⚠️ فشل مسار الاتصال، جاري إعادة المحاولة تلقائياً...');
+}
 };
 pc.ontrack = (e) => {
 let ms = remoteStreamMapRef.current[pk];
