@@ -2053,39 +2053,59 @@ return (
 }
 function PeerChatPanel({ currentCustomer, custSettings, preselect, lang }) {
 const { showAlert, showConfirm, showPrompt, toast } = useTwixUI();
-const [chats, setChats] = useState([]), [blocked, setBlocked] = useState([]), [selPeer, setSelPeer] = useState(preselect || null), [chatMeta, setChatMeta] = useState(null), [msgs, setMsgs] = useState([]);
-const [lookupQ, setLookupQ] = useState(''), [text, setText] = useState(''), [media, setMedia] = useState(null), [replyTo, setReplyTo] = useState(null), [editTarget, setEditTarget] = useState(null), [secMode, setSecMode] = useState(0), [voOpen, setVoOpen] = useState(null), [busy, setBusy] = useState(false);
-const myPh = currentCustomer.phone, hideSeen = !!custSettings.hideSeen, typRef = useRef(0), boxRef = useRef(null), lastIdRef = useRef(''), msgRefs = useRef({});
+const [chats, setChats] = useState([]), [blocked, setBlocked] = useState([]), [peerMeta, setPeerMeta] = useState({}), [selPeer, setSelPeer] = useState(preselect || null);
+const [chatMeta, setChatMeta] = useState(null), [peerInfo, setPeerInfo] = useState(null), [peerCallState, setPeerCallState] = useState(null), [msgs, setMsgs] = useState([]), [hasMore, setHasMore] = useState(false);
+const [lookupQ, setLookupQ] = useState(''), [searchQ, setSearchQ] = useState(''), [showMedia, setShowMedia] = useState(false), [text, setText] = useState(''), [media, setMedia] = useState(null);
+const [replyTo, setReplyTo] = useState(null), [editTarget, setEditTarget] = useState(null), [secMode, setSecMode] = useState(0), [voOpen, setVoOpen] = useState(null), [busy, setBusy] = useState(false);
+const myPh = currentCustomer.phone, hideSeen = !!custSettings.hideSeen, typRef = useRef(0), boxRef = useRef(null), lastIdRef = useRef(''), loadedPeerRef = useRef(''), msgRefs = useRef({});
 useEffect(() => { if (preselect?.phone) setSelPeer(preselect); }, [preselect?.phone]);
 useEffect(() => {
-  const tail = msgs[msgs.length - 1];
-  if (tail && tail.id !== lastIdRef.current) {
-    const el = boxRef.current, nearBot = !el || (el.scrollHeight - el.scrollTop - el.clientHeight) < 120;
-    if (!lastIdRef.current || nearBot) setTimeout(() => el && (el.scrollTop = el.scrollHeight), 40);
-    lastIdRef.current = tail.id;
-  }
+const tail = msgs[msgs.length - 1];
+if (tail && tail.id !== lastIdRef.current) {
+const el = boxRef.current, nearBot = !el || (el.scrollHeight - el.scrollTop - el.clientHeight) < 120;
+if (!lastIdRef.current || nearBot) setTimeout(() => el && (el.scrollTop = el.scrollHeight), 40);
+lastIdRef.current = tail.id;
+}
 }, [msgs.length, selPeer?.phone]);
-const loadList = () => twixApi('/peer', { action: 'list' }).then(d => { setChats(d.chats || []); setBlocked(d.blocked || []); }).catch(() => {});
-const loadMsgs = () => { if (!selPeer?.phone) return; twixApi('/peer', { action: 'msgs', peerPhone: selPeer.phone, hideSeen }).then(d => { setChatMeta(d.chat || null); setMsgs(d.msgs || []); }).catch(() => {}); };
-useEffect(() => { lastIdRef.current = ''; loadList(); loadMsgs(); const iv = setInterval(() => { if (!document.hidden) { loadList(); loadMsgs(); } }, 4500); return () => clearInterval(iv); }, [selPeer?.phone, hideSeen]);
+const loadList = () => twixApi('/peer', { action: 'list' }).then(d => { setChats(d.chats || []); setBlocked(d.blocked || []); if (d.peerMeta) setPeerMeta(d.peerMeta); }).catch(() => {});
+const loadMsgs = () => {
+if (!selPeer?.phone) return;
+const pPh = selPeer.phone;
+twixApi('/peer', { action: 'msgs', peerPhone: pPh, hideSeen, limit: 40 }).then(d => {
+if (loadedPeerRef.current !== pPh) return;
+setChatMeta(d.chat || null); setPeerInfo(d.peerInfo || null); setPeerCallState(d.call || null);
+if (d.peerInfo?.name && d.peerInfo.name !== selPeer.name) setSelPeer(p => p?.phone === pPh ? { ...p, name: d.peerInfo.name } : p);
+const ms = d.msgs || [];
+setMsgs(prev => { if (!prev.length) { setHasMore(ms.length >= 40); return ms; } const fNew = Number(ms[0]?.created_at_ms || Infinity); const old = prev.filter(x => Number(x.created_at_ms || 0) < fNew); const ids = new Set(ms.map(x => x.id)); return [...old.filter(x => !ids.has(x.id)), ...ms]; });
+}).catch(() => {});
+};
+const loadOlder = async () => {
+if (!msgs.length || !selPeer?.phone) return;
+const d = await twixApi('/peer', { action: 'msgs', peerPhone: selPeer.phone, beforeMs: msgs[0].created_at_ms, hideSeen, limit: 40 }).catch(() => null);
+const old = d?.msgs || []; setHasMore(old.length >= 40);
+setMsgs(p => { const ids = new Set(p.map(x => x.id)); return [...old.filter(x => !ids.has(x.id)), ...p]; });
+};
+useEffect(() => { loadedPeerRef.current = selPeer?.phone || ''; lastIdRef.current = ''; setMsgs([]); setChatMeta(null); setPeerInfo(null); setPeerCallState(null); setHasMore(false); setShowMedia(false); setSearchQ(''); loadList(); loadMsgs(); const iv = setInterval(() => { if (!document.hidden) { loadList(); loadMsgs(); } }, 4500); return () => clearInterval(iv); }, [selPeer?.phone, hideSeen]);
 const findPeer = async (e) => {
-  e.preventDefault(); if (!lookupQ.trim()) return;
-  try {
-    const d = await twixApi('/peer', { action: 'lookup', query: normalizeDigits(lookupQ).trim() });
-    if (d?.user) { setSelPeer({ phone: d.user.phone, name: d.user.name }); setLookupQ(''); }
-    else showAlert(L('العضو غير موجود أو غير مفعّل.', 'Member not found.', lang));
-  } catch (er) { showAlert(er?.message || L('غير موجود', 'Not found', lang)); }
+e.preventDefault(); if (!lookupQ.trim()) return;
+try {
+const d = await twixApi('/peer', { action: 'lookup', query: normalizeDigits(lookupQ).trim() });
+if (d?.user?.phone === myPh) return showAlert(L('ده رقم حسابك الحالي!', 'That is your own account!', lang));
+if (d?.user) { setSelPeer({ phone: d.user.phone, name: d.user.name }); setLookupQ(''); }
+else showAlert(L('العضو غير موجود أو غير مفعّل.', 'Member not found.', lang));
+} catch (er) { showAlert(er?.message || L('غير موجود', 'Not found', lang)); }
 };
 const sendMsg = async ({ audioPath = null, durationSec = 0 } = {}) => {
-const clean = text.trim(); if ((!clean && !media && !audioPath) || !selPeer?.phone || busy) return; setBusy(true); const curM = media; setMedia(null); setText('');
+const clean = text.trim(); if ((!clean && !media && !audioPath) || !selPeer?.phone || busy) return; setBusy(true);
 try {
-if (editTarget) { await twixApi('/peer', { action: 'edit', id: editTarget.id, text: clean }); setEditTarget(null); }
-else await twixApi('/peer', { action: 'send', peerPhone: selPeer.phone, text: clean, imagePath: curM?.kind !== 'video' ? curM?.path : null, videoPath: curM?.kind === 'video' ? curM?.path : null, audioPath, durationSec, viewOnce: secMode === 1, timerSec: secMode > 1 ? secMode : 0, replyTo: replyTo ? { id: replyTo.id, senderName: replyTo.sender_name, snippet: (replyTo.text || '📎').slice(0, 40) } : null });
-setReplyTo(null); setSecMode(0); loadMsgs(); loadList();
+if (editTarget) { await twixApi('/peer', { action: 'edit', id: editTarget.id, text: clean }); setEditTarget(null); setText(''); }
+else { const rSnip = replyTo ? ((replyTo.view_once || replyTo.timer_sec > 0) ? '🔒 رسالة سرية' : (replyTo.text || '📎').slice(0, 40)) : null; await twixApi('/peer', { action: 'send', peerPhone: selPeer.phone, text: clean, imagePath: media?.kind !== 'video' ? media?.path : null, videoPath: media?.kind === 'video' ? media?.path : null, audioPath, durationSec, viewOnce: secMode === 1, timerSec: secMode > 1 ? secMode : 0, replyTo: replyTo ? { id: replyTo.id, senderName: replyTo.sender_name, snippet: rSnip } : null }); setMedia(null); setText(''); setReplyTo(null); setSecMode(0); }
+playNotificationSound('click'); loadMsgs(); loadList();
 } catch (er) { showAlert(er?.message || 'Error'); } finally { setBusy(false); }
 };
 const cid = selPeer ? [myPh, selPeer.phone].sort().join('__') : '', isBlk = selPeer && blocked.includes(selPeer.phone), isP1 = chatMeta?.p1 === myPh;
-const otherTyp = chatMeta && (Date.now() - Number(isP1 ? chatMeta.typing_p2_at : chatMeta.typing_p1_at || 0)) < 4500;
+const otherTyp = (chatMeta && (Date.now() - Number(isP1 ? chatMeta.typing_p2_at : chatMeta.typing_p1_at || 0)) < 4500) || (Date.now() - Number(peerInfo?.lastTypingAt || 0)) < 4500;
+const shown = msgs.filter(m => !searchQ.trim() || (m.text || '').toLowerCase().includes(searchQ.toLowerCase()));
 return (
 <div className="bg-neutral-900 border border-neutral-800 rounded-3xl p-4 space-y-3 text-xs">
 <form onSubmit={findPeer} className="flex gap-1.5"><input value={lookupQ} onChange={e => setLookupQ(e.target.value)} placeholder="ابحث بالموبايل أو الكود العام (TX-...)..." className="flex-1 bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-white" /><button className="px-3 bg-cyan-500 text-black font-black rounded-xl">🔍 بحث</button></form>
