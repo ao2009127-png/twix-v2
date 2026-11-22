@@ -1864,7 +1864,7 @@ for (const c of list) {
 if (!c) continue;
 const cObj = typeof c === 'string' ? JSON.parse(c) : c;
 if (pc.remoteDescription?.type) {
-await pc.addIceCandidate(cObj).catch(() => {});
+await applyCandidate(pc, cObj);
 } else {
 iceQRef.current[pk] = [...(iceQRef.current[pk] || []), cObj];
 }
