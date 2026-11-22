@@ -1859,8 +1859,11 @@ const list = Array.isArray(sData) ? sData : [sData];
 for (const c of list) {
 if (!c) continue;
 const cObj = typeof c === 'string' ? JSON.parse(c) : c;
-if (pc.remoteDescription?.type) await pc.addIceCandidate(new RTCIceCandidate(cObj)).catch(() => {});
-else iceQRef.current[pk] = [...(iceQRef.current[pk] || []), cObj];
+if (pc.remoteDescription?.type) {
+await pc.addIceCandidate(cObj).catch(() => {});
+} else {
+iceQRef.current[pk] = [...(iceQRef.current[pk] || []), cObj];
+}
 }
 }
 }
