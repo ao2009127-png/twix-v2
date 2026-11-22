@@ -1819,6 +1819,13 @@ retryTmrRef.current[pk] = setTimeout(() => { if (joinedRef.current && peersRef.c
 }
 };
 if (init) pc.createOffer().then(off => pc.setLocalDescription(off)).then(() => sendSig(pk, 'offer', { type: pc.localDescription.type, sdp: pc.localDescription.sdp })).catch(e => setCallDbg('خطأ عرض: ' + (e?.message || '')));
+else {
+setTimeout(() => {
+if (joinedRef.current && peersRef.current[pk] === pc && pc.signalingState === 'stable' && !pc.remoteDescription?.type) {
+pc.createOffer().then(off => pc.setLocalDescription(off)).then(() => sendSig(pk, 'offer', { type: pc.localDescription.type, sdp: pc.localDescription.sdp })).catch(() => {});
+}
+}, 3000);
+}
 return pc;
 };
 useEffect(() => {
