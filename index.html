@@ -1651,15 +1651,15 @@ return (
 </div>
 );
 }
-function SquadMembersModal({ activeCode, squadData, myKey, myRole, onRefresh, onClose, onLeaveSquad, onDeleteSquad, lang }) {
+function SquadMembersModal({ activeCode, squadData, myKey, myRole, onRefresh, onOpenPeer = null, onClose, onLeaveSquad, onDeleteSquad, lang }) {
 const { showAlert, showConfirm, showDoubleConfirm, toast } = useTwixUI();
 const [addPh, setAddPh] = useState(''), [gName, setGName] = useState(squadData.squad_name || activeCode), [newPin, setNewPin] = useState(squadData.pin || ''), [muteDur, setMuteDur] = useState(60), [busy, setBusy] = useState(false);
 const members = (squadData.members || []).map((m, i) => typeof m === 'string' ? { key: m, name: m, role: i === 0 ? 'owner' : 'member' } : m);
 const isOwner = myRole === 'owner', isAdmin = isOwner || myRole === 'admin', canEditInfo = isOwner || (isAdmin && !squadData.admin_only_info);
 const mutedKeys = squadData.muted_keys || [], mutedUntil = squadData.muted_until || {}, pendReqs = squadData.pending_requests || [], onlineMap = squadData.online_map || {}, sqPhoto = squadData.squad_photo || '';
 const inviteUrl = window.location.origin + window.location.pathname + "?squad=" + activeCode + (squadData.invite_token ? ("&invite=" + squadData.invite_token) : '');
-const saveSettings = async (patch) => { await twixApi('/squad', { action: 'settings', code: activeCode, patch }); onRefresh(); };
-const memOp = async (pl) => { const r = await twixApi('/squad', { action: 'member_op', code: activeCode, ...pl }); onRefresh(); return r; };
+const saveSettings = async (patch) => { try { await twixApi('/squad', { action: 'settings', code: activeCode, patch }); onRefresh(); } catch (er) { showAlert(er?.message || 'Error'); } };
+const memOp = async (pl) => { try { const r = await twixApi('/squad', { action: 'member_op', code: activeCode, ...pl }); onRefresh(); return r; } catch (er) { showAlert(er?.message || 'Error'); } };
 const addMember = async (e) => {
 e.preventDefault(); const ph = normalizeDigits(addPh).trim(); if (!validateEgyptianPhone(ph)) return showAlert(L('أدخل رقم هاتف مصري صحيح!', 'Invalid phone!', lang));
 setBusy(true); try { await memOp({ op: 'add', targetKey: ph }); setAddPh(''); toast(L('تمت الإضافة!', 'Added!', lang)); } catch (er) { showAlert(er?.message || 'Error'); } finally { setBusy(false); }
