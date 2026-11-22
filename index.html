@@ -1706,20 +1706,44 @@ return (
 function SquadCallRoom({ activeCode, callState, onRefresh, myKey, myName, myRole, groupMuted, peerMode = false, peerPhone = '', lang }) {
 const { showAlert, toast } = useTwixUI();
 const [joined, setJoined] = useState(false), [muted, setMuted] = useState(false), [camOff, setCamOff] = useState(false), [facing, setFacing] = useState('user');
-const [remoteStreams, setRemoteStreams] = useState({}), [speakingMap, setSpeakingMap] = useState({});
-const localVidRef = useRef(null), localStreamRef = useRef(null), peersRef = useRef({}), ringRef = useRef(null), monCtxRef = useRef(null), analsRef = useRef({}), wlRef = useRef(null), joinedRef = useRef(false);
+const [remoteStreams, setRemoteStreams] = useState({}), [connStates, setConnStates] = useState({}), [speakingMap, setSpeakingMap] = useState({});
+const localVidRef = useRef(null), localStreamRef = useRef(null), peersRef = useRef({}), remoteStreamMapRef = useRef({});
+const iceQRef = useRef({}), iceBufRef = useRef({}), iceTmrRef = useRef({}), retryTmrRef = useRef({}), iceServersRef = useRef(null);
+const sigOutQ = useRef(Promise.resolve()), pollingRef = useRef(false), ringRef = useRef(null), monCtxRef = useRef(null);
+const analsRef = useRef({}), wlRef = useRef(null), joinedRef = useRef(false), spkRef = useRef({});
 joinedRef.current = joined;
-const dropPeer = (pk) => { try { peersRef.current[pk]?.close(); } catch {} delete peersRef.current[pk]; delete analsRef.current[pk]; setRemoteStreams(p => { const n = { ...p }; delete n[pk]; return n; }); };
+const callApi = (action, extra = {}) => twixApi(peerMode ? '/peer' : '/squad', peerMode ? { action, peerPhone, chatId: activeCode, ...extra } : { action, code: activeCode, ...extra });
+const dropPeer = (pk) => {
+clearTimeout(iceTmrRef.current[pk]); clearTimeout(retryTmrRef.current[pk]);
+try { peersRef.current[pk]?.close(); } catch {}
+delete peersRef.current[pk]; delete analsRef.current[pk]; delete iceQRef.current[pk]; delete iceBufRef.current[pk]; delete remoteStreamMapRef.current[pk];
+setRemoteStreams(p => { const n = { ...p }; delete n[pk]; return n; });
+setConnStates(p => { const n = { ...p }; delete n[pk]; return n; });
+};
 const cleanupLocal = () => {
 Object.keys(peersRef.current).forEach(dropPeer);
-try { monCtxRef.current?.close(); } catch {} monCtxRef.current = null; analsRef.current = {};
+try { monCtxRef.current?.close(); } catch {} monCtxRef.current = null; analsRef.current = {}; spkRef.current = {};
 try { localStreamRef.current?.getTracks().forEach(t => t.stop()); } catch {}
 localStreamRef.current = null; wlRef.current?.release?.().catch(() => {}); wlRef.current = null; setJoined(false); setSpeakingMap({});
 };
-const syncCall = (action, mode = 'video') => twixApi('/squad', { action: 'call_sync', code: activeCode, callAction: action, mode }).then(() => onRefresh?.()).catch(() => {});
-const getIce = () => twixApi('/turn-credentials', null, { method: 'GET', skipAuth: true }).then(d => d.iceServers || [{ urls: 'stun:stun.l.google.com:19302' }]).catch(() => [{ urls: 'stun:stun.l.google.com:19302' }]);
-const sendSig = (toK, type, data) => twixApi('/squad', { action: 'call_sig', code: activeCode, toKey: toK, type, data }).catch(() => {});
-useEffect(() => { const onEx = () => { if (joinedRef.current) syncCall('leave'); }; window.addEventListener('beforeunload', onEx); window.addEventListener('pagehide', onEx); return () => { window.removeEventListener('beforeunload', onEx); window.removeEventListener('pagehide', onEx); clearInterval(ringRef.current); if (joinedRef.current) syncCall('leave'); cleanupLocal(); }; }, [activeCode]);
+const syncCall = (callAction, mode = 'video') => callApi('call_sync', { callAction, mode }).then(d => { onRefresh?.(d?.call || null); return d; }).catch(() => null);
+const loadIce = async () => {
+if (iceServersRef.current) return iceServersRef.current;
+const s = await twixApi('/turn-credentials', null, { method: 'GET', skipAuth: true }).then(d => d.iceServers).catch(() => null);
+iceServersRef.current = Array.isArray(s) && s.length ? s : [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
+return iceServersRef.current;
+};
+const sendSig = (toKey, type, data) => { sigOutQ.current = sigOutQ.current.then(() => callApi('call_sig', { toKey, type, data })).catch(() => {}); return sigOutQ.current; };
+const queueOutIce = (pk, cand) => {
+iceBufRef.current[pk] = [...(iceBufRef.current[pk] || []), cand];
+if (iceTmrRef.current[pk]) return;
+iceTmrRef.current[pk] = setTimeout(() => { iceTmrRef.current[pk] = null; const batch = iceBufRef.current[pk] || []; iceBufRef.current[pk] = []; if (batch.length) sendSig(pk, 'ice_batch', batch); }, 110);
+};
+useEffect(() => {
+const onEx = () => { if (joinedRef.current) { Object.keys(peersRef.current).forEach(pk => sendSig(pk, 'bye', {})); syncCall('leave'); } };
+window.addEventListener('beforeunload', onEx); window.addEventListener('pagehide', onEx);
+return () => { window.removeEventListener('beforeunload', onEx); window.removeEventListener('pagehide', onEx); clearInterval(ringRef.current); if (joinedRef.current) onEx(); cleanupLocal(); };
+}, [activeCode]);
 useEffect(() => {
 const parts = callState?.participants || []; clearInterval(ringRef.current);
 if (callState?.active && parts.length && !joinedRef.current && !groupMuted) { playNotificationSound('alarm'); ringRef.current = setInterval(() => playNotificationSound('countdown'), 3500); }
@@ -1730,6 +1754,7 @@ const addAudioMeter = (stream, pk) => {
 try {
 if (!stream.getAudioTracks().length) return;
 if (!monCtxRef.current) monCtxRef.current = new (window.AudioContext || window.webkitAudioContext)();
+if (monCtxRef.current.state === 'suspended') monCtxRef.current.resume().catch(() => {});
 const src = monCtxRef.current.createMediaStreamSource(stream), an = monCtxRef.current.createAnalyser(); an.fftSize = 64; src.connect(an); analsRef.current[pk] = an;
 } catch {}
 };
@@ -1737,11 +1762,11 @@ useEffect(() => {
 if (!joined) return;
 const iv = setInterval(() => {
 const nxt = {}; let chg = false;
-for (const [k, an] of Object.entries(analsRef.current)) { const b = new Uint8Array(an.frequencyBinCount); an.getByteFrequencyData(b); const spk = (b.reduce((a, x) => a + x, 0) / b.length) > 18; nxt[k] = spk; if (!!speakingMap[k] !== spk) chg = true; }
-if (chg) setSpeakingMap(nxt);
-}, 220);
+for (const [k, an] of Object.entries(analsRef.current)) { const b = new Uint8Array(an.frequencyBinCount); an.getByteFrequencyData(b); const spk = (b.reduce((a, x) => a + x, 0) / b.length) > 18; nxt[k] = spk; if (!!spkRef.current[k] !== spk) chg = true; }
+if (chg) { spkRef.current = nxt; setSpeakingMap(nxt); }
+}, 240);
 return () => clearInterval(iv);
-}, [joined, speakingMap]);
+}, [joined]);
 const makePeer = async (pk, init) => {
 if (peersRef.current[pk]) return peersRef.current[pk];
 const pc = new RTCPeerConnection({ iceServers: await getIce() }); peersRef.current[pk] = pc;
