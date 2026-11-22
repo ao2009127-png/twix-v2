@@ -1897,12 +1897,12 @@ return () => { live = false; };
 }, [serverMsgs, activeCode, squadData.pin, hideSeen]);
 const sendMsg = async ({ audioPath = null, durationSec = 0 } = {}) => {
 const clean = text.trim(); if ((!clean && !media && !audioPath) || busy) return; setBusy(true);
-const curM = media; setMedia(null); setText('');
 try {
-if (editTarget) { await twixApi('/squad', { action: 'edit', code: activeCode, id: editTarget.id, text: await squadEncrypt(clean, activeCode) }); setEditTarget(null); onRefresh(); return; }
+if (editTarget) { await twixApi('/squad', { action: 'edit', code: activeCode, id: editTarget.id, text: await squadEncrypt(clean, activeCode) }); setEditTarget(null); setText(''); onRefresh(); return; }
 const mentions = []; if (clean.includes('@الكل') || clean.includes('@الشلة')) mentions.push('ALL'); mems.forEach(m => { if (m.name && clean.includes('@' + m.name.split(' ')[0])) mentions.push(m.key); });
-await twixApi('/squad', { action: 'msg', code: activeCode, text: await squadEncrypt(clean, activeCode), imagePath: curM?.kind !== 'video' ? curM?.path : null, videoPath: curM?.kind === 'video' ? curM?.path : null, audioPath, durationSec, viewOnce: secretMode === 1, timerSec: secretMode > 1 ? secretMode : 0, mentions, replyTo: replyTo ? { id: replyTo.id, senderKey: replyTo.sender_key, senderName: replyTo.sender_name, snippet: (replyTo.plainText || '🎤/📸').slice(0, 45) } : null });
-setReplyTo(null); setSecretMode(0); playNotificationSound('click'); onRefresh();
+const rSnip = replyTo ? ((replyTo.view_once || replyTo.timer_sec > 0) ? '🔒 رسالة سرية' : (replyTo.plainText || '🎤/📸').slice(0, 45)) : '';
+await twixApi('/squad', { action: 'msg', code: activeCode, text: await squadEncrypt(clean, activeCode), imagePath: media?.kind !== 'video' ? media?.path : null, videoPath: media?.kind === 'video' ? media?.path : null, audioPath, durationSec, viewOnce: secretMode === 1, timerSec: secretMode > 1 ? secretMode : 0, mentions, replyTo: replyTo ? { id: replyTo.id, senderKey: replyTo.sender_key, senderName: replyTo.sender_name, snippet: rSnip } : null });
+setMedia(null); setText(''); setReplyTo(null); setSecretMode(0); playNotificationSound('click'); onRefresh();
 } catch (er) { showAlert(er?.message || 'Error'); } finally { setBusy(false); }
 };
 const sendPoll = async (e) => {
