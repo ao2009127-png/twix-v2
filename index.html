@@ -1766,9 +1766,13 @@ if (chg) { spkRef.current = nxt; setSpeakingMap(nxt); }
 }, 240);
 return () => clearInterval(iv);
 }, [joined]);
+const applyCandidate = async (pc, cand) => {
+if (!cand || !cand.candidate) return;
+try { await pc.addIceCandidate(cand); } catch {}
+};
 const flushInIce = async (pk, pc) => {
 const q = iceQRef.current[pk] || []; iceQRef.current[pk] = [];
-for (const c of q) await pc.addIceCandidate(new RTCIceCandidate(c)).catch(() => {});
+for (const c of q) await applyCandidate(pc, c);
 };
 const restartPeerIce = async (pk) => {
 const pc = peersRef.current[pk]; if (!pc || pc.signalingState === 'closed') return;
