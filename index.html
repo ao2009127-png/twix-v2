@@ -96,7 +96,8 @@ const SUPABASE_URL = "https://hqdsukcdzrbcdqztwehr.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_DDX3YwNvve7XY3krCMwLCg_D1lvRfQq";
 const sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 const AI_WORKER_URL = "https://twixair.ao5533441100.workers.dev";
-  const normalizeDigits = (s) => String(s || '').replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 1632)).replace(/[\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) - 1776));
+const normalizeDigits = (s) => String(s || '').replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 1632)).replace(/[\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) - 1776));
+const cleanPhone = (p) => normalizeDigits(p).replace(/[\s\-()]/g, '').replace(/^(?:\+?20|0020)/, '0').replace(/^(1[0125][0-9]{8})$/, '0$1').trim();
 const getCustTok = () => { try { return localStorage.getItem('twix_cust_token') || ''; } catch { return ''; } };
 const setCustTok = (t) => { try { if (t) localStorage.setItem('twix_cust_token', t); else localStorage.removeItem('twix_cust_token'); } catch {} };
 const getAdmTok = () => { try { return sessionStorage.getItem('twix_adm_token') || ''; } catch { return ''; } };
@@ -113,7 +114,7 @@ const opts = { method, headers };
 if (method !== 'GET' && body !== null) opts.body = JSON.stringify(body);
 const res = await fetch(AI_WORKER_URL + path, opts);
 const data = await res.json().catch(() => ({}));
-if (!res.ok) { const e = new Error(data?.error || ('HTTP ' + res.status)); e.status = res.status; throw e; }
+if (!res.ok) { const e = new Error(data?.error || ('HTTP ' + res.status)); e.status = res.status; e.data = data; throw e; }
 return data;
 }
 const reqWakeLock = async () => { try { return await navigator.wakeLock?.request?.('screen'); } catch { return null; } };
