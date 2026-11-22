@@ -1840,10 +1840,11 @@ if (joinedRef.current) return;
 if (!navigator.mediaDevices?.getUserMedia) return showAlert(L('افتح الموقع برابط HTTPS للسماح بالمايك والكاميرا.', 'Use HTTPS.', lang));
 try {
 const [stream] = await Promise.all([navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: mode === 'video' ? { facingMode: facing } : false }), loadIce()]);
-localStreamRef.current = stream; setCamOff(mode !== 'video'); setMuted(false); setJoined(true); reqWakeLock().then(w => wlRef.current = w);
+localStreamRef.current = stream; setCamOff(mode !== 'video'); setMuted(false); setCallDbg('');
+const res = await syncCall('join', mode);
+setJoined(true); reqWakeLock().then(w => wlRef.current = w);
 setTimeout(() => { if (localVidRef.current) { localVidRef.current.srcObject = stream; localVidRef.current.play?.().catch(() => {}); } }, 80);
 addAudioMeter(stream, myKey);
-const res = await syncCall('join', mode);
 const curP = (res?.call?.participants || callState?.participants || []).filter(p => p.key !== myKey);
 curP.forEach(p => { sendSig(p.key, 'hello', { at: Date.now() }); if (myKey > p.key && !peersRef.current[p.key]) makePeer(p.key, true); });
 } catch { showAlert(L('🔒 اسمح بصلاحية الميكروفون/الكاميرا من إعدادات المتصفح.', 'Allow Mic/Cam permission.', lang)); }
