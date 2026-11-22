@@ -1530,10 +1530,12 @@ let bin = ''; b.forEach(x => bin += String.fromCharCode(x)); return "ENC:" + bto
 }
 async function squadDecrypt(cipher, code, legacyPin = '') {
 if (!cipher || !String(cipher).startsWith('ENC:')) return cipher || '';
+try {
 const bin = atob(String(cipher).slice(4)), arr = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
 for (const kPin of ['', 'OPEN', legacyPin].filter((v, i, a) => a.indexOf(v) === i)) {
 try { const k = await squadDeriveKey(code, kPin); if (!k) continue; return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: arr.slice(0, 12) }, k, arr.slice(12))); } catch {}
 }
+} catch {}
 return '🔒 (Encrypted)';
 }
 function SecretViewerModal({ msg, viewerName, myKey, onClose, lang }) {
