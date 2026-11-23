@@ -4455,7 +4455,7 @@ return (
 {page === 'wheel' && <LuckyWheelPage wheelSegments={wheelSegments} currentCustomer={currentCustomer} setCurrentCustomer={setCurrentCustomer} myGifts={myGifts} lang={lang} />}
 {page === 'squad_hub' && <SquadHubPage currentCustomer={currentCustomer} snacksMenu={snacksMenu} squadUnreadMap={squadUnreadMap} setSquadUnreadMap={setSquadUnreadMap} setMySquadsList={setMySquadsList} custSettings={custSettings} config={config} lang={lang} />}
 {page === 'memories' && <MemoriesPage memories={memories} currentCustomer={currentCustomer} lang={lang} />}
-{page === 'in_lounge' && <InLoungePage devices={devices} snacksMenu={snacksMenu} currentCustomer={currentCustomer} qrDevicePref={qrDevicePref} custSettings={custSettings} lang={lang} />}
+{page === 'in_lounge' && <InLoungePage devices={devices} snacksMenu={snacksMenu} currentCustomer={currentCustomer} qrDevicePref={qrDevicePref} custSettings={custSettings} navigate={navigate} lang={lang} />}
 {page === 'settings' && <SettingsPage custSettings={custSettings} setCustSettings={setCustSettings} currentCustomer={currentCustomer} setCurrentCustomer={setCurrentCustomer} config={config} navigate={navigate} lang={lang} />}
 {page === 'hall_of_fame' && <HallOfFamePage hallRecords={hallRecords} lang={lang} />}
 {page === 'guide' && <GuidePage config={config} lang={lang} />}
