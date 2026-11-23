@@ -1,21 +1,45 @@
 {
+  "id": "/",
   "name": "TWIX Gaming Lounge",
   "short_name": "TWIX",
   "description": "صالة TWIX للألعاب والبلايستيشن - مدينة الشروق",
-  "start_url": "./",
-  "scope": "./",
+  "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
   "dir": "rtl",
   "lang": "ar",
   "background_color": "#080808",
   "theme_color": "#080808",
+  "prefer_related_applications": false,
+  "categories": [
+    "games",
+    "entertainment"
+  ],
   "icons": [
     {
-      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23080808'/%3E%3Crect x='14' y='14' width='484' height='484' rx='98' fill='none' stroke='%23f59e0b' stroke-width='20'/%3E%3Ctext x='256' y='325' text-anchor='middle' font-family='Arial Black,sans-serif' font-weight='900' font-size='220' fill='%23f59e0b'%3ETX%3C/text%3E%3C/svg%3E",
+      "src": "/192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/512.png",
       "sizes": "512x512",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/android-launchericon-192-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/android-launchericon-512-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }
