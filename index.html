@@ -2943,7 +2943,8 @@ const crud = (table, op, pl = {}) => twixApi('/admin', { action: 'crud', table, 
 const createTournament = async (e) => {
 e.preventDefault(); if (!trT.trim()) return;
 await crud('tournaments', 'insert', { data: { id: "tr-" + Date.now(), title: trT.trim(), game: trG.trim(), entry_fee: Number(trF || 0), prize_text: trP.trim(), max_players: Math.max(2, Number(trM || 16)), approved_players: [], pending_players: [], bracket_matches: [], status: 'open', bracket_note: '' } });
-setTrT(''); playNotificationSound('cash'); toast('✓ تم إنشاء البطولة!');
+if (adminSecret) fetch(AI_WORKER_URL + "/send-notification", { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ adminSecret, title: "🏆 بطولة جديدة في TWIX: " + trT.trim(), message: "🎮 " + trG.trim() + " | الجائزة: " + trP.trim(), url: window.location.origin + window.location.pathname + "?page=challenges" }) }).catch(() => {});
+setTrT(''); playNotificationSound('cash'); toast('✓ تم إنشاء البطولة وإشعار الكل!');
 };
 const manualAddPlayer = async (t) => {
 const ph = normalizeDigits(addPPh[t.id] || '').trim(); if (!validateEgyptianPhone(ph)) return showAlert('أدخل رقم عميل صحيح.');
