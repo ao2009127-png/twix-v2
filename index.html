@@ -2469,6 +2469,9 @@ const [showEdit, setShowEdit] = useState(false), [edName, setEdName] = useState(
 const [reschedBk, setReschedBk] = useState(null), [resDate, setResDate] = useState(''), [resTime, setResTime] = useState('');
 const [rateBk, setRateBk] = useState(null), [rateStars, setRateStars] = useState(5), [rateTags, setRateTags] = useState([]), [rateText, setRateText] = useState('');
 const [chatDraft, setChatDraft] = useState(chatInitDraft || ''), [busy, setBusy] = useState(false);
+const [showBuyVip, setShowBuyVip] = useState(false), [vipPrintName, setVipPrintName] = useState(''), [vipPay, setVipPay] = useState('cash_lounge'), [vipHybridWal, setVipHybridWal] = useState(0), [vipWalType, setVipWalType] = useState('vodafone'), [vipSender, setVipSender] = useState(''), [vipRec, setVipRec] = useState(''), [myVipOrders, setMyVipOrders] = useState([]);
+const loadMyVipOrders = () => { if (!currentCustomer?.phone) return; twixApi('/in-lounge', { action: 'list', deviceId: 'vip_card' }, { skipAuth: true }).then(r => setMyVipOrders((r?.list || []).filter(x => parseVipMeta(x.detail)?.ph === currentCustomer.phone))).catch(() => {}); };
+useEffect(() => { if (tab === 'vip_card') loadMyVipOrders(); }, [tab, currentCustomer?.phone]);
 useEffect(() => { if (initialTab) setTab(initialTab); }, [initialTab]);
 useEffect(() => { if (chatInitDraft) { setChatDraft(chatInitDraft); setTab('chat'); onClearChatDraft && onClearChatDraft(); } }, [chatInitDraft]);
 if (!currentCustomer) return <AccountAuthView config={config} setCurrentCustomer={setCurrentCustomer} navigate={navigate} lang={lang} />;
