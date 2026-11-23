@@ -3812,8 +3812,9 @@ function AdminVipStudioTab({ allCustomers, inLoungeRequests, config, activeShift
           safeSetStorage('twix_vip_cash_' + r.id, '1');
         }
         await twixApi('/admin', { action: 'table_resolve', id: r.id, op: 'done' }, { adminSecret });
-        onRefresh?.(); playNotificationSound('cash'); toast('✅ تم اعتماد وتنفيذ الطلب!');
-      } catch (e) { showAlert(e.message); } finally { setBusy(false); }
+        if (meta?.ph) twixApi('/admin', { action: 'direct_chat_send', phone: meta.ph, text: '✅ مبروك! تم اعتماد وتجهيز كارت الـ VIP الخاص بيك (' + (meta.code || '') + ') وجاهز للاستلام في الصالة 💳' }, { adminSecret }).catch(() => {});
+        onRefresh?.(); playNotificationSound('cash'); toast('✅ تم اعتماد الطلب وإشعار العميل!');
+  } catch (e) { showAlert(e.message); } finally { setBusy(false); }
     }
   };
   return (
