@@ -19,9 +19,11 @@ window.OneSignalDeferred = window.OneSignalDeferred || [];
 window.OneSignalDeferred.push(async function(OneSignal) {
 try {
 await OneSignal.init({ appId: "275c2534-4e51-4ff3-9977-07004ddbba92", serviceWorkerParam: { scope: "/" }, serviceWorkerPath: "OneSignalSDKWorker.js", notifyButton: { enable: false } });
-var pa = localStorage.getItem('twix_push_alias');
-if (pa) await OneSignal.login(pa);
-} catch(e){}
+var pa = localStorage.getItem('twix_push_alias'), pt = localStorage.getItem('twix_push_token');
+if (pa) await (pt ? OneSignal.login(pa, pt) : OneSignal.login(pa));
+if (typeof Notification !== 'undefined' && Notification.permission === 'granted') await OneSignal.User?.PushSubscription?.optIn?.();
+window.__twixPushReady = true;
+} catch(e){ window.__twixPushErr = e?.message || String(e); }
 });
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
