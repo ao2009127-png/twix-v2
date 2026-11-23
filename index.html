@@ -4188,7 +4188,19 @@ return (
 <button onClick={() => setShowQRPrint(true)} className="bg-cyan-600 text-black font-black px-3 py-1.5 rounded-xl">📱 كروت QR</button>
 <button onClick={() => navigate('tv')} className="bg-neutral-800 text-cyan-300 px-2.5 py-1.5 rounded-xl font-bold">📺 TV</button>
 <button onClick={loadAdmin} className="bg-neutral-800 text-emerald-300 px-2.5 py-1.5 rounded-xl font-bold">🔄 تحديث</button>
-<button onClick={() => requestPushPermission().then(r => r.ok ? toast('🔔 تم تفعيل إشعارات الإدارة!') : showAlert('اسمح بالإشعارات من إعدادات المتصفح'))} className="bg-neutral-800 text-amber-300 px-2.5 py-1.5 rounded-xl font-bold">🔔 تنبيهات</button>
+<button onClick={async () => {
+  const r = await requestPushPermission();
+  let swMime = '', swOk = false, swReg = false, subId = '', extId = '', optedIn = false;
+  try { const res = await fetch('/OneSignalSDKWorker.js', { cache: 'no-store' }); swMime = res.headers.get('content-type') || ''; const txt = await res.text(); swOk = res.ok && txt.includes('OneSignalSDK') && /javascript/i.test(swMime); } catch {}
+  try { const regs = await navigator.serviceWorker?.getRegistrations?.(); swReg = !!(regs || []).some(rg => (rg.active?.scriptURL || '').includes('OneSignal')); } catch {}
+  await new Promise(rs => { const tm = setTimeout(() => rs(), 2000); window.OneSignalDeferred?.push(async os => { try { subId = os.User?.PushSubscription?.id || ''; optedIn = !!os.User?.PushSubscription?.optedIn; extId = os.User?.externalId || ''; } catch {} clearTimeout(tm); rs(); }); });
+  let apiMsg = '';
+  if (isMaster && adminSecret) {
+    try { const pr = await fetch(AI_WORKER_URL + '/send-notification', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ adminSecret, title: '🔔 اختبار إشعارات TWIX', message: 'لو وصلك ده والموقع مقفول يبقى السيستم شغال 100%!' }) }); const pd = await pr.json().catch(() => ({})); apiMsg = '\n• رد السيرفر (' + pr.status + '): ' + JSON.stringify(pd).slice(0, 140); } catch (e) { apiMsg = '\n• خطأ السيرفر: ' + (e?.message || ''); }
+  }
+  showAlert('📊 تشخيص الإشعارات الفوري:\n• إذن المتصفح: ' + (typeof Notification !== 'undefined' ? Notification.permission : '?') + '\n• نوع ملف الـ Worker: ' + (swMime || '؟') + ' (' + (swOk ? '✅ سليم' : '❌ خطأ MIME') + ')\n• تسجيل ServiceWorker: ' + (swReg ? '✅ مفعل' : '❌ غير مفعل') + '\n• اشتراك الجهاز (OptedIn): ' + (optedIn ? '✅' : '❌') + '\n• Sub ID: ' + (subId ? subId.slice(0, 12) + '...' : '❌ لا يوجد') + '\n• External ID: ' + (extId || '❌ غير مربوط') + (window.__twixPushErr ? ('\n• خطأ تهيئة: ' + window.__twixPushErr) : '') + apiMsg, 'تقرير الإشعارات 🔔');
+  if (r.ok && swOk && optedIn) toast('🔔 تم الفحص!');
+}} className="bg-neutral-800 text-amber-300 px-2.5 py-1.5 rounded-xl font-bold">🔔 فحص وتجربة الإشعار</button>
 <button onClick={() => setShowWalkIn(true)} className="bg-amber-500/20 text-amber-300 border border-amber-500/40 font-black px-3 py-1.5 rounded-xl">+ صالة</button>
 <button onClick={() => setShowCashTopup(true)} className="bg-emerald-600 text-white font-black px-2.5 py-1.5 rounded-xl">💰 شحن</button>
 <button onClick={() => setShowCreateCust(true)} className="bg-blue-600 text-white font-black px-2.5 py-1.5 rounded-xl">👤 زائر</button>
