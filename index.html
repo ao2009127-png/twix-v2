@@ -2318,7 +2318,14 @@ if (res?.token) setCustTok(res.token);
 setNewPass(''); setConfPass(''); playNotificationSound('cash'); toast(L('✓ تم تحديث الرقم السري!', '✓ Password updated!', lang));
 } catch (er) { showAlert(er?.message || 'Error'); } finally { setBusy(false); }
 };
-const askPush = async () => { const r = await requestPushPermission(); if (r.ok) toast('🔔 ' + L('تم تفعيل الإشعارات!', 'Notifications enabled!', lang)); else if (r.blocked) showAlert(L('🔒 الإشعارات محظورة من المتصفح — افتح إعدادات الموقع واسمح بالإشعارات.', '🔒 Enable notifications in browser site settings.', lang)); };
+const askPush = async () => {
+  const r = await requestPushPermission();
+  if (r.iosInstall) return showAlert(L('📱 لمستخدمي الآيفون: اضغط زر المشاركة (⬆️) بالأسفل ثم "إضافة إلى الشاشة الرئيسية" وافتح التطبيق من الشاشة الرئيسية لتفعيل إشعارات الخلفية!', '📱 iPhone: Tap Share (⬆️) → Add to Home Screen, then open from Home Screen to enable push alerts!', lang));
+  const d = await checkPushHealth();
+  if (r.ok && d.swOk && d.subId) toast('🔔 ' + L('الإشعارات مفعّلة 100% في الخلفية!', 'Background Push Active 100%!', lang));
+  else if (r.blocked) showAlert(L('🔒 الإشعارات محظورة من المتصفح — افتح إعدادات الموقع واسمح بالإشعارات.', '🔒 Enable notifications in browser site settings.', lang));
+  else showAlert('📊 تقرير حالة الإشعارات:\n• إذن المتصفح: ' + d.perm + '\n• ملف OneSignalSDKWorker.js: ' + (d.swOk ? '✅ سليم' : '❌ غير موجود على الاستضافة!') + '\n• رقم الاشتراك: ' + (d.subId || '❌ غير مسجل') + (d.err ? ('\n• خطأ: ' + d.err) : ''));
+};
 return (
 <div className="max-w-2xl mx-auto py-6 space-y-5 text-xs">
 <div className="flex justify-between items-center bg-neutral-900 p-4 rounded-3xl border border-neutral-800"><div><h1 className="text-xl font-black text-white">⚙️ {L('إعدادات التطبيق والحساب', 'App & Account Settings', lang)}</h1><span className="text-[11px] text-neutral-400">{config.loungeName}</span></div><button onClick={() => window.location.reload()} className="px-3.5 py-2 bg-amber-500 text-black font-black rounded-xl">🔄 {L('تحديث', 'Reload', lang)}</button></div>
