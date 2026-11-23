@@ -3779,12 +3779,20 @@ function AdminVipStudioTab({ allCustomers, inLoungeRequests, config, activeShift
       const rs = await showPrompt('سبب رفض أو إلغاء طلب الكارت:', 'تم الإلغاء');
       if (rs === null) return;
       setBusy(true);
-      try { await twixApi('/admin', { action: 'table_resolve', id: r.id, op: 'reject', reason: rs }, { adminSecret }); onRefresh?.(); toast('✕ تم إلغاء/رفض الطلب'); } catch (e) { showAlert(e.message); } finally { setBusy(false); }
+      try {
+        await twixApi('/admin', { action: 'table_resolve', id: r.id, op: 'reject', reason: rs }, { adminSecret });
+        if (meta?.ph) twixApi('/admin', { action: 'direct_chat_send', phone: meta.ph, text: '❌ بخصوص طلب كارت الـ VIP (' + (meta.code || '') + '): ' + (rs || 'تم الإلغاء') }, { adminSecret }).catch(() => {});
+        onRefresh?.(); toast('✕ تم إلغاء/رفض الطلب وإشعار العميل');
+      } catch (e) { showAlert(e.message); } finally { setBusy(false); }
       return;
     }
     if (mode === 'preparing') {
       setBusy(true);
-      try { await twixApi('/admin', { action: 'table_resolve', id: r.id, op: 'preparing' }, { adminSecret }); onRefresh?.(); toast('⏳ تم التحويل لقيد المراجعة/الطباعة'); } catch (e) { showAlert(e.message); } finally { setBusy(false); }
+      try {
+        await twixApi('/admin', { action: 'table_resolve', id: r.id, op: 'preparing' }, { adminSecret });
+        if (meta?.ph) twixApi('/admin', { action: 'direct_chat_send', phone: meta.ph, text: '🎨 طلب كارت الـ VIP بتاعك (' + (meta.code || '') + ') قيد المراجعة والطباعة الآن!' }, { adminSecret }).catch(() => {});
+        onRefresh?.(); toast('⏳ تم التحويل لقيد المراجعة وإشعار العميل');
+      } catch (e) { showAlert(e.message); } finally { setBusy(false); }
       return;
     }
     if (mode === 'approve') {
