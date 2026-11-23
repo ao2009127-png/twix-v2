@@ -242,12 +242,23 @@ if (!res.ok) { const e = new Error(data?.error || ('HTTP ' + res.status)); e.sta
 return data;
 }
 const reqWakeLock = async () => { try { return await navigator.wakeLock?.request?.('screen'); } catch { return null; } };
+const isIosNeedsHomeScreen = () => {
+  const ua = navigator.userAgent || '', isIos = /iPhone|iPad|iPod/i.test(ua);
+  const standalone = window.matchMedia?.('(display-mode: standalone)')?.matches || window.navigator.standalone === true;
+  return isIos && !standalone;
+};
 const osSyncLogin = (alias, token = '') => {
 try {
 if (!alias) return;
 localStorage.setItem('twix_push_alias', alias);
 if (token) localStorage.setItem('twix_push_token', token);
-window.OneSignalDeferred?.push(async os => { try { await os.login?.(alias); } catch {} });
+const tok = token || localStorage.getItem('twix_push_token') || '';
+window.OneSignalDeferred?.push(async os => {
+  try {
+    await (tok ? os.login?.(alias, tok) : os.login?.(alias));
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') await os.User?.PushSubscription?.optIn?.();
+  } catch (e) { window.__twixPushErr = e?.message || String(e); }
+});
 } catch {}
 };
 const osSyncLogout = () => {
@@ -258,21 +269,22 @@ window.OneSignalDeferred?.push(os => os.logout?.());
 };
 const requestPushPermission = async () => {
 try {
+if (isIosNeedsHomeScreen()) return { ok: false, blocked: false, iosInstall: true };
 let granted = false;
 await new Promise(res => {
 let done = false;
 const fin = (v) => { if (!done) { done = true; res(v); } };
-setTimeout(() => fin(false), 4500);
+setTimeout(() => fin(false), 5000);
 window.OneSignalDeferred?.push(async (os) => {
 try {
 await os.Notifications?.requestPermission?.();
-granted = !!os.Notifications?.permission;
+granted = !!os.Notifications?.permission || (typeof Notification !== 'undefined' && Notification.permission === 'granted');
 if (granted) {
 await os.User?.PushSubscription?.optIn?.();
-const pa = localStorage.getItem('twix_push_alias');
-if (pa) await os.login?.(pa);
+const pa = localStorage.getItem('twix_push_alias'), pt = localStorage.getItem('twix_push_token');
+if (pa) await (pt ? os.login?.(pa, pt) : os.login?.(pa));
 }
-} catch {}
+} catch (e) { window.__twixPushErr = e?.message || String(e); }
 fin(granted);
 });
 });
@@ -281,6 +293,18 @@ granted = (await Notification.requestPermission()) === 'granted';
 }
 return { ok: granted || (('Notification' in window) && Notification.permission === 'granted'), blocked: ('Notification' in window) && Notification.permission === 'denied' };
 } catch { return { ok: false, blocked: false }; }
+};
+const checkPushHealth = async () => {
+  let swOk = false, subId = '', extId = '';
+  try { const r = await fetch('/OneSignalSDKWorker.js', { cache: 'no-store' }); const t = await r.text(); swOk = r.ok && t.includes('OneSignalSDK'); } catch {}
+  await new Promise(res => {
+    const t = setTimeout(() => res(), 2000);
+    window.OneSignalDeferred?.push(async os => {
+      try { subId = os.User?.PushSubscription?.id || ''; extId = os.User?.externalId || ''; } catch {}
+      clearTimeout(t); res();
+    });
+  });
+  return { perm: typeof Notification !== 'undefined' ? Notification.permission : 'unsupported', swOk, subId, extId, iosInstall: isIosNeedsHomeScreen(), err: window.__twixPushErr || '' };
 };
 const cleanAIText = (raw) => {
 let s = raw;
