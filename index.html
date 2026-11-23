@@ -3320,7 +3320,20 @@ return (
     <button className="col-span-3 py-1.5 bg-emerald-500 text-black font-black rounded-lg">إنهاء وطباعة البون 🖨️</button>
   </form>
 </details>
-<div className="flex gap-1.5"><button onClick={() => { const cp = devObj?.custom_pricing || devObj?.customPricing, r = cp?.enabled ? cp : (pricing[dType] || DEFAULT_PRICING.PS4), hr = s.mode === 'multi' ? (r.multi60 || r.multi?.perHour || 90) : (r.single60 || r.single?.perHour || 70); finishSes(s, Math.ceil(totalMins * (hr / 60)) + sCost, totalMins, 'بالدقيقة', 0).catch(er => showAlert(er.message)); }} className="px-2.5 py-1.5 bg-amber-500 text-black font-black rounded-lg text-[10px]">⚡ بالدقيقة</button><button onClick={() => finishSes(s, fullBill, totalMins, 'سليمة', 0).catch(er => showAlert(er.message))} className="flex-1 py-1.5 bg-rose-600 text-white font-black rounded-lg">إنهاء كاش وبون 🖨️</button></div>
+{(() => {
+  const cObj = cPhone ? allCustomers.find(x => x.phone === cPhone) : null;
+  const cWal = Number(cObj?.wallet_balance ?? 0);
+  return (
+    <div className="space-y-1.5">
+      <div className="flex flex-wrap gap-1 text-[10px]">
+        {cObj && <button type="button" disabled={cWal < fullBill} onClick={() => finishSes(s, fullBill, totalMins, 'سليمة [💳 محفظة VIP]', 0, { cash: 0, wallet: fullBill, debt: 0 }).catch(er => showAlert(er.message))} className={"flex-1 py-1.5 rounded-lg font-black " + (cWal >= fullBill ? 'bg-purple-600 text-white' : 'bg-neutral-900 text-neutral-500 border border-neutral-800')}>💳 خصم محفظة VIP ({cWal}ج)</button>}
+        <button type="button" onClick={() => finishSes(s, fullBill, totalMins, 'سليمة [📱 فودافون كاش / إنستا باي]', 0).catch(er => showAlert(er.message))} className="px-2.5 py-1.5 bg-emerald-600/30 border border-emerald-500/40 text-emerald-200 font-bold rounded-lg">📱 تحويل إلكتروني</button>
+        <button type="button" onClick={() => finishSes(s, fullBill, totalMins, 'سليمة [🏦 ماكينة فيزا POS]', 0).catch(er => showAlert(er.message))} className="px-2.5 py-1.5 bg-cyan-600/30 border border-cyan-500/40 text-cyan-200 font-bold rounded-lg">🏦 فيزا POS</button>
+      </div>
+      <div className="flex gap-1.5"><button onClick={() => { const cp = devObj?.custom_pricing || devObj?.customPricing, r = cp?.enabled ? cp : (pricing[dType] || DEFAULT_PRICING.PS4), hr = s.mode === 'multi' ? (r.multi60 || r.multi?.perHour || 90) : (r.single60 || r.single?.perHour || 70); finishSes(s, Math.ceil(totalMins * (hr / 60)) + sCost, totalMins, 'بالدقيقة', 0).catch(er => showAlert(er.message)); }} className="px-2.5 py-1.5 bg-amber-500 text-black font-black rounded-lg text-[10px]">⚡ بالدقيقة</button><button onClick={() => finishSes(s, fullBill, totalMins, 'سليمة [💵 كاش]', 0).catch(er => showAlert(er.message))} className="flex-1 py-1.5 bg-rose-600 text-white font-black rounded-lg">💵 إنهاء كاش وبون 🖨️</button></div>
+    </div>
+  );
+})()}
 </div>
 );
 })}</div>
