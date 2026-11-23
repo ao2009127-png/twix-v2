@@ -3271,7 +3271,7 @@ return (
 </div>
 );
 }
-function AdminFloorTab({ sessions, devices, snacksMenu, pricing, config, waitlist, completedSales, allBookings, now, todayStr, activeShiftKey, adminShift, isMaster, adminSecret, onRefresh, setShowWalkIn, setReceipt, finishSes, addSnackToSes, switchWalkInSegment, calcSessionPlayCost }) {
+function AdminFloorTab({ sessions, devices, snacksMenu, pricing, config, waitlist, completedSales, allBookings, allCustomers = [], now, todayStr, activeShiftKey, adminShift, isMaster, adminSecret, onRefresh, setShowWalkIn, setReceipt, finishSes, addSnackToSes, switchWalkInSegment, calcSessionPlayCost }) {
   const { showAlert, toast } = useTwixUI();
   const [sesAddSnack, setSesAddSnack] = useState({}), [cafQty, setCafQty] = useState({}), [cafName, setCafName] = useState(''), [cafPhone, setCafPhone] = useState(''), [cafBusy, setCafBusy] = useState(false);
   const freeSlotWaiters = waitlist.filter(w => w.status === 'waiting' && allBookings.some(b => b.status === 'cancelled_auto' && b.date === w.date));
