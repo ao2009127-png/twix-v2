@@ -3125,7 +3125,7 @@ function AdminConfigForm({ config, isMaster, adminSecret, onRefresh }) {
     setSaving(true);
     try {
       const parsedPromos = promoStr.split(',').map(x => x.trim()).filter(Boolean).map(p => { const [c, pct] = p.split(':'); return { code: (c || '').toUpperCase().trim(), percent: Number(pct || 5), active: true }; });
-      const nextCfg = { ...f, openHour: Number(f.openHour || 12), closeHour: Number(f.closeHour || 24), graceMinutes: Number(f.graceMinutes ?? 5), partyTax: Number(f.partyTax || 200), maxPartyAttendees: Math.max(2, Number(f.maxPartyAttendees || 15)), autoCancelMinutes: Math.max(0, Number(f.autoCancelMinutes ?? 60)), promoCodes: parsedPromos };
+      const nextCfg = { ...f, openHour: Number(f.openHour || 12), closeHour: Number(f.closeHour || 24), graceMinutes: Number(f.graceMinutes ?? 5), partyTax: Number(f.partyTax || 200), vipCardPrice: Math.max(0, Number(f.vipCardPrice ?? 120)), maxPartyAttendees: Math.max(2, Number(f.maxPartyAttendees || 15)), autoCancelMinutes: Math.max(0, Number(f.autoCancelMinutes ?? 60)), promoCodes: parsedPromos };
       await twixApi('/admin', { action: 'crud', table: 'site_settings', op: 'upsert', data: { key: 'config', data: nextCfg, updated_at: new Date().toISOString() } }, { adminSecret });
       onRefresh?.(); playNotificationSound('cash'); toast('✓ تم حفظ جميع الإعدادات وتحديثها للعملاء فوراً!');
     } catch (err) { showAlert('تعذر الحفظ: ' + (err?.message || 'تحقق من الإنترنت')); } finally { setSaving(false); }
