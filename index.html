@@ -2907,9 +2907,6 @@ const activateMatched = async () => {
 </div></div>
 );
 }
-function AdminQRPrintModal({ devices, offers = [], config, adminSecret = '', isMaster = true, onRefresh = null, onClose, lang }) {
-const { showAlert, toast } = useTwixUI(); const base = window.location.origin + window.location.pathname, customQRs = config.customQRs || [];
-const [qKind, setQKind] = useState('info'), [qTitle, setQTitle] = useState(''), [qSub, setQSub] = useState(''), [qBody, setQBody] = useState(''), [qLink, setQLink] = useState(''), [qEditId, setQEditId] = useState('');
 function AdminQRPrintModal({ devices, offers = [], tournaments = [], allCustomers = [], config, adminSecret = '', isMaster = true, onRefresh = null, onClose, lang }) {
 const { showAlert, toast } = useTwixUI(); const base = window.location.origin + window.location.pathname, customQRs = config.customQRs || [];
 const [qKind, setQKind] = useState('info'), [qTitle, setQTitle] = useState(''), [qSub, setQSub] = useState(''), [qBody, setQBody] = useState(''), [qLink, setQLink] = useState(''), [qEditId, setQEditId] = useState('');
