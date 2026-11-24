@@ -1608,6 +1608,7 @@ const [cPhone, setCPhone] = useState(currentCustomer?.phone || '');
 const [game, setGame] = useState('EA FC 25 / FIFA');
 const [stake, setStake] = useState(L('الخسران يحاسب على المشاريب 🥤', 'Loser pays for drinks 🥤', lang));
 const [busy, setBusy] = useState(false);
+const [showShareQR, setShowShareQR] = useState(false);
 const sorted = [...challenges].filter(c => (c.score || c.streak || 0) > 0).sort((a, b) => (b.score || b.streak || 0) - (a.score || a.streak || 0));
 const rank1 = challenges.find(c => c.is_boss || c.isBoss) || sorted[0] || { player_name: L('شاغر للتحدي 👑', 'Open Spot 👑', lang), score: 0, game: 'FIFA / FC' };
 const rank2 = sorted[1] || { player_name: L('شاغر (المركز الثاني)', 'Open (#2)', lang), score: 0 }, rank3 = sorted[2] || { player_name: L('شاغر (المركز الثالث)', 'Open (#3)', lang), score: 0 };
