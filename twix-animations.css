@@ -1,5 +1,5 @@
 /* ==========================================================================
-   TWIX Gaming Lounge — High-End Visual & Animation Engine (twix-animations.css)
+   TWIX Gaming Lounge — Visual FX + Mobile/Tablet Responsive Fix (twix-animations.css)
    ========================================================================== */
 
 :root {
@@ -12,17 +12,37 @@
   --twix-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-/* Keep solid theme on root so fixed ambient canvas sits cleanly behind UI without trapping modals */
+/* Use overflow-x: clip so sticky headers & fixed modals NEVER break on mobile/tablet */
 html.twix-app {
   background-color: #080808;
   scroll-behavior: smooth;
+  overflow-x: clip !important;
 }
-html.twix-app body,
+html.twix-app body {
+  background-color: transparent !important;
+  overflow-x: clip !important;
+}
 html.twix-app #root > div.min-h-screen {
   background-color: transparent !important;
 }
 
-/* Global Ambient Layers (injected on body outside #root) */
+/* Prevent CSS Grid & Flex items/inputs from overflowing or overlapping */
+html.twix-app .grid > *,
+html.twix-app input,
+html.twix-app select,
+html.twix-app textarea {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  box-sizing: border-box;
+}
+html.twix-app select {
+  text-overflow: ellipsis;
+}
+html.twix-app main {
+  overflow-wrap: break-word;
+}
+
+/* Global Ambient Layers (mounted on body outside #root) */
 #twix-bg-canvas {
   position: fixed;
   inset: 0;
@@ -96,28 +116,19 @@ html[dir="ltr"] #twix-scroll-progress {
 /* ==========================================================================
    1. Boot Splash Loader (#twix-loader)
    ========================================================================== */
-.twix-boot-ring-outer {
-  animation: twixSpinSlow 9s linear infinite;
-}
-.twix-boot-ring-inner {
-  animation: twixSpinRev 3.2s linear infinite;
-}
-.twix-boot-card {
-  animation: twixModalPop 0.55s var(--twix-spring) both;
-}
-.twix-boot-bar {
-  animation: twixBootBar 1.5s ease-in-out infinite;
-}
+.twix-boot-ring-outer { animation: twixSpinSlow 9s linear infinite; }
+.twix-boot-ring-inner { animation: twixSpinRev 3.2s linear infinite; }
+.twix-boot-card { animation: twixModalPop 0.55s var(--twix-spring) both; }
+.twix-boot-bar { animation: twixBootBar 1.5s ease-in-out infinite; }
 
 /* ==========================================================================
-   2. Page Navigation & Staggered Grid Entrances
+   2. Page Transitions (NO transform on <main> so fixed modals ALWAYS center!)
    ========================================================================== */
 .twix-page-enter {
-  animation: twixPageEnter 0.42s var(--twix-ease) both;
+  animation: twixPageFade 0.28s ease-out;
 }
-
 .twix-stagger {
-  animation: twixFadeRise 0.5s var(--twix-ease) var(--twix-d, 0ms) both;
+  animation: twixFadeRise 0.45s var(--twix-ease) var(--twix-d, 0ms) backwards;
 }
 
 /* ==========================================================================
@@ -134,19 +145,12 @@ html[dir="ltr"] #twix-scroll-progress {
   box-shadow: 0 0 16px rgba(245, 158, 11, 0.28);
   transition: transform 0.3s var(--twix-spring), box-shadow 0.3s ease;
 }
-.twix-brand-logo:hover > div:first-child,
-.twix-brand-logo:hover > img:first-child {
-  transform: scale(1.06) rotate(-2deg);
-  box-shadow: 0 0 22px rgba(251, 191, 36, 0.55);
-}
 
 .twix-nav-pill {
   position: relative;
-  transition: transform 0.2s var(--twix-ease), background-color 0.2s ease, box-shadow 0.25s ease, color 0.2s ease;
+  transition: transform 0.2s var(--twix-ease), background-color 0.2s ease, box-shadow 0.25s ease;
 }
-.twix-nav-pill:hover {
-  transform: translateY(-1.5px);
-}
+.twix-nav-pill:hover { transform: translateY(-1.5px); }
 .twix-nav-active {
   box-shadow: 0 0 18px rgba(245, 158, 11, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
@@ -160,15 +164,10 @@ html[dir="ltr"] #twix-scroll-progress {
   animation: twixBeaconPing 1.4s ease-in-out infinite;
 }
 
-.twix-drawer-in {
-  animation: twixDrawerSlide 0.28s var(--twix-ease) both;
-}
-.twix-drawer-in > button {
-  animation: twixFadeRise 0.32s var(--twix-ease) var(--twix-d, 0ms) both;
-}
+.twix-drawer-in { animation: twixDrawerSlide 0.28s var(--twix-ease) both; }
 
 /* ==========================================================================
-   4. Hero Stage, Gold Shimmer Text, Sheen Sweep & Holographic 3D Tilt
+   4. Hero Stage, Gold Shimmer Text, Sheen & 3D Tilt
    ========================================================================== */
 .twix-hero {
   position: relative;
@@ -187,10 +186,7 @@ html[dir="ltr"] #twix-scroll-progress {
   background-size: 160px 160px;
   animation: twixHeroFloat 28s linear infinite;
 }
-.twix-hero > * {
-  position: relative;
-  z-index: 1;
-}
+.twix-hero > * { position: relative; z-index: 1; }
 
 .twix-gold-text {
   background: linear-gradient(100deg, #f59e0b 0%, #fef08a 35%, #fbbf24 55%, #ffffff 72%, #f59e0b 100%);
@@ -207,19 +203,9 @@ html[dir="ltr"] #twix-scroll-progress {
   animation: twixCtaPulse 2.6s ease-in-out infinite;
   transition: transform 0.22s var(--twix-spring), filter 0.2s ease;
 }
-.twix-cta-pulse:hover {
-  transform: translateY(-2px) scale(1.02);
-  filter: brightness(1.06);
-}
-.twix-cta-pulse:active {
-  transform: scale(0.97);
-}
+.twix-cta-pulse:hover { transform: translateY(-2px) scale(1.02); filter: brightness(1.06); }
 
-/* Holographic Diagonal Sheen Sweep */
-.twix-sheen {
-  position: relative;
-  overflow: hidden;
-}
+.twix-sheen { position: relative; overflow: hidden; }
 .twix-sheen::after {
   content: "";
   position: absolute;
@@ -229,111 +215,39 @@ html[dir="ltr"] #twix-scroll-progress {
   height: 200%;
   z-index: 2;
   pointer-events: none;
-  background: linear-gradient(
-    115deg,
-    transparent 20%,
-    rgba(255, 255, 255, 0.14) 48%,
-    rgba(251, 191, 36, 0.24) 52%,
-    transparent 80%
-  );
+  background: linear-gradient(115deg, transparent 20%, rgba(255, 255, 255, 0.14) 48%, rgba(251, 191, 36, 0.24) 52%, transparent 80%);
   transform: skewX(-18deg);
   animation: twixSheenSweep 5.5s ease-in-out infinite;
 }
 
-/* Interactive 3D Card Tilt */
 .twix-tilt {
   position: relative;
   transform-style: preserve-3d;
   transition: transform 0.25s var(--twix-ease), border-color 0.25s ease, box-shadow 0.25s ease;
-  will-change: transform;
 }
-.twix-tilt:hover {
-  transform: perspective(900px) rotateX(var(--twix-rx, 0deg)) rotateY(var(--twix-ry, 0deg)) translateY(-3px);
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55), 0 0 24px rgba(251, 191, 36, 0.14);
-}
-
-.twix-hover-glow {
-  transition: transform 0.22s var(--twix-ease), border-color 0.22s ease, box-shadow 0.22s ease;
-}
-.twix-hover-glow:hover {
-  transform: translateY(-2px);
-  border-color: rgba(251, 191, 36, 0.45);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), 0 0 18px rgba(251, 191, 36, 0.1);
+@media (hover: hover) and (pointer: fine) {
+  .twix-tilt:hover {
+    transform: perspective(900px) rotateX(var(--twix-rx, 0deg)) rotateY(var(--twix-ry, 0deg)) translateY(-3px);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55), 0 0 24px rgba(251, 191, 36, 0.14);
+  }
 }
 
-.twix-chip-hover {
-  transition: transform 0.2s var(--twix-spring), border-color 0.2s ease, box-shadow 0.2s ease;
-}
-.twix-chip-hover:hover {
-  transform: translateY(-2px) scale(1.04);
-  border-color: rgba(251, 191, 36, 0.65);
-  box-shadow: 0 4px 14px rgba(251, 191, 36, 0.18);
-}
+.twix-chip-hover { transition: transform 0.2s var(--twix-spring), border-color 0.2s ease; }
+.twix-chip-hover:hover { transform: translateY(-2px) scale(1.04); border-color: rgba(251, 191, 36, 0.65); }
 
 /* ==========================================================================
-   5. Capacity Banner, Offers Showcase, Happy Hour & Boss Throne
+   5. Capacity, Offers, Happy Hour, Boss, Podium, Lucky Wheel
    ========================================================================== */
-.twix-capacity-banner {
-  position: relative;
-  overflow: hidden;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
-}
-.twix-status-beacon {
-  display: inline-flex;
-  animation: twixBeaconPing 1.9s ease-in-out infinite;
-}
+.twix-capacity-banner { position: relative; overflow: hidden; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4); }
+.twix-status-beacon { display: inline-flex; animation: twixBeaconPing 1.9s ease-in-out infinite; }
+.twix-offers-box { position: relative; animation: twixBorderGlow 3.6s ease-in-out infinite; }
+.twix-happy-hour { position: relative; overflow: hidden; animation: twixEmeraldGlow 3.2s ease-in-out infinite; }
+.twix-boss-card { position: relative; overflow: hidden; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55), 0 0 28px rgba(245, 158, 11, 0.16); }
+.twix-crown-float { animation: twixCrownFloat 3s ease-in-out infinite; box-shadow: 0 0 28px rgba(251, 191, 36, 0.45); }
+.twix-podium-1 { box-shadow: 0 0 38px rgba(245, 158, 11, 0.24); animation: twixBorderGlow 3.4s ease-in-out infinite; }
+.twix-vs-pulse { display: inline-block; color: var(--twix-gold); text-shadow: 0 0 14px rgba(251, 191, 36, 0.65); animation: twixVsPulse 1.8s ease-in-out infinite; }
 
-.twix-offers-box {
-  position: relative;
-  animation: twixBorderGlow 3.6s ease-in-out infinite;
-}
-.twix-offer-card {
-  transition: transform 0.25s var(--twix-spring), border-color 0.25s ease, box-shadow 0.25s ease;
-}
-.twix-offer-card:hover {
-  border-color: rgba(251, 191, 36, 0.65) !important;
-}
-
-.twix-happy-hour {
-  position: relative;
-  overflow: hidden;
-  animation: twixEmeraldGlow 3.2s ease-in-out infinite;
-}
-
-.twix-boss-card {
-  position: relative;
-  overflow: hidden;
-  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55), 0 0 28px rgba(245, 158, 11, 0.16);
-}
-.twix-crown-float {
-  animation: twixCrownFloat 3s ease-in-out infinite;
-  box-shadow: 0 0 28px rgba(251, 191, 36, 0.45);
-}
-
-/* Arena Top-3 Podium */
-.twix-podium-1 {
-  box-shadow: 0 0 38px rgba(245, 158, 11, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  animation: twixBorderGlow 3.4s ease-in-out infinite;
-}
-.twix-podium-2 {
-  box-shadow: 0 8px 24px rgba(148, 163, 184, 0.12);
-}
-.twix-podium-3 {
-  box-shadow: 0 8px 24px rgba(180, 83, 9, 0.14);
-}
-.twix-vs-pulse {
-  display: inline-block;
-  color: var(--twix-gold);
-  text-shadow: 0 0 14px rgba(251, 191, 36, 0.65);
-  animation: twixVsPulse 1.8s ease-in-out infinite;
-}
-
-/* ==========================================================================
-   6. Lucky Wheel Arcade Marquee Rim
-   ========================================================================== */
-.twix-wheel-stage {
-  position: relative;
-}
+.twix-wheel-stage { position: relative; }
 .twix-wheel-stage::before {
   content: "";
   position: absolute;
@@ -375,32 +289,15 @@ html[dir="ltr"] #twix-scroll-progress {
   background: radial-gradient(circle, rgba(245, 158, 11, 0.25), transparent 68%);
   animation: twixHaloPulse 2.4s ease-in-out infinite;
 }
-.twix-wheel-spinning::before {
-  animation-duration: 1.1s !important;
-  filter: drop-shadow(0 0 16px rgba(34, 211, 238, 0.85));
-}
-.twix-wheel-pointer {
-  filter: drop-shadow(0 0 10px rgba(251, 191, 36, 0.8));
-  transition: transform 0.15s ease;
-}
-.twix-wheel-spinning .twix-wheel-pointer {
-  animation: twixPointerKick 0.18s ease-in-out infinite alternate;
-}
-.twix-wheel-center {
-  box-shadow: 0 0 22px rgba(245, 158, 11, 0.65);
-  transition: transform 0.2s var(--twix-spring), box-shadow 0.2s ease;
-}
-.twix-wheel-center:hover:not(:disabled) {
-  transform: scale(1.08);
-  box-shadow: 0 0 32px rgba(251, 191, 36, 0.9);
-}
+.twix-wheel-spinning::before { animation-duration: 1.1s !important; filter: drop-shadow(0 0 16px rgba(34, 211, 238, 0.85)); }
+.twix-wheel-pointer { filter: drop-shadow(0 0 10px rgba(251, 191, 36, 0.8)); }
+.twix-wheel-spinning .twix-wheel-pointer { animation: twixPointerKick 0.18s ease-in-out infinite alternate; }
+.twix-wheel-center { box-shadow: 0 0 22px rgba(245, 158, 11, 0.65); transition: transform 0.2s var(--twix-spring); }
 
 /* ==========================================================================
-   7. QR Laser Scanner & VIP Card Holographic Foil
+   6. QR Scanner, VIP Cards, Bars, Chat, TV & Modals (Viewport Locked!)
    ========================================================================== */
-.twix-qr-scanner {
-  box-shadow: 0 0 26px rgba(245, 158, 11, 0.2);
-}
+.twix-qr-scanner { box-shadow: 0 0 26px rgba(245, 158, 11, 0.2); }
 .twix-qr-scanner::after {
   content: "";
   position: absolute;
@@ -415,153 +312,172 @@ html[dir="ltr"] #twix-scroll-progress {
   animation: twixLaserScan 2.2s ease-in-out infinite;
 }
 
-.twix-vip-card {
-  border-radius: 1.1rem;
-  padding: 4px;
-  transition: transform 0.25s var(--twix-ease), filter 0.25s ease;
-}
-.twix-vip-card img {
-  transition: box-shadow 0.3s ease, filter 0.3s ease;
-}
-.twix-vip-card:hover img {
-  box-shadow: 0 14px 36px rgba(245, 158, 11, 0.26);
-  filter: contrast(1.04) saturate(1.06);
-}
-
-/* ==========================================================================
-   8. Progress Bars, Quantity Pop, Slots, Payment Options & In-Lounge
-   ========================================================================== */
-.twix-bar-fill {
-  position: relative;
-  overflow: hidden;
-  transition: width 0.85s var(--twix-ease);
-}
+.twix-vip-card { border-radius: 1.1rem; padding: 4px; }
+.twix-bar-fill { position: relative; overflow: hidden; transition: width 0.85s var(--twix-ease); }
 .twix-bar-fill::after {
   content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.35) 50%,
-    transparent 100%
-  );
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.35) 50%, transparent 100%);
   animation: twixStripeFlow 2.1s linear infinite;
 }
+.twix-achieve-ready { box-shadow: 0 0 24px rgba(245, 158, 11, 0.22); animation: twixBorderGlow 2.4s ease-in-out infinite; }
+.twix-qty-pop { display: inline-block; animation: twixQtyPop 0.32s var(--twix-spring); }
+.twix-slot-pill, .twix-pay-option, .twix-svc-btn { transition: transform 0.18s var(--twix-spring), box-shadow 0.2s ease; }
+.twix-slot-active { box-shadow: 0 0 18px rgba(251, 191, 36, 0.45); }
+.twix-story-ring { position: relative; animation: twixBorderGlow 2.5s ease-in-out infinite; }
+.twix-msg-in { animation: twixMsgIn 0.26s var(--twix-ease) both; }
+.twix-speaker-glow { box-shadow: 0 0 22px rgba(244, 63, 94, 0.55); animation: twixBeaconPing 1.1s ease-in-out infinite; }
+.twix-memory-card img { transition: transform 0.45s var(--twix-ease); }
+.twix-memory-card:hover img { transform: scale(1.06); }
+.twix-tv-header { box-shadow: 0 0 36px rgba(245, 158, 11, 0.18); }
+.twix-tv-feed { animation: twixBorderGlow 2.8s ease-in-out infinite; }
 
-.twix-achieve-ready {
-  box-shadow: 0 0 24px rgba(245, 158, 11, 0.22);
-  animation: twixBorderGlow 2.4s ease-in-out infinite;
-}
-
-.twix-qty-pop {
-  display: inline-block;
-  animation: twixQtyPop 0.32s var(--twix-spring);
-}
-
-.twix-slot-pill {
-  transition: transform 0.18s var(--twix-spring), box-shadow 0.2s ease;
-}
-.twix-slot-pill:hover:not(:disabled) {
-  transform: translateY(-2px);
-}
-.twix-slot-active {
-  box-shadow: 0 0 18px rgba(251, 191, 36, 0.45);
-}
-
-.twix-pay-option,
-.twix-svc-btn {
-  transition: transform 0.2s var(--twix-spring), border-color 0.2s ease, box-shadow 0.2s ease;
-}
-.twix-pay-option:hover:not(:disabled),
-.twix-svc-btn:hover:not(:disabled) {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
-}
-.twix-svc-btn:active:not(:disabled) {
-  transform: scale(0.96);
-}
-
-/* ==========================================================================
-   9. Squad Stories, Chat Bubbles, Calls, Memories & TV Arena
-   ========================================================================== */
-.twix-story-ring {
-  position: relative;
-  animation: twixBorderGlow 2.5s ease-in-out infinite;
-}
-.twix-msg-in {
-  animation: twixMsgIn 0.26s var(--twix-ease) both;
-}
-.twix-speaker-glow {
-  box-shadow: 0 0 22px rgba(244, 63, 94, 0.55);
-  animation: twixBeaconPing 1.1s ease-in-out infinite;
-}
-.twix-memory-card img {
-  transition: transform 0.45s var(--twix-ease);
-}
-.twix-memory-card:hover img {
-  transform: scale(1.06);
-}
-
-.twix-tv-header {
-  box-shadow: 0 0 36px rgba(245, 158, 11, 0.18);
-}
-.twix-tv-feed {
-  animation: twixBorderGlow 2.8s ease-in-out infinite;
-}
-.twix-tv-card {
-  transition: transform 0.35s var(--twix-ease), box-shadow 0.35s ease;
-}
-
-/* ==========================================================================
-   10. Floating AI Assistant, Modals & Toasts
-   ========================================================================== */
-.twix-ai-fab {
-  animation: twixAiFabFloat 3s ease-in-out infinite;
-  box-shadow: 0 10px 28px rgba(245, 158, 11, 0.38);
-  transition: transform 0.22s var(--twix-spring), box-shadow 0.22s ease;
-}
-.twix-ai-fab:hover {
-  transform: scale(1.06) translateY(-2px);
-  box-shadow: 0 14px 34px rgba(245, 158, 11, 0.55);
-}
-
+.twix-ai-fab { animation: twixAiFabFloat 3s ease-in-out infinite; box-shadow: 0 10px 28px rgba(245, 158, 11, 0.38); }
 .twix-ai-panel {
-  animation: twixModalPop 0.34s var(--twix-spring) both;
+  animation: twixModalPop 0.32s var(--twix-spring) backwards;
+  max-height: 78dvh !important;
+  overflow-y: auto !important;
 }
 
+/* Modal Viewport Lock: NEVER drops to bottom of page on Phone or Tablet */
 .twix-modal-backdrop {
-  animation: twixBackdropIn 0.22s ease both;
+  position: fixed !important;
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  width: 100% !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  padding: 0.75rem !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+  animation: twixBackdropIn 0.2s ease;
 }
 .twix-modal-pop {
-  animation: twixModalPop 0.32s var(--twix-spring) both;
+  margin: auto !important;
+  max-height: calc(100dvh - 1.5rem) !important;
+  overflow-y: auto !important;
+  animation: twixModalPop 0.28s var(--twix-spring) backwards;
 }
-.twix-toast-in {
-  animation: twixToastDrop 0.36s var(--twix-spring) both;
+.twix-toast-in { animation: twixToastDrop 0.36s var(--twix-spring) both; }
+
+/* ==========================================================================
+   7. MOBILE & TABLET LAYOUT & TYPOGRAPHY FIXES (No overlaps / No hidden fields!)
+   ========================================================================== */
+html.twix-mobile-mode body {
+  word-spacing: normal !important;
+  line-height: 1.62 !important;
+}
+
+@media (max-width: 1279px) {
+  .twix-app header > div:first-child {
+    height: auto !important;
+    min-height: 3.75rem;
+    padding: 0.45rem 0.65rem !important;
+    flex-wrap: wrap;
+    gap: 0.4rem !important;
+  }
+}
+
+@media (max-width: 639px) {
+  .twix-app main {
+    padding-left: 0.65rem !important;
+    padding-right: 0.65rem !important;
+    padding-top: 0.85rem !important;
+  }
+
+  /* Header clean fit on small 360px phones */
+  .twix-app header .twix-brand-logo {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .twix-app header .twix-brand-logo span.text-base {
+    font-size: 0.85rem !important;
+    line-height: 1.25 !important;
+  }
+  .twix-app header div.relative {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.25rem !important;
+    max-width: 100%;
+  }
+  .twix-app header div.relative > button {
+    padding: 0.36rem 0.5rem !important;
+    font-size: 11px !important;
+    line-height: 1.25 !important;
+  }
+
+  /* Collapse tight multi-column form grids on phone so inputs/labels never collide */
+  .twix-app .grid.grid-cols-3:has(input, select),
+  .twix-app .grid.grid-cols-4:has(input, select),
+  .twix-app .grid.grid-cols-5:has(input, select),
+  .twix-app .grid.grid-cols-6:has(input, select),
+  .twix-app .grid.grid-cols-7:has(input, select),
+  .twix-app .grid.grid-cols-12:has(input, select) {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.45rem !important;
+  }
+  .twix-app .grid:has(input, select) > [class~="col-span-2"],
+  .twix-app .grid:has(input, select) > [class~="col-span-3"],
+  .twix-app .grid:has(input, select) > [class~="col-span-4"],
+  .twix-app .grid:has(input, select) > [class~="col-span-5"],
+  .twix-app .grid:has(input, select) > [class~="col-span-6"] {
+    grid-column: 1 / -1 !important;
+  }
+
+  /* Prevent date/time inputs from overflowing side-by-side on narrow phones */
+  .twix-app .grid.grid-cols-2:has(input[type="date"]),
+  .twix-app .grid.grid-cols-2:has(input[type="time"]) {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  /* Keep tiny inline forms & chat bars cleanly wrapped without hiding Send button */
+  .twix-app form.flex:not(.flex-wrap) {
+    flex-wrap: wrap !important;
+    gap: 0.4rem !important;
+  }
+  .twix-app form.flex > input.flex-1 {
+    min-width: 140px !important;
+  }
+
+  /* Wrap crowded card headers on narrow phones without affecting snack +/- counters */
+  .twix-app main .rounded-2xl.flex.justify-between,
+  .twix-app main .rounded-3xl.flex.justify-between {
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  /* Fix floating AI assistant width & height on phone */
+  .twix-ai-panel {
+    width: calc(100vw - 1rem) !important;
+    max-width: 24rem !important;
+  }
+  .twix-app div.fixed.z-40 > div.flex {
+    flex-wrap: wrap;
+    max-width: calc(100vw - 1rem);
+  }
 }
 
 /* ==========================================================================
    Keyframes
    ========================================================================== */
-@keyframes twixSpinSlow {
-  to { transform: rotate(360deg); }
-}
-@keyframes twixSpinRev {
-  to { transform: rotate(-360deg); }
-}
+@keyframes twixSpinSlow { to { transform: rotate(360deg); } }
+@keyframes twixSpinRev { to { transform: rotate(-360deg); } }
 @keyframes twixBootBar {
   0% { transform: translateX(120%); }
   50% { transform: translateX(0%); }
   100% { transform: translateX(-120%); }
 }
-@keyframes twixPageEnter {
-  from { opacity: 0; transform: translateY(12px) scale(0.99); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+@keyframes twixPageFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 @keyframes twixFadeRise {
-  from { opacity: 0; transform: translateY(14px) scale(0.985); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
 }
 @keyframes twixGoldFlow {
   0% { background-position: 0% 50%; }
@@ -634,8 +550,8 @@ html[dir="ltr"] #twix-scroll-progress {
   50% { transform: translateY(-4px); }
 }
 @keyframes twixModalPop {
-  from { opacity: 0; transform: scale(0.92) translateY(10px); }
-  to { opacity: 1; transform: scale(1) translateY(0); }
+  from { opacity: 0; transform: scale(0.94) translateY(8px); }
+  to { opacity: 1; transform: none; }
 }
 @keyframes twixBackdropIn {
   from { opacity: 0; }
@@ -643,15 +559,15 @@ html[dir="ltr"] #twix-scroll-progress {
 }
 @keyframes twixToastDrop {
   from { opacity: 0; transform: translateY(-16px) scale(0.92); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 1; transform: none; }
 }
 @keyframes twixDrawerSlide {
   from { opacity: 0; transform: translateY(-10px); }
-  to { opacity: 1; transform: translateY(0); }
+  to { opacity: 1; transform: none; }
 }
 @keyframes twixMsgIn {
   from { opacity: 0; transform: translateY(8px) scale(0.97); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 1; transform: none; }
 }
 @keyframes twixClickWave {
   from { transform: scale(0.2); opacity: 0.85; }
@@ -683,33 +599,18 @@ html.twix-reduce-motion .twix-msg-in {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #twix-bg-canvas,
-  #twix-spotlight,
-  #twix-confetti-canvas,
-  #twix-ripple-layer,
-  .twix-sheen::after,
-  .twix-qr-scanner::after,
-  .twix-hero::before,
-  .twix-bar-fill::after {
+  #twix-bg-canvas, #twix-spotlight, #twix-confetti-canvas, #twix-ripple-layer,
+  .twix-sheen::after, .twix-qr-scanner::after, .twix-hero::before, .twix-bar-fill::after {
     display: none !important;
     animation: none !important;
   }
 }
 
 @media print {
-  #twix-bg-canvas,
-  #twix-spotlight,
-  #twix-scroll-progress,
-  #twix-confetti-canvas,
-  #twix-ripple-layer,
-  .twix-qr-scanner::after,
-  .twix-sheen::after,
-  .twix-hero::before {
+  #twix-bg-canvas, #twix-spotlight, #twix-scroll-progress, #twix-confetti-canvas, #twix-ripple-layer,
+  .twix-qr-scanner::after, .twix-sheen::after, .twix-hero::before {
     display: none !important;
     animation: none !important;
   }
-  html.twix-app,
-  html.twix-app body {
-    background: #ffffff !important;
-  }
+  html.twix-app, html.twix-app body { background: #ffffff !important; }
 }
