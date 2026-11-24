@@ -2906,7 +2906,10 @@ const activateMatched = async () => {
 function AdminQRPrintModal({ devices, offers = [], config, adminSecret = '', isMaster = true, onRefresh = null, onClose, lang }) {
 const { showAlert, toast } = useTwixUI(); const base = window.location.origin + window.location.pathname, customQRs = config.customQRs || [];
 const [qKind, setQKind] = useState('info'), [qTitle, setQTitle] = useState(''), [qSub, setQSub] = useState(''), [qBody, setQBody] = useState(''), [qLink, setQLink] = useState(''), [qEditId, setQEditId] = useState('');
-const [aiPrompt, setAiPrompt] = useState(''), [aiBusy, setAiBusy] = useState(false);
+function AdminQRPrintModal({ devices, offers = [], tournaments = [], allCustomers = [], config, adminSecret = '', isMaster = true, onRefresh = null, onClose, lang }) {
+const { showAlert, toast } = useTwixUI(); const base = window.location.origin + window.location.pathname, customQRs = config.customQRs || [];
+const [qKind, setQKind] = useState('info'), [qTitle, setQTitle] = useState(''), [qSub, setQSub] = useState(''), [qBody, setQBody] = useState(''), [qLink, setQLink] = useState(''), [qEditId, setQEditId] = useState('');
+const [aiPrompt, setAiPrompt] = useState(''), [aiBusy, setAiBusy] = useState(false), [qrCat, setQrCat] = useState('all'), [vipPh, setVipPh] = useState('');
 const dlCard = async (qrTxt, title, sub, fname) => { const cv = await renderQRCardCanvas({ qrUrl: generateQRDataUrl(qrTxt), title, subtitle: sub, config }); const a = document.createElement('a'); a.download = fname + ".png"; a.href = cv.toDataURL(); a.click(); };
 const saveCustomQRs = async (nxt) => { await twixApi('/admin', { action: 'crud', table: 'site_settings', op: 'upsert', data: { key: 'config', data: { ...config, customQRs: nxt }, updated_at: new Date().toISOString() } }, { adminSecret }); onRefresh?.(); toast('✓ تم حفظ قائمة الـ QR!'); };
 const askAIForQR = async () => {
@@ -2929,26 +2932,86 @@ const nxt = qEditId ? customQRs.map(x => x.id === qEditId ? item : x) : [...cust
 await saveCustomQRs(nxt); setQTitle(''); setQSub(''); setQBody(''); setQLink(''); setQEditId('');
 };
 const activeOffers = (offers || []).filter(o => o.active !== false && (!(o.expires_at || o.expiresAt) || Number(o.expires_at || o.expiresAt) > Date.now()));
+const openTours = (tournaments || []).filter(t => t.status !== 'closed');
+const mainCards = [
+  ['TWIX-General', config.loungeName, base, 'امسح لزيارة التطبيق والأسعار 🎮'],
+  ['TWIX-BookNow', '🎮 استاند الحجز الفوري', base + '?page=booking', 'احجز شاشتك وأكلك أونلاين 🎮'],
+  ['TWIX-Signup', '👤 تسجيل حساب / حسابي', base + '?page=account', 'افتح حسابك واكسب نقط ومكافآت 👤'],
+  ['TWIX-Bundles', '🎁 الباقات الشهرية والتوفيرية', base + '?page=bundles', 'وفّر لـ 20% مع باقات TWIX 🎁'],
+  ['TWIX-Parties', '🎉 حجز الحفلات والمناسبات', base + '?page=parties', 'احجز الصالة كاملة لحفلتك 🎉'],
+  ['TWIX-InLounge', '🍔 منيو الكافتيريا والطاولة', base + '?page=in_lounge', 'اطلب لكرسيك أو نادي الكابتن 🛎️'],
+  ['TWIX-Wheel', '🎡 استاند المدخل (عجلة الحظ)', base + '?page=wheel', 'امسح للفوز بجائزة يومية 🎡'],
+  ['TWIX-Reviews', '⭐ قيّم تجربتك في TWIX', base + '?page=reviews', 'شاركنا تقييمك بضغطة واحدة ⭐'],
+  ['TWIX-TV', '📺 شاشة الصالة المباشرة (TV)', base + '?page=tv', 'افتح البث المباشر على Smart TV 📺'],
+  ['TWIX-Guide', '📜 الدليل والشروط والأحكام', base + '?page=guide', 'قوانين وشروط الصالة 📜']
+];
+const promoCards = [
+  ['TWIX-LatestOffer', '🔥 استاند الكاشير (أحدث عرض)', base + '?offer=latest#booking', 'امسح لاقتناص أحدث عرض 🔥'],
+  ['TWIX-Predict', '⚽ استاند الماتشات (توقعات)', base + '?page=predictions', 'توقع النتيجة واربح الجائزة ⚽'],
+  ['TWIX-Arena', '⚔️ ساحة التحديات والزعيم', base + '?page=challenges', 'تحدى الزعيم وسجل في البطولات ⚔️'],
+  ['TWIX-HallOfFame', '🌟 لوحة الأرقام القياسية', base + '?page=hall_of_fame', 'أبطال الصالة وأرقامهم القياسية 🏆'],
+  ['TWIX-Memories', '📸 نادي الذكريات', base + '?page=memories', 'أجمل صور ولحظات الصالة 📸']
+];
+const connectCards = [
+  ['TWIX-Channel', '📢 القناة الرسمية لـ TWIX', base + '?page=channel', 'تابع أحدث الأخبار والاستطلاعات 📢'],
+  ['TWIX-SquadHub', '👥 مركز الشلة والشات', base + '?page=squad_hub', 'اجمع شلتك وقسم الفاتورة 👥'],
+  ...(config.mapsUrl ? [['TWIX-Maps', '📍 موقع الصالة GPS', config.mapsUrl, 'افتح الموقع على خرائط جوجل 📍']] : []),
+  ...(config.whatsappNumber ? [['TWIX-WhatsApp', '💬 واتساب الصالة السريع', getWhatsAppUrl(config.whatsappNumber, 'general', {}, 'ar'), 'تواصل مباشرة عبر الواتساب 💬']] : []),
+  ...(config.socialLinks?.facebook ? [['TWIX-Facebook', '📘 فيسبوك TWIX', safeUrl(config.socialLinks.facebook), 'تابع صفحتنا على فيسبوك']] : []),
+  ...(config.socialLinks?.instagram ? [['TWIX-Instagram', '📸 إنستجرام TWIX', safeUrl(config.socialLinks.instagram), 'تابعنا على إنستجرام']] : []),
+  ...(config.socialLinks?.tiktok ? [['TWIX-TikTok', '🎵 تيك توك TWIX', safeUrl(config.socialLinks.tiktok), 'لقطات وأهداف الصالة على تيك توك']] : [])
+];
+const selVipCust = (allCustomers || []).find(c => c.phone === vipPh);
+const selVipCode = selVipCust ? getCustomerVipCode(selVipCust) : '';
+const selVipRef = selVipCust ? String(selVipCust.my_referral_code || selVipCust.public_id || ('TX-' + (selVipCust.phone || '').slice(-4))).toUpperCase() : '';
+const selVipUrl = selVipCust ? (base + '?vip=' + encodeURIComponent(selVipCode) + '&ref=' + encodeURIComponent(selVipRef)) : '';
+const renderCard = (fn, ttl, u, sub, borderCls = 'border-neutral-800', titleCls = 'text-amber-400') => (
+  <div key={fn} className={"p-3 bg-neutral-950 rounded-2xl border text-center space-y-1.5 " + borderCls}>
+    <strong className={"block truncate text-[11px] " + titleCls}>{ttl}</strong>
+    <span className="text-[9px] text-neutral-400 block truncate">{sub}</span>
+    <QRImg text={u} size={115} />
+    <div className="flex gap-1">
+      <button type="button" onClick={() => dlCard(u, ttl, sub, fn)} className="flex-1 py-1.5 bg-neutral-800 text-amber-300 rounded-xl font-bold text-[10px]">⬇️ PNG</button>
+      <button type="button" onClick={() => { navigator.clipboard?.writeText(u); toast('📋 تم نسخ الرابط'); }} className="px-2 py-1.5 bg-neutral-800 text-cyan-300 rounded-xl font-bold text-[10px]">📋</button>
+      <button type="button" onClick={() => writeNfcUrl(u).then(() => toast('✅ تمت البرمجة!')).catch(er => showAlert(er.message))} className="px-2 py-1.5 bg-amber-500 text-black rounded-xl font-black text-[10px]">📲 NFC</button>
+    </div>
+  </div>
+);
 return (
-<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4 text-xs"><div className="bg-neutral-900 border border-cyan-500/50 rounded-3xl p-4 sm:p-5 max-w-2xl w-full space-y-3 max-h-[90vh] overflow-y-auto no-scrollbar">
-<div className="flex justify-between items-center border-b border-neutral-800 pb-2"><strong className="text-cyan-300 text-sm">📱 {L('مركز الـ QR التلقائي والمخصص', 'Auto & Custom QR Hub', lang)}</strong><button onClick={onClose}>✕</button></div>
+<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-3 sm:p-4 text-xs"><div className="bg-neutral-900 border border-cyan-500/50 rounded-3xl p-4 sm:p-5 max-w-2xl w-full space-y-3 max-h-[90vh] overflow-y-auto no-scrollbar">
+<div className="flex justify-between items-center border-b border-neutral-800 pb-2"><strong className="text-cyan-300 text-sm">📱 {L('مركز الـ QR الشامل لكل الصالة', 'Complete Lounge QR Hub', lang)}</strong><button type="button" onClick={onClose} className="px-2 py-1 bg-neutral-800 rounded-lg">✕</button></div>
+<div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">{[['all', '📋 الكل'], ['main', '🏠 الاستقبال والحجز'], ['devices', '📺 الشاشات (' + devices.length + ')'], ['promos', '🔥 العروض والبطولات'], ['connect', '📶 الواي فاي والتواصل'], ['custom', '✨ المخصصة (' + customQRs.length + ')']].map(([k, l]) => <button key={k} type="button" onClick={() => setQrCat(k)} className={"px-2.5 py-1.5 rounded-xl font-black text-[10px] shrink-0 border " + (qrCat === k ? 'bg-amber-500 text-black border-amber-400' : 'bg-neutral-950 border-neutral-800 text-neutral-300')}>{l}</button>)}</div>
 {isMaster && <div className="bg-neutral-950 p-3 rounded-2xl border border-neutral-800 space-y-2">
-<div className="flex gap-1.5"><input value={aiPrompt} onChange={e => setAiPrompt(e.target.value)} placeholder="🤖 اطلب من الـ AI يجهزلك كارت QR (مثلاً: تعليمات بطولة الجمعة)..." className="flex-1 bg-neutral-900 p-1.5 rounded-xl text-white" /><button type="button" disabled={aiBusy} onClick={askAIForQR} className="px-3 bg-purple-600 text-white font-black rounded-xl shrink-0">{aiBusy ? '⏳' : '🤖 جهز بالـ AI'}</button></div>
+<div className="flex flex-wrap gap-1.5"><input value={aiPrompt} onChange={e => setAiPrompt(e.target.value)} placeholder="🤖 اطلب من الـ AI يجهزلك كارت QR..." className="flex-1 min-w-[140px] bg-neutral-900 p-1.5 rounded-xl text-white" /><button type="button" disabled={aiBusy} onClick={askAIForQR} className="px-3 py-1.5 bg-purple-600 text-white font-black rounded-xl shrink-0">{aiBusy ? '⏳' : '🤖 جهز بالـ AI'}</button></div>
 <form onSubmit={submitCustomQR} className="space-y-1.5">
-<div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5"><select value={qKind} onChange={e => { setQKind(e.target.value); setQBody(''); }} className="bg-neutral-900 p-1.5 rounded-xl text-amber-300 font-bold"><option value="info">📄 بطاقة معلومات تفتح عند العميل</option><option value="page">📍 قسم جاهز في التطبيق</option><option value="url">🔗 رابط خارجي مباشر</option></select><input required value={qTitle} onChange={e => setQTitle(e.target.value)} placeholder="عنوان الكود" className="bg-neutral-900 p-1.5 rounded-xl text-white" /><input value={qSub} onChange={e => setQSub(e.target.value)} placeholder="وصف صغير تحت العنوان" className="bg-neutral-900 p-1.5 rounded-xl text-white" /></div>
-{qKind === 'page' ? <select value={qBody} onChange={e => setQBody(e.target.value)} className="w-full bg-neutral-900 p-1.5 rounded-xl text-cyan-300"><option value="booking">🎮 الحجز</option><option value="bundles">🎁 الباقات</option><option value="parties">🎉 الحفلات</option><option value="channel">📢 القناة الرسمية</option><option value="challenges">⚔️ التحديات</option><option value="predictions">⚽ التوقعات</option><option value="wheel">🎡 عجلة الحظ</option><option value="in_lounge">🛎️ خدمات الطاولة</option></select> : <textarea required rows={2} value={qBody} onChange={e => setQBody(e.target.value)} placeholder={qKind === 'wifi' ? 'باسورد الواي فاي...' : (qKind === 'info' ? 'اكتب المعلومات اللي عايز العميل يشوفها أول ما يمسح الكود...' : 'https://...')} className="w-full bg-neutral-900 p-1.5 rounded-xl text-white" />}
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5"><select value={qKind} onChange={e => { setQKind(e.target.value); setQBody(''); }} className="bg-neutral-900 p-1.5 rounded-xl text-amber-300 font-bold"><option value="info">📄 بطاقة معلومات للعميل</option><option value="wifi">📶 شبكة Wi-Fi الصالة (اتصال تلقائي)</option><option value="page">📍 قسم جاهز في التطبيق</option><option value="url">🔗 رابط خارجي مباشر</option></select><input required value={qTitle} onChange={e => setQTitle(e.target.value)} placeholder={qKind === 'wifi' ? 'اسم شبكة الواي فاي (SSID)' : 'عنوان الكود'} className="bg-neutral-900 p-1.5 rounded-xl text-white" /><input value={qSub} onChange={e => setQSub(e.target.value)} placeholder="وصف صغير تحت العنوان" className="bg-neutral-900 p-1.5 rounded-xl text-white" /></div>
+{qKind === 'page' ? <select value={qBody} onChange={e => setQBody(e.target.value)} className="w-full bg-neutral-900 p-1.5 rounded-xl text-cyan-300"><option value="booking">🎮 الحجز</option><option value="bundles">🎁 الباقات</option><option value="parties">🎉 الحفلات</option><option value="channel">📢 القناة الرسمية</option><option value="challenges">⚔️ التحديات</option><option value="predictions">⚽ التوقعات</option><option value="wheel">🎡 عجلة الحظ</option><option value="in_lounge">🛎️ خدمات الطاولة</option><option value="reviews">⭐ التقييمات</option><option value="account">👤 حسابي</option></select> : <textarea required rows={2} value={qBody} onChange={e => setQBody(e.target.value)} placeholder={qKind === 'wifi' ? 'باسورد الواي فاي...' : (qKind === 'info' ? 'اكتب المعلومات اللي عايز العميل يشوفها أول ما يمسح الكود...' : 'https://...')} className="w-full bg-neutral-900 p-1.5 rounded-xl text-white" />}
 {qKind === 'info' && <input value={qLink} onChange={e => setQLink(e.target.value)} placeholder="رابط إضافي مع الكارت (اختياري)" className="w-full bg-neutral-900 p-1.5 rounded-xl text-cyan-300 font-mono" />}
 <div className="flex gap-1.5"><button className="flex-1 py-1.5 bg-amber-500 text-black font-black rounded-xl">{qEditId ? 'حفظ التعديل ✓' : '⚡ توليد وإضافة للقائمة'}</button>{qEditId && <button type="button" onClick={() => { setQEditId(''); setQTitle(''); setQSub(''); setQBody(''); setQLink(''); }} className="px-3 bg-neutral-800 rounded-xl">إلغاء</button>}</div>
 </form></div>}
+{(allCustomers || []).length > 0 && (qrCat === 'all' || qrCat === 'custom') && <div className="p-3 bg-neutral-950 rounded-2xl border border-amber-500/30 space-y-2"><div className="flex flex-wrap gap-1.5 items-center"><strong className="text-amber-300 text-[11px]">💳 استخراج QR كارت VIP لعميل:</strong><select value={vipPh} onChange={e => setVipPh(e.target.value)} className="flex-1 min-w-[160px] bg-neutral-900 p-1.5 rounded-xl text-cyan-300 font-bold"><option value="">-- اختر عميل مفعّل --</option>{allCustomers.filter(c => c.status === 'active').map(c => <option key={c.phone} value={c.phone}>{c.name} ({c.phone})</option>)}</select></div>{selVipCust && renderCard('VIP-' + selVipCode, '💳 ' + selVipCust.name, selVipUrl, 'كود: ' + selVipCode, 'border-amber-500/50', 'text-amber-300')}</div>}
 <div id="printable-qr-sheet" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-{[['TWIX-General', config.loungeName, base, 'امسح للحجز والعروض 🎮'], ['TWIX-Wheel', '🎡 استاند المدخل (عجلة الحظ)', base + '?page=wheel', 'امسح للفوز بجائزة يومية 🎡'], ['TWIX-LatestOffer', '🔥 استاند الكاشير (أحدث عرض)', base + '?offer=latest#booking', 'امسح لاقتناص العرض الحصري 🔥'], ['TWIX-Predict', '⚽ استاند الماتشات (توقعات)', base + '?page=predictions', 'توقع النتيجة واربح 35ج ⚽']].map(([fn, ttl, u, sub]) => (
-  <div key={fn} className="p-3 bg-neutral-950 rounded-2xl border border-neutral-800 text-center space-y-1.5"><strong className="text-amber-400 block truncate">{ttl}</strong><QRImg text={u} size={120} /><div className="flex gap-1"><button onClick={() => dlCard(u, ttl, sub, fn)} className="flex-1 py-1.5 bg-neutral-800 text-amber-300 rounded-xl font-bold text-[10px]">⬇️ PNG</button><button onClick={() => { navigator.clipboard?.writeText(u); toast('📋'); }} className="px-2 py-1.5 bg-neutral-800 text-cyan-300 rounded-xl font-bold text-[10px]">📋</button><button onClick={() => writeNfcUrl(u).then(() => toast('✅ تمت البرمجة!')).catch(er => showAlert(er.message))} className="px-2 py-1.5 bg-amber-500 text-black rounded-xl font-black text-[10px]">📲 NFC</button></div></div>
+{(qrCat === 'all' || qrCat === 'main') && mainCards.map(([fn, ttl, u, sub]) => renderCard(fn, ttl, u, sub))}
+{(qrCat === 'all' || qrCat === 'devices') && [...devices].sort((a, b) => Number(a.sort_order ?? a.sortOrder ?? 99) - Number(b.sort_order ?? b.sortOrder ?? 99)).map(d => renderCard('TWIX-' + d.id, '📺 ' + d.name, base + '?page=in_lounge&device=' + d.id, L('اطلب الكافتيريا لكرسيك 🍔', 'Order Snacks to Seat 🍔', lang), 'border-cyan-500/30', 'text-white'))}
+{(qrCat === 'all' || qrCat === 'promos') && <>
+  {promoCards.map(([fn, ttl, u, sub]) => renderCard(fn, ttl, u, sub, 'border-amber-500/30', 'text-amber-300'))}
+  {activeOffers.map(o => renderCard('TWIX-OFF-' + o.id, '🔥 ' + o.title + ' (' + o.price + 'ج)', base + '?offer=' + o.id + '#booking', o.detail || (o.price + ' EGP — TWIX'), 'border-pink-500/40', 'text-pink-300'))}
+  {openTours.map(t => renderCard('TWIX-TR-' + t.id, '🏆 ' + t.title, base + '?page=challenges', (t.game || '') + ' | الجائزة: ' + (t.prize_text || ''), 'border-purple-500/40', 'text-purple-300'))}
+</>}
+{(qrCat === 'all' || qrCat === 'connect') && connectCards.map(([fn, ttl, u, sub]) => renderCard(fn, ttl, u, sub, 'border-emerald-500/30', 'text-emerald-300'))}
+{(qrCat === 'all' || qrCat === 'custom') && customQRs.map(q => (
+  <div key={q.id} className="p-3 bg-neutral-950 rounded-2xl border border-purple-500/40 text-center space-y-1.5">
+    <div className="flex justify-between items-center gap-1"><strong className="text-purple-300 truncate">{q.title}</strong>{isMaster && <div className="flex gap-1 shrink-0"><button type="button" onClick={() => { setQEditId(q.id); setQKind(q.kind || 'info'); setQTitle(q.title); setQSub(q.subtitle || ''); setQBody(q.body || q.url || ''); setQLink(q.linkUrl || ''); }} className="text-amber-300 font-bold">✏️</button><button type="button" onClick={() => saveCustomQRs(customQRs.filter(x => x.id !== q.id))} className="text-rose-400 font-bold">✕</button></div>}</div>
+    <QRImg text={q.url} size={115} />
+    <div className="flex gap-1">
+      <button type="button" onClick={() => dlCard(q.url, q.title, q.subtitle, "TWIX-" + q.id)} className="flex-1 py-1.5 bg-neutral-800 text-purple-300 rounded-xl font-bold text-[10px]">⬇️ PNG</button>
+      <button type="button" onClick={() => { navigator.clipboard?.writeText(q.url); toast('📋'); }} className="px-2 py-1.5 bg-neutral-800 text-cyan-300 rounded-xl font-bold text-[10px]">📋</button>
+      <button type="button" onClick={() => writeNfcUrl(q.url).then(() => toast('✅ تمت البرمجة!')).catch(er => showAlert(er.message))} className="px-2 py-1.5 bg-amber-500 text-black rounded-xl font-black text-[10px]">📲 NFC</button>
+    </div>
+  </div>
 ))}
-{[...devices].sort((a, b) => Number(a.sort_order ?? a.sortOrder ?? 99) - Number(b.sort_order ?? b.sortOrder ?? 99)).map(d => { const du = base + "?page=in_lounge&device=" + d.id; return <div key={d.id} className="p-3 bg-neutral-950 rounded-2xl border border-neutral-800 text-center space-y-1.5"><strong className="text-white block truncate">📺 {d.name}</strong><QRImg text={du} size={120} /><div className="flex gap-1"><button onClick={() => dlCard(du, d.name, L('اطلب الكافتيريا لكرسيك 🍔', 'Order Snacks to Seat 🍔', lang), "TWIX-" + d.id)} className="flex-1 py-1.5 bg-neutral-800 text-cyan-300 rounded-xl font-bold text-[10px]">⬇️ PNG</button><button onClick={() => { navigator.clipboard?.writeText(du); toast('📋'); }} className="px-2 py-1.5 bg-neutral-800 text-amber-300 rounded-xl font-bold text-[10px]">📋</button><button onClick={() => writeNfcUrl(du).then(() => toast('✅ تمت برمجة ' + d.name)).catch(er => showAlert(er.message))} className="px-2 py-1.5 bg-amber-500 text-black rounded-xl font-black text-[10px]">📲 NFC</button></div></div>; })}
-{activeOffers.map(o => <div key={o.id} className="p-3 bg-neutral-950 rounded-2xl border border-pink-500/40 text-center space-y-1.5"><strong className="text-pink-300 block truncate">🔥 {o.title} ({o.price}ج)</strong><QRImg text={base + "?offer=" + o.id + "#booking"} size={120} /><button onClick={() => dlCard(base + "?offer=" + o.id + "#booking", o.title, o.price + " EGP — TWIX", "TWIX-OFF-" + o.id)} className="w-full py-1.5 bg-neutral-800 text-pink-300 rounded-xl font-bold">⬇️ PNG</button></div>)}
-{customQRs.map(q => <div key={q.id} className="p-3 bg-neutral-950 rounded-2xl border border-purple-500/40 text-center space-y-1.5"><div className="flex justify-between items-center gap-1"><strong className="text-purple-300 truncate">{q.title}</strong>{isMaster && <div className="flex gap-1 shrink-0"><button onClick={() => { setQEditId(q.id); setQKind(q.kind || 'info'); setQTitle(q.title); setQSub(q.subtitle || ''); setQBody(q.body || q.url || ''); setQLink(q.linkUrl || ''); }} className="text-amber-300 font-bold">✏️</button><button onClick={() => saveCustomQRs(customQRs.filter(x => x.id !== q.id))} className="text-rose-400 font-bold">✕</button></div>}</div><QRImg text={q.url} size={120} /><button onClick={() => dlCard(q.url, q.title, q.subtitle, "TWIX-" + q.id)} className="w-full py-1.5 bg-neutral-800 text-purple-300 rounded-xl font-bold">⬇️ PNG</button></div>)}
 </div>
-<div className="flex gap-2 pt-2 border-t border-neutral-800"><button onClick={() => { document.body.classList.add('printing-qr'); window.print(); setTimeout(() => document.body.classList.remove('printing-qr'), 1500); }} className="flex-1 py-2.5 bg-cyan-500 text-black font-black rounded-xl">🖨️ {L('طباعة كامل الكروت / PDF', 'Print All QR / PDF', lang)}</button><button onClick={onClose} className="px-4 py-2.5 bg-neutral-800 text-white rounded-xl font-bold">{L('إغلاق', 'Close', lang)}</button></div>
+<div className="flex gap-2 pt-2 border-t border-neutral-800"><button type="button" onClick={() => { document.body.classList.add('printing-qr'); window.print(); setTimeout(() => document.body.classList.remove('printing-qr'), 1500); }} className="flex-1 py-2.5 bg-cyan-500 text-black font-black rounded-xl">🖨️ {L('طباعة الكروت المعروضة / PDF', 'Print Visible QRs / PDF', lang)}</button><button type="button" onClick={onClose} className="px-4 py-2.5 bg-neutral-800 text-white rounded-xl font-bold">{L('إغلاق', 'Close', lang)}</button></div>
 </div></div>
 );
 }
