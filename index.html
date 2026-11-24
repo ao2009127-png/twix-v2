@@ -2553,7 +2553,7 @@ const [topPh, setTopPh] = useState(''), [topNm, setTopNm] = useState(''), [topRe
 const [showEdit, setShowEdit] = useState(false), [edName, setEdName] = useState(''), [edWa, setEdWa] = useState(''), [edPass, setEdPass] = useState(''), [edAva, setEdAva] = useState(null), [edBirth, setEdBirth] = useState(''), [edIdDoc, setEdIdDoc] = useState(null);
 const [reschedBk, setReschedBk] = useState(null), [resDate, setResDate] = useState(''), [resTime, setResTime] = useState('');
 const [rateBk, setRateBk] = useState(null), [rateStars, setRateStars] = useState(5), [rateTags, setRateTags] = useState([]), [rateText, setRateText] = useState('');
-const [chatDraft, setChatDraft] = useState(chatInitDraft || ''), [busy, setBusy] = useState(false);
+const [chatDraft, setChatDraft] = useState(chatInitDraft || ''), [busy, setBusy] = useState(false), [showRefQR, setShowRefQR] = useState(false);
 const [showBuyVip, setShowBuyVip] = useState(false), [vipPrintName, setVipPrintName] = useState(''), [vipPay, setVipPay] = useState('cash_lounge'), [vipHybridWal, setVipHybridWal] = useState(0), [vipWalType, setVipWalType] = useState('vodafone'), [vipSender, setVipSender] = useState(''), [vipRec, setVipRec] = useState(''), [myVipOrders, setMyVipOrders] = useState([]);
 const loadMyVipOrders = () => { if (!currentCustomer?.phone) return; twixApi('/in-lounge', { action: 'list', deviceId: 'vip_card' }, { skipAuth: true }).then(r => setMyVipOrders((r?.list || []).filter(x => parseVipMeta(x.detail)?.ph === currentCustomer.phone))).catch(() => {}); };
 useEffect(() => { if (tab === 'vip_card') loadMyVipOrders(); }, [tab, currentCustomer?.phone]);
