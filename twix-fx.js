@@ -1,6 +1,5 @@
 /* ==========================================================================
-   TWIX Gaming Lounge — Visual, Animation & Gaming SFX Engine (twix-fx.js)
-   Zero-invasive React enhancer + Pure Web Audio Harmonic Synthesizer.
+   TWIX Gaming Lounge — Visual, Modal-Centering & Gaming SFX Engine (twix-fx.js)
    ========================================================================== */
 (function () {
   'use strict';
@@ -33,6 +32,20 @@
     } catch (e) {}
   }
 
+  /* Guarantee NO parent transform ever traps any position:fixed modal at the bottom */
+  function releaseModalAncestors(modal) {
+    try {
+      modal.style.position = 'fixed';
+      modal.style.inset = '0px';
+      var p = modal.parentElement;
+      while (p && p !== document.body && p !== document.documentElement) {
+        p.classList.remove('twix-stagger', 'twix-tilt', 'twix-page-enter', 'twix-modal-pop', 'twix-sheen');
+        if (p.style && p.style.transform) p.style.transform = '';
+        p = p.parentElement;
+      }
+    } catch (e) {}
+  }
+
   /* ========================================================================
      AUDIO ENGINE: TwixSFX (Web Audio API PS5/Cyber-Gold Sound Synthesizer)
      ======================================================================== */
@@ -58,7 +71,6 @@
 
   function isMicOrCallBusy() {
     try {
-      // Suppress decorative UI clicks while recording voice note or in active video/voice call
       if (document.querySelector('#root .bg-rose-950\\/90, #root .border-emerald-500\\/60 video')) return true;
     } catch (e) {}
     return false;
@@ -81,13 +93,9 @@
         masterGain.connect(comp);
         comp.connect(audioCtx.destination);
       }
-      if (audioCtx.state === 'suspended') {
-        audioCtx.resume().catch(function () {});
-      }
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(function () {});
       return audioCtx;
-    } catch (e) {
-      return null;
-    }
+    } catch (e) { return null; }
   }
 
   function tone(opts) {
@@ -132,7 +140,6 @@
     clearWheelTicks();
     if (isSoundMuted()) return;
     ensureAudio();
-    // 26 ticks over 2450ms matching cubic-bezier(0.17, 0.67, 0.12, 0.99) deceleration
     var totalTicks = 26;
     var totalMs = 2420;
     for (var i = 0; i < totalTicks; i++) {
@@ -141,8 +148,7 @@
         var delayMs = Math.round(Math.pow(progress, 2.05) * totalMs);
         var tid = setTimeout(function () {
           if (isSoundMuted()) return;
-          var pitch = 1380 - idx * 14;
-          tone({ freq: pitch, endFreq: 430, type: 'triangle', gain: 0.12, dur: 0.028, filterHz: 3200 });
+          tone({ freq: 1380 - idx * 14, endFreq: 430, type: 'triangle', gain: 0.12, dur: 0.028, filterHz: 3200 });
         }, delayMs);
         wheelTickTimers.push(tid);
       })(i);
@@ -163,12 +169,10 @@
         tone({ freq: 860, endFreq: 520, type: 'sine', gain: 0.12, dur: 0.042 });
         tone({ freq: 1450, endFreq: 900, type: 'triangle', gain: 0.04, dur: 0.025, filterHz: 3000 });
         return true;
-
       case 'nav':
         tone({ freq: 587.33, type: 'sine', gain: 0.08, dur: 0.085 });
         tone({ freq: 880, type: 'sine', gain: 0.08, dur: 0.14, delay: 0.035 });
         return true;
-
       case 'plus':
         clearTimeout(comboResetTimer);
         var mult = Math.pow(1.059463, Math.min(comboCount, 7));
@@ -177,68 +181,55 @@
         tone({ freq: 523.25 * mult, type: 'sine', gain: 0.13, dur: 0.07 });
         tone({ freq: 783.99 * mult, type: 'sine', gain: 0.11, dur: 0.11, delay: 0.035 });
         return true;
-
       case 'minus':
         comboCount = Math.max(0, comboCount - 1);
         tone({ freq: 523.25, type: 'sine', gain: 0.11, dur: 0.065 });
         tone({ freq: 392, type: 'sine', gain: 0.1, dur: 0.1, delay: 0.035 });
         return true;
-
       case 'toggle':
       case 'react':
         tone({ freq: 470, endFreq: 940, type: 'sine', gain: 0.12, dur: 0.072 });
         return true;
-
       case 'slot':
       case 'pay':
         tone({ freq: 659.25, type: 'triangle', gain: 0.1, dur: 0.08, filterHz: 2800 });
         tone({ freq: 987.77, type: 'sine', gain: 0.1, dur: 0.14, delay: 0.04 });
         return true;
-
       case 'book':
         tone({ freq: 587.33, type: 'sine', gain: 0.11, dur: 0.08 });
         tone({ freq: 739.99, type: 'sine', gain: 0.11, dur: 0.09, delay: 0.05 });
         tone({ freq: 880, type: 'sine', gain: 0.12, dur: 0.14, delay: 0.1 });
         tone({ freq: 1174.66, type: 'triangle', gain: 0.1, dur: 0.22, delay: 0.15, filterHz: 4200 });
         return true;
-
       case 'hover':
         if (Date.now() - lastHoverMs < 110) return true;
         lastHoverMs = Date.now();
         tone({ freq: 1180, endFreq: 1340, type: 'sine', gain: 0.028, dur: 0.026 });
         return true;
-
       case 'qr':
         tone({ freq: 760, endFreq: 1520, type: 'sine', gain: 0.085, dur: 0.12 });
         tone({ freq: 1520, endFreq: 1140, type: 'sine', gain: 0.07, dur: 0.11, delay: 0.09 });
         return true;
-
       case 'msgSend':
         tone({ freq: 480, endFreq: 890, type: 'sine', gain: 0.1, dur: 0.075 });
         return true;
-
       case 'msgIn':
         tone({ freq: 880, type: 'sine', gain: 0.075, dur: 0.1 });
         tone({ freq: 1318.51, type: 'sine', gain: 0.085, dur: 0.17, delay: 0.055 });
         return true;
-
       case 'bell':
         tone({ freq: 1318.51, type: 'sine', gain: 0.095, dur: 0.16 });
         tone({ freq: 987.77, type: 'sine', gain: 0.085, dur: 0.22, delay: 0.07 });
         return true;
-
       case 'modalOpen':
         tone({ freq: 370, endFreq: 610, type: 'sine', gain: 0.055, dur: 0.1 });
         return true;
-
       case 'wheelLose':
         tone({ freq: 392, endFreq: 369, type: 'triangle', gain: 0.11, dur: 0.16, filterHz: 2200 });
         tone({ freq: 349.23, endFreq: 311.13, type: 'triangle', gain: 0.1, dur: 0.24, delay: 0.16, filterHz: 2000 });
         return true;
-
       case 'cash':
       case 'win':
-        // PlayStation Trophy / Gold Coins Arpeggio
         tone({ freq: 261.63, type: 'triangle', gain: 0.08, dur: 0.36, filterHz: 2000 });
         tone({ freq: 523.25, type: 'sine', gain: 0.14, dur: 0.12 });
         tone({ freq: 659.25, type: 'sine', gain: 0.14, dur: 0.12, delay: 0.065 });
@@ -246,28 +237,23 @@
         tone({ freq: 987.77, type: 'sine', gain: 0.12, dur: 0.16, delay: 0.195 });
         tone({ freq: 1046.5, type: 'triangle', gain: 0.14, dur: 0.36, delay: 0.26, filterHz: 4600 });
         return true;
-
       case 'countdown':
         tone({ freq: 880, endFreq: 440, type: 'sine', gain: 0.18, dur: 0.28 });
         return true;
-
       case 'alert':
         tone({ freq: 340, endFreq: 280, type: 'triangle', gain: 0.16, dur: 0.11, filterHz: 2200 });
         tone({ freq: 275, endFreq: 210, type: 'triangle', gain: 0.15, dur: 0.19, delay: 0.11, filterHz: 2000 });
         return true;
-
       case 'admin_new':
         [880, 1174.66, 1567.98].forEach(function (f, i) {
           tone({ freq: f, type: 'triangle', gain: 0.22, dur: 0.17, delay: i * 0.17, filterHz: 4200 });
         });
         return true;
-
       case 'alarm':
         [1046.5, 1318.51, 1046.5, 1318.51].forEach(function (f, i) {
           tone({ freq: f, type: 'triangle', gain: 0.22, dur: 0.17, delay: i * 0.17, filterHz: 4200 });
         });
         return true;
-
       default:
         return false;
     }
@@ -359,29 +345,16 @@
     ctx.lineWidth = 1.25;
 
     if (p.kind === 'dot') {
-      ctx.beginPath();
-      ctx.arc(0, 0, p.r, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, p.r, 0, Math.PI * 2); ctx.fill();
     } else if (p.kind === 'cir') {
-      ctx.beginPath();
-      ctx.arc(0, 0, p.r, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, p.r, 0, Math.PI * 2); ctx.stroke();
     } else if (p.kind === 'sq') {
       ctx.strokeRect(-p.r, -p.r, p.r * 2, p.r * 2);
     } else if (p.kind === 'tri') {
-      ctx.beginPath();
-      ctx.moveTo(0, -p.r * 1.15);
-      ctx.lineTo(p.r, p.r * 0.85);
-      ctx.lineTo(-p.r, p.r * 0.85);
-      ctx.closePath();
-      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, -p.r * 1.15); ctx.lineTo(p.r, p.r * 0.85); ctx.lineTo(-p.r, p.r * 0.85); ctx.closePath(); ctx.stroke();
     } else {
-      ctx.beginPath();
-      ctx.moveTo(-p.r * 0.85, -p.r * 0.85);
-      ctx.lineTo(p.r * 0.85, p.r * 0.85);
-      ctx.moveTo(p.r * 0.85, -p.r * 0.85);
-      ctx.lineTo(-p.r * 0.85, p.r * 0.85);
-      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-p.r * 0.85, -p.r * 0.85); ctx.lineTo(p.r * 0.85, p.r * 0.85);
+      ctx.moveTo(p.r * 0.85, -p.r * 0.85); ctx.lineTo(-p.r * 0.85, p.r * 0.85); ctx.stroke();
     }
     ctx.restore();
   }
@@ -396,9 +369,7 @@
     if (!isAdminView()) {
       for (var i = 0; i < bgParticles.length; i++) {
         var p = bgParticles[i];
-        p.x += p.vx;
-        p.y += p.vy;
-        p.rot += p.vRot;
+        p.x += p.vx; p.y += p.vy; p.rot += p.vRot;
         if (p.y < -24) { p.y = h + 20; p.x = Math.random() * w; }
         if (p.x < -24) p.x = w + 20;
         if (p.x > w + 24) p.x = -20;
@@ -409,9 +380,7 @@
   }
 
   function startBgLoop() {
-    if (!bgRaf && !document.hidden && !isReduced()) {
-      bgRaf = requestAnimationFrame(stepBg);
-    }
+    if (!bgRaf && !document.hidden && !isReduced()) bgRaf = requestAnimationFrame(stepBg);
   }
 
   /* ------------------------------------------------------------------------
@@ -463,12 +432,7 @@
     var alive = [];
     for (var i = 0; i < confPieces.length; i++) {
       var c = confPieces[i];
-      c.x += c.vx;
-      c.y += c.vy;
-      c.vy += 0.26;
-      c.vx *= 0.985;
-      c.rot += c.vRot;
-      c.life -= 0.011;
+      c.x += c.vx; c.y += c.vy; c.vy += 0.26; c.vx *= 0.985; c.rot += c.vRot; c.life -= 0.011;
       if (c.life > 0 && c.y < h + 30) {
         alive.push(c);
         confCtx.save();
@@ -485,7 +449,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     4. Tactile Wave + Context-Aware Sound Triggering on Every Interaction
+     4. Tactile Wave + Context-Aware Sound Triggering
      ------------------------------------------------------------------------ */
   document.addEventListener('pointerdown', function (e) {
     ensureAudio();
@@ -503,18 +467,15 @@
     setTimeout(kill, 650);
   }, { passive: true });
 
-  // Capture-phase click runs BEFORE React onClick, preventing duplicate sounds & giving semantic SFX
   document.addEventListener('click', function (e) {
     ensureAudio();
     var el = e.target && e.target.closest ? e.target.closest('button, a, [role="button"], summary, input[type="checkbox"]') : null;
-    if (!el || el.disabled) return;
-    if (isMicOrCallBusy()) return;
+    if (!el || el.disabled || isMicOrCallBusy()) return;
 
     var txt = (el.textContent || '').trim();
     var cls = el.className || '';
     var admin = isAdminView();
 
-    // Sound Toggle button in Settings: if turning ON from muted state, play preview chime after React updates
     if (txt.indexOf('الصوت: مكتوم') !== -1 || txt.indexOf('Sound: Muted') !== -1) {
       setTimeout(function () { playSfx('win', true); }, 60);
       return;
@@ -523,36 +484,21 @@
     if (isSoundMuted()) return;
     lastUiSoundMs = Date.now();
 
-    if (el.tagName === 'INPUT' && el.type === 'checkbox') {
-      playSfx('toggle');
-    } else if (el.closest('header nav') || el.classList.contains('twix-nav-pill')) {
-      playSfx('nav');
-    } else if (txt === '+' && el.parentElement && el.parentElement.querySelector('span.font-mono')) {
-      playSfx('plus');
-    } else if (txt === '-' && el.parentElement && el.parentElement.querySelector('span.font-mono')) {
-      playSfx('minus');
-    } else if (txt.indexOf('🔔') !== -1 && el.closest('header')) {
-      playSfx('bell');
-    } else if (cls.indexOf('twix-slot-pill') !== -1 || cls.indexOf('twix-pay-option') !== -1) {
-      playSfx('slot');
-    } else if (txt.indexOf('المتابعة للدفع') !== -1 || txt.indexOf('Continue to Payment') !== -1 || txt.indexOf('دفع الحفلة') !== -1 || txt.indexOf('Pay Full Party') !== -1) {
-      playSfx('book');
-    } else if (/^(❤️|🔥|😂|👍|👏|🎮)/.test(txt) && txt.length <= 8) {
-      playSfx('react');
-    } else if ((txt === 'إرسال' || txt === 'Send' || txt === 'Go') && el.closest('form')) {
-      playSfx('msgSend');
-    } else if (cls.indexOf('twix-cta-pulse') !== -1 || txt.indexOf('احجز') !== -1 || txt.indexOf('Book') !== -1) {
-      playSfx('nav');
-    } else if (txt.indexOf('QR') !== -1 || txt.indexOf('🎟️') !== -1) {
-      playSfx('qr');
-    } else if (!admin && (txt.indexOf('دَوّر') !== -1 || txt.indexOf('SPIN') !== -1)) {
-      playSfx('toggle');
-    } else {
-      playSfx('tap');
-    }
+    if (el.tagName === 'INPUT' && el.type === 'checkbox') playSfx('toggle');
+    else if (el.closest('header nav') || el.classList.contains('twix-nav-pill')) playSfx('nav');
+    else if (txt === '+' && el.parentElement && el.parentElement.querySelector('span.font-mono')) playSfx('plus');
+    else if (txt === '-' && el.parentElement && el.parentElement.querySelector('span.font-mono')) playSfx('minus');
+    else if (txt.indexOf('🔔') !== -1 && el.closest('header')) playSfx('bell');
+    else if (cls.indexOf('twix-slot-pill') !== -1 || cls.indexOf('twix-pay-option') !== -1) playSfx('slot');
+    else if (txt.indexOf('المتابعة للدفع') !== -1 || txt.indexOf('Continue to Payment') !== -1 || txt.indexOf('دفع الحفلة') !== -1 || txt.indexOf('Pay Full Party') !== -1) playSfx('book');
+    else if (/^(❤️|🔥|😂|👍|👏|🎮)/.test(txt) && txt.length <= 8) playSfx('react');
+    else if ((txt === 'إرسال' || txt === 'Send' || txt === 'Go') && el.closest('form')) playSfx('msgSend');
+    else if (cls.indexOf('twix-cta-pulse') !== -1 || txt.indexOf('احجز') !== -1 || txt.indexOf('Book') !== -1) playSfx('nav');
+    else if (txt.indexOf('QR') !== -1 || txt.indexOf('🎟️') !== -1) playSfx('qr');
+    else if (!admin && (txt.indexOf('دَوّر') !== -1 || txt.indexOf('SPIN') !== -1)) playSfx('toggle');
+    else playSfx('tap');
   }, true);
 
-  // Subtle PS5-style hover tick on desktop mouse over interactive cards/nav
   document.addEventListener('pointerover', function (e) {
     if (e.pointerType !== 'mouse' || isAdminView() || isSoundMuted() || isMicOrCallBusy()) return;
     var card = e.target && e.target.closest ? e.target.closest('.twix-tilt, .twix-nav-pill, .twix-slot-pill, .twix-svc-btn, .twix-ai-fab') : null;
@@ -578,7 +524,7 @@
      5. 3D Holographic Card Tilt Binder
      ------------------------------------------------------------------------ */
   function bindTilt(el) {
-    if (!el || el.dataset.twixTiltBound) return;
+    if (!el || el.dataset.twixTiltBound || el.classList.contains('fixed') || el.querySelector('.fixed')) return;
     el.dataset.twixTiltBound = '1';
     el.classList.add('twix-tilt');
     el.addEventListener('pointermove', function (e) {
@@ -596,14 +542,18 @@
     }, { passive: true });
   }
 
- /* ------------------------------------------------------------------------
-     6. Smart Semantic Auto-Enhancer for Every Corner of TWIX
+  /* ------------------------------------------------------------------------
+     6. Smart Semantic Auto-Enhancer
      ------------------------------------------------------------------------ */
   function staggerOnce(el, idx) {
     if (!el || el.dataset.twixStagger) return;
+    if (el.classList.contains('fixed') || el.querySelector('.fixed')) return;
     el.dataset.twixStagger = '1';
-    el.style.setProperty('--twix-d', Math.min(idx, 8) * 48 + 'ms');
+    el.style.setProperty('--twix-d', Math.min(idx, 8) * 45 + 'ms');
     el.classList.add('twix-stagger');
+    var clean = function () { el.classList.remove('twix-stagger'); };
+    el.addEventListener('animationend', clean, { once: true });
+    setTimeout(clean, 850);
   }
 
   var wheelWasSpinning = false;
@@ -623,15 +573,13 @@
       var brand = header.querySelector('.cursor-pointer.select-none');
       if (brand) brand.classList.add('twix-brand-logo');
 
-      var navBtns = header.querySelectorAll('nav button');
-      navBtns.forEach(function (b) {
+      header.querySelectorAll('nav button').forEach(function (b) {
         b.classList.add('twix-nav-pill');
         if (b.classList.contains('bg-amber-500')) b.classList.add('twix-nav-active');
         else b.classList.remove('twix-nav-active');
       });
 
-      var actionBtns = header.querySelectorAll('div.relative > button');
-      actionBtns.forEach(function (b) {
+      header.querySelectorAll('div.relative > button').forEach(function (b) {
         var txt = b.textContent || '';
         if (txt.indexOf('🔔') !== -1) {
           if (b.querySelector('.bg-rose-600')) b.classList.add('twix-bell-alert');
@@ -644,15 +592,7 @@
       });
 
       var drawer = header.querySelector('div.xl\\:hidden.bg-neutral-900');
-      if (drawer) {
-        drawer.classList.add('twix-drawer-in');
-        drawer.querySelectorAll('button').forEach(function (btn, idx) {
-          if (!btn.dataset.twixDrawerStag) {
-            btn.dataset.twixDrawerStag = '1';
-            btn.style.setProperty('--twix-d', Math.min(idx, 12) * 24 + 'ms');
-          }
-        });
-      }
+      if (drawer) drawer.classList.add('twix-drawer-in');
     }
 
     // --- Main Page Elements ---
@@ -661,16 +601,15 @@
       var isTv = (main.textContent || '').indexOf('شاشة الصالة المباشرة') !== -1 || (main.textContent || '').indexOf('Live Lounge Screen') !== -1;
 
       if (!adminMode) {
-        var topCards = main.querySelectorAll(':scope > div > div, :scope > div > form, :scope > div > details, .grid > div');
+        var topCards = main.querySelectorAll(':scope > div > div:not(.fixed), :scope > div > form, :scope > div > details, .grid > div:not(.fixed)');
         var stagIdx = 0;
         topCards.forEach(function (el) {
-          if (el.classList.contains('rounded-3xl') || el.classList.contains('rounded-2xl')) {
-            if (!el.closest('.overflow-y-auto')) staggerOnce(el, stagIdx++);
+          if ((el.classList.contains('rounded-3xl') || el.classList.contains('rounded-2xl')) && !el.closest('.overflow-y-auto')) {
+            staggerOnce(el, stagIdx++);
           }
         });
       }
 
-      // Hero Banner
       var hero = main.querySelector('.bg-gradient-to-b.from-neutral-900.to-neutral-950.rounded-3xl');
       if (hero) {
         hero.classList.add('twix-hero');
@@ -680,8 +619,8 @@
         if (heroCta) heroCta.classList.add('twix-cta-pulse');
       }
 
-      // Capacity Banner, Offers, Happy Hour, Boss, Pricing
       main.querySelectorAll('.rounded-3xl').forEach(function (box) {
+        if (box.classList.contains('fixed') || box.querySelector('.fixed')) return;
         var t = box.textContent || '';
         if (t.indexOf('أجهزة مشغولة') !== -1 || (t.indexOf('Busy') !== -1 && box.querySelector('span.text-2xl'))) {
           box.classList.add('twix-capacity-banner');
@@ -691,7 +630,7 @@
         if (t.indexOf('عروض الصالة الحصرية الآن') !== -1 || t.indexOf('Exclusive Lounge Offers Now') !== -1) {
           box.classList.add('twix-offers-box');
           box.querySelectorAll('.rounded-2xl').forEach(function (oc) {
-            oc.classList.add('twix-offer-card', 'twix-sheen');
+            oc.classList.add('twix-sheen');
             bindTilt(oc);
           });
         }
@@ -711,26 +650,20 @@
         }
       });
 
-      // Top 3 Podium
       main.querySelectorAll('.grid.md\\:grid-cols-3 > .rounded-3xl').forEach(function (pod) {
         if (pod.classList.contains('border-amber-500')) {
           pod.classList.add('twix-podium-1');
           bindTilt(pod);
           var cr = pod.querySelector('span.text-4xl');
           if (cr) cr.classList.add('twix-crown-float');
-        } else if (pod.classList.contains('border-slate-400\\/40')) {
-          pod.classList.add('twix-podium-2');
-          bindTilt(pod);
-        } else if (pod.classList.contains('border-amber-700\\/40')) {
-          pod.classList.add('twix-podium-3');
+        } else if (pod.classList.contains('border-slate-400\\/40') || pod.classList.contains('border-amber-700\\/40')) {
           bindTilt(pod);
         }
       });
 
-      // Hall of Fame & Monthly Packs & Bundles
       if (!adminMode) {
         main.querySelectorAll('.rounded-3xl').forEach(function (card) {
-          if (card.querySelector('form, input, textarea, select')) return;
+          if (card.classList.contains('fixed') || card.querySelector('.fixed, form, input, textarea, select')) return;
           var cls = card.className || '';
           var ct = card.textContent || '';
           if ((cls.indexOf('border-purple-500/40') !== -1 && (ct.indexOf('شراء الباقة') !== -1 || ct.indexOf('Buy Pack') !== -1)) ||
@@ -742,7 +675,6 @@
         });
       }
 
-      // VIP Card Preview Box
       main.querySelectorAll('.grid.sm\\:grid-cols-2 .space-y-1.text-center').forEach(function (vc) {
         if (vc.querySelector('img.cursor-zoom-in')) {
           vc.classList.add('twix-vip-card', 'twix-sheen');
@@ -750,7 +682,6 @@
         }
       });
 
-      // Lucky Wheel Arcade Rim + Spin Sound Sequence + Outcome Sound
       var wheelEl = main.querySelector('.w-64.h-64.relative');
       if (wheelEl && (wheelEl.textContent || '').indexOf('▼') !== -1) {
         wheelEl.classList.add('twix-wheel-stage');
@@ -775,46 +706,35 @@
         if (outcomeH3 && !outcomeH3.dataset.twixWheelRes) {
           outcomeH3.dataset.twixWheelRes = '1';
           var outTxt = outcomeH3.textContent || '';
-          if (outTxt.indexOf('حظ أوفر') !== -1 || outTxt.indexOf('Better luck') !== -1) {
-            playSfx('wheelLose');
-          }
+          if (outTxt.indexOf('حظ أوفر') !== -1 || outTxt.indexOf('Better luck') !== -1) playSfx('wheelLose');
         }
       } else {
         wheelWasSpinning = false;
         clearWheelTicks();
       }
 
-      // VS badges
       main.querySelectorAll('span').forEach(function (sp) {
         if ((sp.textContent || '').trim() === 'VS') sp.classList.add('twix-vs-pulse');
       });
 
-      // Progress Bars
       main.querySelectorAll('.rounded-full > div.bg-gradient-to-r, .rounded > div.bg-amber-500').forEach(function (bar) {
         bar.classList.add('twix-bar-fill');
       });
 
-      // Ready Achievements
       main.querySelectorAll('.bg-amber-500\\/15.border-amber-500').forEach(function (ach) {
         if ((ach.textContent || '').indexOf('استلام') !== -1 || (ach.textContent || '').indexOf('Claim') !== -1) {
           ach.classList.add('twix-achieve-ready');
         }
       });
 
-      // Booking Slots, Payment Options, InLounge Buttons
       main.querySelectorAll('button.rounded-xl.font-mono.border').forEach(function (sl) {
         sl.classList.add('twix-slot-pill');
         if (sl.classList.contains('ring-2')) sl.classList.add('twix-slot-active');
         else sl.classList.remove('twix-slot-active');
       });
-      main.querySelectorAll('button.rounded-2xl.border.text-right').forEach(function (po) {
-        po.classList.add('twix-pay-option');
-      });
-      main.querySelectorAll('.grid.grid-cols-2 > button.rounded-2xl').forEach(function (sb) {
-        sb.classList.add('twix-svc-btn');
-      });
+      main.querySelectorAll('button.rounded-2xl.border.text-right').forEach(function (po) { po.classList.add('twix-pay-option'); });
+      main.querySelectorAll('.grid.grid-cols-2 > button.rounded-2xl').forEach(function (sb) { sb.classList.add('twix-svc-btn'); });
 
-    // QR Ticket Scanner Sound (when newly rendered)
       main.querySelectorAll('.twix-qr-scanner').forEach(function (qr) {
         if (!qr.dataset.twixQrSfx) {
           qr.dataset.twixQrSfx = '1';
@@ -822,12 +742,10 @@
         }
       });
 
-      // Hover Chips
       main.querySelectorAll('span.rounded-xl.text-\\[10px\\], span.rounded-lg.text-\\[10px\\]').forEach(function (ch) {
         if (!adminMode) ch.classList.add('twix-chip-hover');
       });
 
-      // Snack Quantity Pop Detection
       main.querySelectorAll('div.rounded-xl > span.font-mono.font-bold, div.rounded-lg > span.font-mono.font-bold').forEach(function (qSpan) {
         var cur = (qSpan.textContent || '').trim();
         var prev = qSpan.dataset.twixQty;
@@ -839,15 +757,11 @@
         qSpan.dataset.twixQty = cur;
       });
 
-      // Stories, Chat Messages (with incoming sound!), Call Glow, Memories
-      main.querySelectorAll('.bg-gradient-to-tr.from-amber-500.via-pink-500').forEach(function (st) {
-        st.classList.add('twix-story-ring');
-      });
+      main.querySelectorAll('.bg-gradient-to-tr.from-amber-500.via-pink-500').forEach(function (st) { st.classList.add('twix-story-ring'); });
 
       main.querySelectorAll('.overflow-y-auto').forEach(function (chatBox) {
         var isInitialized = chatBox.dataset.twixChatInit === '1';
-        var msgs = chatBox.querySelectorAll(':scope > div.rounded-2xl');
-        msgs.forEach(function (msg) {
+        chatBox.querySelectorAll(':scope > div.rounded-2xl').forEach(function (msg) {
           if (!msg.dataset.twixMsg) {
             msg.dataset.twixMsg = '1';
             if (!adminMode) msg.classList.add('twix-msg-in');
@@ -860,28 +774,23 @@
         chatBox.dataset.twixChatInit = '1';
       });
 
-      main.querySelectorAll('.relative.bg-black.rounded-2xl.border-rose-500').forEach(function (spk) {
-        spk.classList.add('twix-speaker-glow');
-      });
+      main.querySelectorAll('.relative.bg-black.rounded-2xl.border-rose-500').forEach(function (spk) { spk.classList.add('twix-speaker-glow'); });
       main.querySelectorAll('.rounded-3xl.overflow-hidden').forEach(function (mem) {
         if (mem.querySelector('img.h-52')) mem.classList.add('twix-memory-card');
       });
 
-      // TV Display Mode
       if (isTv) {
         var tvH = main.querySelector('.border-2.border-amber-500\\/50.rounded-3xl');
         if (tvH) tvH.classList.add('twix-tv-header');
         var tvF = main.querySelector('.from-amber-500\\/20.via-purple-600\\/20');
         if (tvF) tvF.classList.add('twix-tv-feed');
         main.querySelectorAll('.grid.lg\\:grid-cols-4 > div').forEach(function (tc) {
-          tc.classList.add('twix-tv-card');
           var ic = tc.querySelector('span.text-lg');
           if (ic) ic.classList.add('twix-status-beacon');
         });
       }
-    }
-
-    // --- Floating AI Assistant Widget ---
+                                                     }
+     // --- Floating AI Assistant ---
     var aiWrap = root.querySelector('div.fixed.z-40');
     if (aiWrap) {
       var aiPanel = aiWrap.querySelector('div.bg-neutral-900.rounded-3xl');
@@ -911,13 +820,18 @@
       }
     }
 
-    // --- Modals & Toasts ---
+    // --- Modals (always force centered viewport lock & strip ancestor transforms!) ---
     root.querySelectorAll('div.fixed.inset-0').forEach(function (modal) {
+      releaseModalAncestors(modal);
       if (!modal.dataset.twixModal) {
         modal.dataset.twixModal = '1';
         modal.classList.add('twix-modal-backdrop');
+        modal.scrollTop = 0;
         var inner = modal.firstElementChild;
-        if (inner && inner.tagName !== 'BUTTON') inner.classList.add('twix-modal-pop');
+        if (inner && inner.tagName !== 'BUTTON') {
+          inner.classList.add('twix-modal-pop');
+          setTimeout(function () { inner.classList.remove('twix-modal-pop'); }, 380);
+        }
         if (!adminMode) {
           if (modal.querySelector('.twix-qr-scanner')) playSfx('qr');
           else playSfx('modalOpen');
@@ -925,6 +839,7 @@
       }
     });
 
+    // --- Toasts ---
     root.querySelectorAll('div.fixed.top-4 > div').forEach(function (tEl) {
       if (!tEl.dataset.twixToast) {
         tEl.dataset.twixToast = '1';
@@ -1001,7 +916,7 @@
     unlock: ensureAudio
   };
 
- window.TwixFX = {
+  window.TwixFX = {
     celebrate: celebrate,
     refresh: scheduleEnhance
   };
