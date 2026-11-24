@@ -103,11 +103,17 @@ body.printing-qr #printable-qr-sheet { position: absolute; left: 0; top: 0; widt
 </head>
 <body class="selection:bg-amber-500 selection:text-black min-h-screen flex flex-col justify-between">
 <div id="root">
-<div id="twix-loader" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;background:#080808;color:#f5f5f5;font-family:Cairo,sans-serif">
-<div style="max-width:380px;width:100%;background:#121212;border:1px solid #f59e0b55;border-radius:24px;padding:24px">
-<div style="font-size:38px;margin-bottom:8px">🎮</div>
-<h2 style="font-weight:900;font-size:18px;color:#fbbf24;margin:0 0 6px">TWIX Gaming Lounge</h2>
-<p id="twix-boot-msg" style="font-size:12px;color:#a3a3a3;margin:0">جاري تشغيل النظام وتجهيز الصالة...</p>
+<div id="twix-loader" class="twix-boot-screen" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;background:radial-gradient(circle at 50% 35%,rgba(245,158,11,0.14),#080808 65%);color:#f5f5f5;font-family:Cairo,sans-serif;position:relative;overflow:hidden">
+<div class="twix-boot-card" style="max-width:380px;width:100%;background:rgba(16,16,18,0.92);border:1px solid rgba(245,158,11,0.45);border-radius:28px;padding:28px 24px;box-shadow:0 20px 60px rgba(0,0,0,0.85),0 0 40px rgba(245,158,11,0.12);position:relative;z-index:2">
+<div class="twix-boot-emblem" style="width:88px;height:88px;margin:0 auto 14px;position:relative;display:flex;align-items:center;justify-content:center">
+<div class="twix-boot-ring-outer" style="position:absolute;inset:0;border-radius:50%;border:2px dashed rgba(251,191,36,0.65)"></div>
+<div class="twix-boot-ring-inner" style="position:absolute;inset:8px;border-radius:50%;border:2px solid transparent;border-top-color:#22d3ee;border-bottom-color:#fbbf24"></div>
+<div style="width:52px;height:52px;border-radius:16px;background:linear-gradient(135deg,#fbbf24,#d97706);color:#000;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:20px;box-shadow:0 0 24px rgba(251,191,36,0.45)">TX</div>
+</div>
+<div style="letter-spacing:6px;font-size:11px;color:#fbbf24;opacity:0.75;margin-bottom:6px">△ ◯ ✕ ▢</div>
+<h2 class="twix-gold-text" style="font-weight:900;font-size:20px;color:#fbbf24;margin:0 0 6px">TWIX Gaming Lounge</h2>
+<p id="twix-boot-msg" style="font-size:12px;color:#a3a3a3;margin:0 0 14px">جاري تشغيل النظام وتجهيز الصالة...</p>
+<div class="twix-boot-track" style="height:4px;background:#1f1f23;border-radius:999px;overflow:hidden;margin:0 auto;max-width:220px"><div class="twix-boot-bar" style="height:100%;width:45%;background:linear-gradient(90deg,#f59e0b,#fde047,#22d3ee);border-radius:999px"></div></div>
 <div id="twix-boot-actions" style="display:none;margin-top:14px;gap:8px;flex-direction:column">
 <p id="twix-boot-err" style="font-size:11px;color:#fca5a5;background:#450a0a;padding:8px;border-radius:10px;word-break:break-word"></p>
 <button onclick="location.reload()" style="padding:10px;border-radius:12px;border:0;background:#f59e0b;color:#000;font-weight:900;cursor:pointer">🔄 إعادة تحميل الصفحة</button>
