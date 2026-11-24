@@ -425,6 +425,7 @@ const trStatus = (s, lang = 'ar') => (TR_STATUS[s] ? TR_STATUS[s][lang === 'en' 
   let sharedAudioCtx = null;
 const unlockAudio = () => { try { if (!sharedAudioCtx) sharedAudioCtx = new (window.AudioContext || window.webkitAudioContext)(); if (sharedAudioCtx.state === 'suspended') sharedAudioCtx.resume(); } catch {} };
 function playNotificationSound(type = 'click') {
+if (window.TwixSFX && window.TwixSFX.play(type)) return;
 try {
 unlockAudio(); const ctx = sharedAudioCtx; if (!ctx) return;
 const sMuted = safeJSONParse('twix_cust_settings', {}).soundEnabled === false || localStorage.getItem('twix_mute_sound') === '1';
