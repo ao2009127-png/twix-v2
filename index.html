@@ -2851,8 +2851,8 @@ onRefresh?.(); setChargeAmt(''); playNotificationSound('cash'); toast('✅ تم 
       await twixApi('/admin', { action: 'dossier_edit', phone: matchedCust.phone, walDelta: -amt, reason }, { adminSecret });
       const newBal = curBal - amt;
       setMatchedCust(p => p ? { ...p, wallet_balance: newBal } : p);
-      setDeductAmt(''); playNotificationSound('cash'); toast('💳 تم سحب ' + amt + 'ج من كارت العميل بنجاح!');
-      if (onSetReceipt) {
+      onRefresh?.(); setDeductAmt(''); playNotificationSound('cash'); toast('💳 تم سحب ' + amt + 'ج من كارت العميل بنجاح!');
+  if (onSetReceipt) {
         onSetReceipt({
           ref: 'VIP-' + Date.now().toString(36).toUpperCase().slice(-5),
           devName: '💳 دفع عبر كارت TWIX VIP',
