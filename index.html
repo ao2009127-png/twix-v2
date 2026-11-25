@@ -2730,7 +2730,7 @@ playNotificationSound('cash'); return r;
 };
 return { updateCustomerPhoneAndMigrate, confirmBooking, rejectBooking, controlTimer, approveGift };
   }
-function AdminQRScannerModal({ allBookings, allCustomers = [], confirmBooking, todayStr, adminSecret = '', onBookingsSync = null, onOpenCustomer = null, onSetReceipt = null, onClose, lang }) {
+function AdminQRScannerModal({ allBookings, allCustomers = [], confirmBooking, todayStr, adminSecret = '', onBookingsSync = null, onOpenCustomer = null, onSetReceipt = null, onRefresh = null, onClose, lang }) {
   const { showAlert, toast, showConfirm } = useTwixUI();
   const [facing, setFacing] = useState('environment'), [torch, setTorch] = useState(false), [canTorch, setCanTorch] = useState(false);
   const [camErr, setCamErr] = useState(''), [manualCode, setManualCode] = useState(''), [matchedBk, setMatchedBk] = useState(null), [matchedCust, setMatchedCust] = useState(null), [nfcScanning, setNfcScanning] = useState(false), [busy, setBusy] = useState(false);
