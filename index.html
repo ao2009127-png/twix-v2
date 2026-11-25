@@ -2936,6 +2936,7 @@ const activeOffers = (offers || []).filter(o => o.active !== false && (!(o.expir
 const openTours = (tournaments || []).filter(t => t.status !== 'closed');
 const mainCards = [
   ['TWIX-General', config.loungeName, base, 'امسح لزيارة التطبيق والأسعار 🎮'],
+  ['TWIX-Admin', '🔐 دخول الشِفتات والكاشير', base + '?page=admin', 'لوحة إدارة TWIX 🔐'],
   ['TWIX-BookNow', '🎮 استاند الحجز الفوري', base + '?page=booking', 'احجز شاشتك وأكلك أونلاين 🎮'],
   ['TWIX-Signup', '👤 تسجيل حساب / حسابي', base + '?page=account', 'افتح حسابك واكسب نقط ومكافآت 👤'],
   ['TWIX-Bundles', '🎁 الباقات الشهرية والتوفيرية', base + '?page=bundles', 'وفّر لـ 20% مع باقات TWIX 🎁'],
