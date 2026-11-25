@@ -2835,8 +2835,8 @@ const activateMatched = async () => {
     try {
       await twixApi('/admin', { action: 'cash_topup', phone: matchedCust.phone, amount: amt }, { adminSecret });
       setMatchedCust(p => p ? { ...p, wallet_balance: Number(p.wallet_balance || 0) + amt } : p);
-      setChargeAmt(''); playNotificationSound('cash'); toast('✅ تم شحن ' + amt + 'ج في كارت العميل كاش!');
-    } catch (er) { showAlert(er?.message || 'تعذر الشحن'); } finally { setBusy(false); }
+onRefresh?.(); setChargeAmt(''); playNotificationSound('cash'); toast('✅ تم شحن ' + amt + 'ج في كارت العميل كاش!');
+  } catch (er) { showAlert(er?.message || 'تعذر الشحن'); } finally { setBusy(false); }
   };
 
   const handleQuickDeduct = async (e) => {
