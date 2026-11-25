@@ -163,7 +163,7 @@ const getCustomerVipCode = (cust) => {
 const writeNfcUrl = async (url) => {
   if (!('NDEFReader' in window)) throw new Error('البرمجة المباشرة تحتاج متصفح Chrome على أندرويد (أو انسخ الرابط واكتبه بتطبيق NFC Tools).');
   const ndef = new window.NDEFReader();
-  await ndef.write({ records: [{ recordType: 'url', data: url }] });
+  await ndef.write({ records: [{ recordType: 'url', data: url }] }, { overwrite: true });
   return true;
 };
 const parseVipMeta = (txt = '') => {
