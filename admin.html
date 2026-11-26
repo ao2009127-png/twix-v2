@@ -591,6 +591,14 @@ const diff = expiresAtMs - nowMs; if (diff <= 0) return { expired: true, text: L
 const s = Math.floor(diff / 1000), d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
 return { expired: false, text: lang === 'en' ? ((d > 0 ? d + "d " : "") + String(h).padStart(2, '0') + "h:" + String(m).padStart(2, '0') + "m:" + String(sec).padStart(2, '0') + "s") : ((d > 0 ? d + "ي " : "") + String(h).padStart(2, '0') + "س:" + String(m).padStart(2, '0') + "د:" + String(sec).padStart(2, '0') + "ث") };
 }
+function OfferCountdownBadge({ expiresAt, lang = 'ar', onExpire = null }) {
+const [tNow, setTNow] = useState(Date.now());
+useEffect(() => { if (!expiresAt) return; const iv = setInterval(() => setTNow(Date.now()), 1000); return () => clearInterval(iv); }, [expiresAt]);
+const cd = formatOfferCountdown(expiresAt, tNow, lang);
+useEffect(() => { if (cd?.expired) onExpire?.(); }, [cd?.expired]);
+if (!expiresAt) return <span className="text-[10px] text-emerald-400 font-bold">⚡ {L('متاح الآن', 'Available', lang)}</span>;
+return !cd?.expired ? <span className="text-[10px] font-mono font-black text-rose-300 bg-rose-500/15 border border-rose-500/30 px-2 py-1 rounded-lg">⏳ {cd.text}</span> : <span className="text-[10px] text-rose-400 font-bold">⌛ {L('انتهى العرض', 'Offer Expired', lang)}</span>;
+}
 function getBookingTimerInfo(b, nowMs) {
 if (!b || b.status !== 'confirmed') return { state: 'inactive', remainingSec: 0, overtimeSec: 0 };
 const st = b.timer_status || b.timerStatus || 'scheduled', totalSec = Number(b.duration || 30) * 60;
