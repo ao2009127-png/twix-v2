@@ -1,45 +1,26 @@
 {
-  "id": "/",
-  "name": "TWIX Gaming Lounge",
-  "short_name": "TWIX",
-  "description": "صالة TWIX للألعاب والبلايستيشن - مدينة الشروق",
-  "start_url": "/",
-  "scope": "/",
-  "display": "standalone",
-  "orientation": "portrait",
-  "dir": "rtl",
-  "lang": "ar",
-  "background_color": "#080808",
-  "theme_color": "#080808",
-  "prefer_related_applications": false,
-  "categories": [
-    "games",
-    "entertainment"
-  ],
-  "icons": [
-    {
-      "src": "/192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "/512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "/launchericon-192x192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "maskable"
-    },
-    {
-      "src": "/launchericon-512x512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
-    }
-  ]
+"id": "/",
+"name": "TWIX Gaming Lounge",
+"short_name": "TWIX",
+"description": "صالة TWIX للألعاب والبلايستيشن - مدينة الشروق",
+"start_url": "/",
+"scope": "/",
+"display": "standalone",
+"orientation": "portrait",
+"dir": "rtl",
+"lang": "ar",
+"background_color": "#080808",
+"theme_color": "#080808",
+"prefer_related_applications": false,
+"categories": ["games", "entertainment"],
+"shortcuts": [
+{ "name": "احجز الآن", "url": "/?page=booking", "icons": [{ "src": "/192.png", "sizes": "192x192" }] },
+{ "name": "كارت VIP وحسابي", "url": "/?page=account", "icons": [{ "src": "/192.png", "sizes": "192x192" }] }
+],
+"icons": [
+{ "src": "/192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+{ "src": "/512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+{ "src": "/launchericon-192x192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+{ "src": "/launchericon-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+]
 }
