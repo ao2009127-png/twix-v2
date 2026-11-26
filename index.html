@@ -2827,12 +2827,22 @@ await sendQuickInLounge('emergency_cancel', "إلغاء طارئ " + bk.ref + " 
 };
 const unreadNotifs = myNotifications.filter(n => !n.is_read && n.category !== 'direct_chat' && n.category !== 'peer_chat');
 const totalBellUnread = unreadNotifs.length + Math.max(directUnread, myNotifications.filter(n => !n.is_read && n.category === 'direct_chat').length) + Math.max(peerUnread, myNotifications.filter(n => !n.is_read && n.category === 'peer_chat').length);
-const markNotifCatRead = (cat = 'all') => {
+const notifUnreadRef = useRef({ notifs: [], dir: 0, peer: 0 });
+notifUnreadRef.current = { notifs: myNotifications, dir: directUnread, peer: peerUnread };
+const markNotifCatRead = (cat = 'all', { silent = false } = {}) => {
 if (!currentCustomer) return;
+const cur = notifUnreadRef.current;
+const hasUnr = cur.notifs.some(n => !n.is_read && (cat === 'all' || (n.category || 'general') === cat)) || ((cat === 'all' || cat === 'direct_chat') && cur.dir > 0) || ((cat === 'all' || cat === 'peer_chat') && cur.peer > 0);
+if (silent && !hasUnr) return;
+notifUnreadRef.current = {
+notifs: cur.notifs.map(n => (cat === 'all' || (n.category || 'general') === cat) ? { ...n, is_read: true } : n),
+dir: (cat === 'all' || cat === 'direct_chat') ? 0 : cur.dir,
+peer: (cat === 'all' || cat === 'peer_chat') ? 0 : cur.peer
+};
 setMyNotifications(p => p.map(n => (cat === 'all' || (n.category || 'general') === cat) ? { ...n, is_read: true } : n));
 if (cat === 'all' || cat === 'direct_chat') setDirectUnread(0);
 if (cat === 'all' || cat === 'peer_chat') setPeerUnread(0);
-twixApi('/notifications/read', { category: cat }).then(() => toast(L('✓ تم التعليم كمقروء', '✓ Marked as read', lang))).catch(() => {});
+twixApi('/notifications/read', { category: cat }).then(() => { if (!silent) toast(L('✓ تم التعليم كمقروء', '✓ Marked as read', lang)); }).catch(() => {});
 };
 const handleGlobalAnswer = (callInfo) => {
 if (callInfo.type === 'peer') { safeSetStorage('twix_pending_peer', { phone: callInfo.peerPhone, name: callInfo.starterName, autoJoin: true }, sessionStorage); window.dispatchEvent(new Event('twix:squad')); navigate('squad_hub'); }
