@@ -690,36 +690,33 @@ if (a !== e.target && !a.paused) { try { a.pause(); } catch (err) {} }
         }
       });
 
-      var wheelEl = main.querySelector('.w-64.h-64.relative');
-      if (wheelEl && (wheelEl.textContent || '').indexOf('▼') !== -1) {
-        wheelEl.classList.add('twix-wheel-stage');
-        var ptr = wheelEl.querySelector('div.-top-4');
-        if (ptr) ptr.classList.add('twix-wheel-pointer');
-        var btn = wheelEl.querySelector('button');
-        if (btn) {
-          btn.classList.add('twix-wheel-center');
-          var spinningNow = !!btn.disabled;
-          if (spinningNow) {
-            wheelEl.classList.add('twix-wheel-spinning');
-            if (!wheelWasSpinning) {
-              wheelWasSpinning = true;
-              playWheelSequence();
-            }
-          } else {
-            wheelEl.classList.remove('twix-wheel-spinning');
-            wheelWasSpinning = false;
-          }
-        }
-        var outcomeH3 = main.querySelector('.p-4.rounded-3xl.border.bg-neutral-900.border-amber-500\\/40 h3');
-        if (outcomeH3 && !outcomeH3.dataset.twixWheelRes) {
-          outcomeH3.dataset.twixWheelRes = '1';
-          var outTxt = outcomeH3.textContent || '';
-          if (outTxt.indexOf('حظ أوفر') !== -1 || outTxt.indexOf('Better luck') !== -1) playSfx('wheelLose');
-        }
-      } else {
-        wheelWasSpinning = false;
-        clearWheelTicks();
-      }
+      var wheelEl = main.querySelector('.w-64.h-64.relative, .twix-wheel-container');
+if (wheelEl && (wheelEl.textContent || '').indexOf('▼') !== -1) {
+wheelEl.classList.add('twix-wheel-stage');
+var ptr = wheelEl.querySelector('div.-top-4');
+if (ptr) ptr.classList.add('twix-wheel-pointer');
+var btn = wheelEl.querySelector('button');
+if (btn) {
+btn.classList.add('twix-wheel-center');
+var spinningNow = !!btn.disabled || wheelEl.dataset.spinning === '1';
+if (spinningNow) {
+wheelEl.classList.add('twix-wheel-spinning');
+if (!wheelWasSpinning) { wheelWasSpinning = true; playWheelSequence(); }
+} else {
+wheelEl.classList.remove('twix-wheel-spinning');
+wheelWasSpinning = false;
+}
+}
+var outcomeH3 = main.querySelector('.p-4.rounded-3xl.border.bg-neutral-900.border-amber-500\\/40 h3');
+if (outcomeH3 && !outcomeH3.dataset.twixWheelRes) {
+outcomeH3.dataset.twixWheelRes = '1';
+var outTxt = outcomeH3.textContent || '';
+if (outTxt.indexOf('حظ أوفر') !== -1 || outTxt.indexOf('Better luck') !== -1) playSfx('wheelLose');
+}
+} else {
+wheelWasSpinning = false;
+clearWheelTicks();
+           }
 
       main.querySelectorAll('span').forEach(function (sp) {
         if ((sp.textContent || '').trim() === 'VS') sp.classList.add('twix-vs-pulse');
