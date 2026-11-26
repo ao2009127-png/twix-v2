@@ -2457,7 +2457,7 @@ return (
 </div>
 );
 }
-function AccountPage({ config, currentCustomer, setCurrentCustomer, bookings, gifts, missions, myWaitlist = [], myVipCard = null, myComplaints = [], activeWalkInSession = null, devices = [], setBookingDraft, reviews = [], navigate, now, handleRequestSmartExtension, handleEmergencyCancel, setOnTheWayTarget, setBookingQRTarget, lang, initialTab = 'bookings', chatInitDraft = '', onClearChatDraft }) {
+function AccountPage({ config, currentCustomer, setCurrentCustomer, bookings, gifts, missions, myWaitlist = [], myVipCard = null, myComplaints = [], activeWalkInSession = null, devices = [], setBookingDraft, reviews = [], navigate, now, handleRequestSmartExtension, handleEmergencyCancel, setOnTheWayTarget, setBookingQRTarget, lang, initialTab = 'bookings', chatInitDraft = '', onClearChatDraft, onClearDirectBell = null }) {
 const { showAlert, showConfirm, showDoubleConfirm, showPrompt, toast } = useTwixUI();
 const [showGiftModal, setShowGiftModal] = useState(false), [gTo, setGTo] = useState(''), [gKind, setGKind] = useState('wallet'), [gAmt, setGAmt] = useState(20), [tab, setTab] = useState(initialTab), [bkSub, setBkSub] = useState('upcoming'), [showTopup, setShowTopup] = useState(false), [topAmt, setTopAmt] = useState(50);
 const [topPh, setTopPh] = useState(''), [topNm, setTopNm] = useState(''), [topRec, setTopRec] = useState(null), [topHash, setTopHash] = useState(''), [topCopied, setTopCopied] = useState('');
