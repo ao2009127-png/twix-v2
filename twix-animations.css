@@ -606,11 +606,30 @@ html.twix-reduce-motion .twix-msg-in {
   }
 }
 
+.twix-secret-lock, .twix-secret-lock * {
+-webkit-touch-callout: none !important;
+-webkit-user-select: none !important;
+user-select: none !important;
+}
+.twix-call-ring {
+animation: twixCtaPulse 1.4s ease-in-out infinite;
+box-shadow: 0 18px 50px rgba(16, 185, 129, 0.35);
+}
 @media print {
-  #twix-bg-canvas, #twix-spotlight, #twix-scroll-progress, #twix-confetti-canvas, #twix-ripple-layer,
-  .twix-qr-scanner::after, .twix-sheen::after, .twix-hero::before {
-    display: none !important;
-    animation: none !important;
-  }
-  html.twix-app, html.twix-app body { background: #ffffff !important; }
+#twix-bg-canvas, #twix-spotlight, #twix-scroll-progress, #twix-confetti-canvas, #twix-ripple-layer,
+.twix-qr-scanner::after, .twix-sheen::after, .twix-hero::before {
+display: none !important;
+animation: none !important;
+}
+html.twix-app, html.twix-app body { background: #ffffff !important; margin: 0 !important; padding: 0 !important; }
+body:not(.printing-qr) header, body:not(.printing-qr) footer, body:not(.printing-qr) main > *:not(.twix-print-wrap) {
+display: none !important;
+}
+body:not(.printing-qr) #printable-receipt {
+display: block !important;
+visibility: visible !important;
+position: static !important;
+width: 78mm !important;
+margin: 0 auto !important;
+}
 }
