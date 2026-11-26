@@ -42,23 +42,35 @@
 <link id="twix-apple-icon" rel="apple-touch-icon" href="/192.png">
 <link rel="manifest" href="/manifest.json">
 <script>
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', function() {
-    navigator.serviceWorker.register('/OneSignalSDKWorker.js', { scope: '/' }).catch(function(){});
-  });
+(function () {
+var q = new URLSearchParams(window.location.search);
+if (q.get('page') === 'admin' || window.location.hash === '#admin') {
+window.location.replace('/admin.html' + (window.location.search || ''));
 }
+})();
 </script>
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 <script>
 window.OneSignalDeferred = window.OneSignalDeferred || [];
-window.OneSignalDeferred.push(async function(OneSignal) {
+window.OneSignalDeferred.push(async function (OneSignal) {
 try {
-await OneSignal.init({ appId: "275c2534-4e51-4ff3-9977-07004ddbba92", serviceWorkerParam: { scope: "/" }, serviceWorkerPath: "OneSignalSDKWorker.js", notifyButton: { enable: false } });
-var pa = localStorage.getItem('twix_push_alias'), pt = localStorage.getItem('twix_push_token');
-if (pa) await (pt ? OneSignal.login(pa, pt) : OneSignal.login(pa));
-if (typeof Notification !== 'undefined' && Notification.permission === 'granted') await OneSignal.User?.PushSubscription?.optIn?.();
+await OneSignal.init({
+appId: "275c2534-4e51-4ff3-9977-07004ddbba92",
+serviceWorkerParam: { scope: "/" },
+serviceWorkerPath: "OneSignalSDKWorker.js",
+notifyButton: { enable: false }
+});
+var syncAlias = async function () {
+var pa = localStorage.getItem('twix_push_alias');
+if (pa) { try { await OneSignal.login(pa); } catch (er) {} }
+if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+await OneSignal.User?.PushSubscription?.optIn?.();
+}
+};
+await syncAlias();
+OneSignal.User?.PushSubscription?.addEventListener?.('change', function () { syncAlias(); });
 window.__twixPushReady = true;
-} catch(e){ window.__twixPushErr = e?.message || String(e); }
+} catch (e) { window.__twixPushErr = e?.message || String(e); }
 });
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
