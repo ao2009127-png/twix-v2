@@ -309,17 +309,17 @@ if (!path && !idCardPhone) return null;
 if (!idCardPhone && (/^https?:\/\//i.test(path) || String(path).startsWith('data:'))) return path;
 try { const d = await twixApi('/signed-url', { path, bucket: 'twix-private', customerPhone, adminSecret, idCardPhone }, { adminSecret }); return d?.signedUrl || null; } catch (e) { return null; }
 }
-function PrivateImg({ src, phone = '', adminSecret = '', idCardPhone = '', className = '', zoomable = true }) {
-const [url, setUrl] = useState('');
+function PrivateImg({ src, phone = '', adminSecret = '', idCardPhone = '', className = '', zoomable = true, emptyText = '' }) {
+const [url, setUrl] = useState(''); const [done, setDone] = useState(false);
 useEffect(() => {
-let alive = true; setUrl('');
-if (idCardPhone) { getPrivateMediaUrl('', '', adminSecret, idCardPhone).then(u => { if (alive && u) setUrl(u); }); return () => { alive = false; }; }
-if (!src) return () => { alive = false; };
-if (/^https?:\/\//i.test(src) || String(src).startsWith('data:') || String(src).startsWith('blob:')) { setUrl(src); return () => { alive = false; }; }
-getPrivateMediaUrl(src, phone, adminSecret).then(u => { if (alive && u) setUrl(u); });
+let alive = true; setUrl(''); setDone(false);
+if (idCardPhone) { getPrivateMediaUrl('', '', adminSecret, idCardPhone).then(u => { if (alive) { if (u) setUrl(u); setDone(true); } }); return () => { alive = false; }; }
+if (!src) { setDone(true); return () => { alive = false; }; }
+if (/^https?:\/\//i.test(src) || String(src).startsWith('data:') || String(src).startsWith('blob:')) { setUrl(src); setDone(true); return () => { alive = false; }; }
+getPrivateMediaUrl(src, phone, adminSecret).then(u => { if (alive) { if (u) setUrl(u); setDone(true); } });
 return () => { alive = false; };
 }, [src, phone, adminSecret, idCardPhone]);
-if (!url) return null;
+if (!url) return (done && emptyText) ? <p className="text-neutral-400 text-xs py-6">{emptyText}</p> : null;
 return <img src={url} alt="" draggable={false} onClick={() => zoomable && window.__twixLightbox?.(url)} className={(zoomable ? 'cursor-zoom-in ' : '') + className} />;
 }
 function PrivateVideo({ src, phone = '', adminSecret = '', className = 'max-h-48 rounded-xl w-full bg-black' }) {
