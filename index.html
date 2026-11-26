@@ -2648,7 +2648,7 @@ else if (r.blocked) showAlert(L('🔒 الإشعارات محظورة من ال�
 const openAccTab = (t) => { setAccountInitTab?.(''); setTimeout(() => setAccountInitTab?.(t), 0); navigate('account'); };
 const goItem = (n) => {
 const c = n.category || 'general', rId = n.ref_id || '';
-markRead(c);
+markRead(c, { silent: true });
 if (c === 'squad') { if (rId) safeSetStorage('twix_pending_squad', { code: String(rId).toUpperCase(), inviteToken: '' }, sessionStorage); window.dispatchEvent(new Event('twix:squad')); navigate('squad_hub'); }
 else if (c === 'channel') navigate('channel');
 else if (c === 'peer_chat') { safeSetStorage('twix_pending_peer', { phone: rId, name: String(n.title || '').replace(/^🔒 رسالة خاصة من\s*/, '') || L('محادثة خاصة', 'Private Chat', lang) }, sessionStorage); window.dispatchEvent(new Event('twix:squad')); navigate('squad_hub'); }
