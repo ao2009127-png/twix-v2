@@ -102,12 +102,10 @@ html.twix-reduce-motion *, html.twix-reduce-motion *::before, html.twix-reduce-m
 .no-scrollbar::-webkit-scrollbar { display: none; } .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 @media print {
 @page { margin: 2mm; }
-body * { visibility: hidden !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .fixed { position: static !important; max-height: none !important; overflow: visible !important; background: #fff !important; }
-body:not(.printing-qr) #printable-receipt, body:not(.printing-qr) #printable-receipt * { visibility: visible !important; }
-body:not(.printing-qr) #printable-receipt { position: absolute; right: 0; top: 0; width: 80mm !important; direction: rtl; color: #000 !important; background: #fff !important; padding: 3mm !important; font-family: 'Cairo', monospace !important; font-size: 11px !important; }
-body.printing-qr #printable-qr-sheet, body.printing-qr #printable-qr-sheet * { visibility: visible !important; }
-body.printing-qr #printable-qr-sheet { position: absolute; left: 0; top: 0; width: 100% !important; background: #fff !important; color: #000 !important; padding: 6mm !important; display: grid !important; grid-template-columns: repeat(2, 1fr) !important; gap: 10px !important; }
+body:not(.printing-qr) #printable-receipt { position: static !important; width: 78mm !important; direction: rtl; color: #000 !important; background: #fff !important; padding: 3mm !important; font-family: 'Cairo', monospace !important; font-size: 11px !important; }
+body.printing-qr #printable-qr-sheet { position: static !important; width: 100% !important; background: #fff !important; color: #000 !important; padding: 6mm !important; display: grid !important; grid-template-columns: repeat(2, 1fr) !important; gap: 10px !important; }
 }
 </style>
 <link rel="stylesheet" href="/twix-animations.css">
