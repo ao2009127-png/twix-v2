@@ -1752,7 +1752,7 @@ return (
 );
 }
 function AdminVipStudioTab({ allCustomers, vipCardOrders = [], config, activeShiftKey, todayStr, adminSecret, onRefresh, onViewMedia }) {
-const { showAlert, showConfirm, showPrompt, toast } = useTwixUI();
+const { showAlert, showConfirm, showDoubleConfirm, showPrompt, toast } = useTwixUI();
 const [selPh, setSelPh] = useState(''), [sName, setSName] = useState(''), [sRef, setSRef] = useState(''), [busy, setBusy] = useState(false);
 const pickedCust = allCustomers.find(c => c.phone === selPh) || allCustomers.find(c => sRef.trim() && String(c.my_referral_code || '').toUpperCase() === sRef.trim().toUpperCase()) || null;
 const effName = sName.trim() || pickedCust?.name || 'AHMED MOHAMED';
