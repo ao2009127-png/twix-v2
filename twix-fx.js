@@ -16,10 +16,10 @@
   }
 
   function isAdminView() {
-    var h2 = document.querySelector('#root h2');
-    return !!(h2 && h2.textContent && h2.textContent.indexOf('لوحة تحكم') !== -1);
+if (window.location.pathname.indexOf('admin') !== -1) return true;
+var h2 = document.querySelector('#root h2');
+return !!(h2 && h2.textContent && h2.textContent.indexOf('لوحة تحكم') !== -1);
   }
-
   function syncThemeBackground() {
     try {
       var wrap = document.querySelector('#root > div.min-h-screen');
