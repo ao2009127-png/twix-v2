@@ -70,11 +70,19 @@ return !!(h2 && h2.textContent && h2.textContent.indexOf('لوحة تحكم') !=
   }
 
   function isMicOrCallBusy() {
-    try {
-      if (document.querySelector('#root .bg-rose-950\\/90, #root .border-emerald-500\\/60 video')) return true;
-    } catch (e) {}
-    return false;
-  }
+try {
+if (window.__twixCallBusy) return true;
+if (document.querySelector('[data-twix-call-active], .twix-call-active, #root .bg-rose-950\\/90, #root .border-emerald-500\\/60')) return true;
+} catch (e) {}
+return false;
+}
+document.addEventListener('play', function (e) {
+if (e.target && e.target.tagName === 'AUDIO') {
+document.querySelectorAll('audio').forEach(function (a) {
+if (a !== e.target && !a.paused) { try { a.pause(); } catch (err) {} }
+});
+}
+}, true);
 
   function ensureAudio() {
     try {
