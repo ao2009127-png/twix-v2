@@ -834,7 +834,7 @@ const extractRef = (raw) => {
 const s = normalizeDigits(raw).trim();
 const qm = s.match(/[?&]ticket=([^&#]+)/i); if (qm) return decodeURIComponent(qm[1]).trim().toUpperCase();
 if (s.startsWith('TWIX-BK:')) return s.split(':').pop().trim().toUpperCase();
-const m = s.match(/(?:TX|PARTY|BK)-[A-Z0-9-]+/i); return (m ? m[0] : s).trim().toUpperCase();
+const m = s.match(/(?:TX|PARTY|PTY|PK|BK)-[A-Z0-9-]+/i); return (m ? m[0] : s).trim().toUpperCase();
 };
 const findBk = (list, key) => (list || []).find(b => {
 const r = String(b.ref || '').trim().toUpperCase(), id = String(b.id || '').trim().toUpperCase();
