@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="twix-admin-app">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#080808">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>لوحة إدارة TWIX Gaming Lounge 🎮</title>
+<link id="twix-favicon" rel="icon" type="image/png" href="/192.png">
+<link id="twix-apple-icon" rel="apple-touch-icon" href="/192.png">
+<script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+<script>
+window.OneSignalDeferred = window.OneSignalDeferred || [];
+window.OneSignalDeferred.push(async function (OneSignal) {
+try {
+await OneSignal.init({ appId: "275c2534-4e51-4ff3-9977-07004ddbba92", serviceWorkerParam: { scope: "/" }, serviceWorkerPath: "OneSignalSDKWorker.js", notifyButton: { enable: false } });
+var syncAlias = async function () {
+var pa = sessionStorage.getItem('twix_adm_push_alias') || localStorage.getItem('twix_push_alias');
+if (pa) { try { await OneSignal.login(pa); } catch (e) {} }
+if (typeof Notification !== 'undefined' && Notification.permission === 'granted') { try { await OneSignal.User?.PushSubscription?.optIn?.(); } catch (e) {} }
+};
+await syncAlias();
+OneSignal.User?.PushSubscription?.addEventListener?.('change', function () { syncAlias(); });
+window.__twixPushReady = true;
+} catch (e) { window.__twixPushErr = e?.message || String(e); }
+});
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=JetBrains+Mono:wght@700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = {
+theme: { extend: { fontFamily: { sans: ['Cairo', 'sans-serif'], mono: ['JetBrains Mono', 'monospace'] }, colors: { amber: { 400: '#fbbf24', 500: '#f59e0b', 600: '#d97706' }, gold: '#ffd700' } } }
+};
+</script>
+<script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/react@18/umd/react.production.min.js"></script>
+<script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/react-dom@18/umd/react-dom.production.min.js"></script>
+<script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.24.0/babel.min.js"></script>
+<script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+<style>
+:root { --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px); }
+body { font-family: 'Cairo', sans-serif; background-color: #080808; color: #f5f5f5; overflow-x: hidden; line-height: 1.68; padding-top: var(--sat); padding-bottom: var(--sab); padding-left: var(--sal); padding-right: var(--sar); }
+button, input, select, textarea { min-width: 0; }
+input, select, textarea { font-size: 16px !important; }
+.no-scrollbar::-webkit-scrollbar { display: none; } .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+@media print {
+@page { margin: 2mm; }
+body * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+header, nav, .no-print, button { display: none !important; }
+.fixed { position: static !important; max-height: none !important; overflow: visible !important; background: #fff !important; }
+body:not(.printing-qr) #printable-receipt { position: static !important; width: 78mm !important; direction: rtl; color: #000 !important; background: #fff !important; padding: 3mm !important; font-family: 'Cairo', monospace !important; font-size: 11px !important; }
+body.printing-qr #printable-qr-sheet { position: static !important; width: 100% !important; background: #fff !important; color: #000 !important; padding: 6mm !important; display: grid !important; grid-template-columns: repeat(2, 1fr) !important; gap: 10px !important; }
+}
+</style>
+<link rel="stylesheet" href="/twix-animations.css">
+<script src="/twix-fx.js" defer></script>
+</head>
+<body class="selection:bg-amber-500 selection:text-black min-h-screen flex flex-col justify-between">
+<div id="root">
+<div id="twix-loader" class="twix-boot-screen" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;background:radial-gradient(circle at 50% 35%,rgba(245,158,11,0.14),#080808 65%);color:#f5f5f5;font-family:Cairo,sans-serif">
+<div class="twix-boot-card" style="max-width:380px;width:100%;background:rgba(16,16,18,0.92);border:1px solid rgba(245,158,11,0.45);border-radius:28px;padding:28px 24px;box-shadow:0 20px 60px rgba(0,0,0,0.85);position:relative">
+<div style="width:52px;height:52px;margin:0 auto 14px;border-radius:16px;background:linear-gradient(135deg,#fbbf24,#d97706);color:#000;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:22px">TX</div>
+<h2 style="font-weight:900;font-size:18px;color:#fbbf24;margin:0 0 6px">لوحة تحكم TWIX الإدارية 🔐</h2>
+<p id="twix-boot-msg" style="font-size:12px;color:#a3a3a3;margin:0 0 14px">جاري تشغيل محرك الإدارة والـ POS والشفتات...</p>
+<div style="height:4px;background:#1f1f23;border-radius:999px;overflow:hidden;margin:0 auto;max-width:220px"><div style="height:100%;width:50%;background:linear-gradient(90deg,#f59e0b,#22d3ee);border-radius:999px"></div></div>
+<div id="twix-boot-actions" style="display:none;margin-top:14px;gap:8px;flex-direction:column">
+<p id="twix-boot-err" style="font-size:11px;color:#fca5a5;background:#450a0a;padding:8px;border-radius:10px"></p>
+<button onclick="location.reload()" style="padding:10px;border-radius:12px;border:0;background:#f59e0b;color:#000;font-weight:900;cursor:pointer">🔄 إعادة التحميل</button>
+</div>
+</div>
+</div>
+</div>
+<script>
+window.__twixBootOk = false;
+window.__twixShowBootErr = function(msg) {
+if (window.__twixBootOk) return;
+var a = document.getElementById('twix-boot-actions'), e = document.getElementById('twix-boot-err'), m = document.getElementById('twix-boot-msg');
+if (m) m.textContent = 'تعذر تشغيل لوحة الإدارة:';
+if (e && msg) e.textContent = String(msg);
+if (a) a.style.display = 'flex';
+};
+window.addEventListener('error', function(ev) { if (!window.__twixBootOk && ev.message && ev.message !== 'Script error.') window.__twixShowBootErr(ev.message); });
+window.addEventListener('unhandledrejection', function(ev) { if (!window.__twixBootOk) window.__twixShowBootErr(ev.reason && ev.reason.message ? ev.reason.message : 'تعذر الاتصال بالسيرفر'); });
+setTimeout(function() { if (!window.__twixBootOk) window.__twixShowBootErr(typeof React === 'undefined' ? 'لم تتحمل مكتبات React' : 'انتهت مهلة التشغيل'); }, 15000);
+</script>
+<script type="text/twix-jsx" id="twix-jsx-src">
+const { useState, useEffect, useRef, useContext, createContext } = React;
+const SUPABASE_URL = "https://hqdsukcdzrbcdqztwehr.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_DDX3YwNvve7XY3krCMwLCg_D1lvRfQq";
+const sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+const AI_WORKER_URL = "https://twixair.ao5533441100.workers.dev";
+const normalizeDigits = (s) => String(s || '').replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 1632)).replace(/[\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) - 1776));
+const cleanPhone = (p) => normalizeDigits(p).replace(/[\s\-()]/g, '').replace(/^(?:\+?20|0020)/, '0').replace(/^00/, '0').replace(/^(1[0125][0-9]{8})$/, '0$1').trim();
+const getCustomerVipCode = (cust) => {
+if (!cust) return '';
+if (cust.myVipCard?.card_code) return String(cust.myVipCard.card_code).toUpperCase();
+const ph = cleanPhone(cust.phone || '');
+let h = 2166136261;
+for (let i = 0; i < ph.length; i++) { h ^= ph.charCodeAt(i); h = Math.imul(h, 16777619); }
+const tag = (h >>> 0).toString(36).toUpperCase().padStart(6, '0').slice(0, 6);
+const baseRef = String(cust.my_referral_code || cust.myReferralCode || cust.public_id || ('TX-' + ph.slice(-4))).toUpperCase();
+return baseRef + '-' + tag;
+};
+const parseVipMeta = (txt = '') => {
+const m = String(txt).match(/\[VIP_ORDER\|([^\]]+)\]/);
+if (!m) return null;
+const o = {};
+m[1].split('|').forEach(kv => { const idx = kv.indexOf(':'); if (idx > 0) o[kv.slice(0, idx)] = kv.slice(idx + 1); });
+return o;
+};
+const getAdmTok = () => { try { return sessionStorage.getItem('twix_adm_token') || ''; } catch (e) { return ''; } };
+const setAdmTok = (t) => { try { if (t) sessionStorage.setItem('twix_adm_token', t); else sessionStorage.removeItem('twix_adm_token'); } catch (e) {} };
+async function twixApi(path, body = null, { method = 'POST', adminSecret = '', adminToken = '', skipAuth = false } = {}) {
+const headers = { 'Content-Type': 'application/json', 'X-Twix-Fp': getDeviceFingerprint().fp };
+if (!skipAuth) {
+const at = adminToken || (adminSecret && !String(adminSecret).startsWith('sha256:') ? adminSecret : '') || getAdmTok() || adminSecret;
+if (at) headers['X-Twix-Admin'] = at;
+}
+const opts = { method, headers };
+if (method !== 'GET' && body !== null) opts.body = JSON.stringify(body);
+const res = await fetch(AI_WORKER_URL + path, opts);
+const data = await res.json().catch(() => ({}));
+if (!res.ok) { const e = new Error(data?.error || ('HTTP ' + res.status)); e.status = res.status; e.data = data; throw e; }
+return data;
+}
+const writeNfcUrl = async (url) => {
+if (!('NDEFReader' in window)) throw new Error('البرمجة المباشرة تحتاج متصفح Chrome على أندرويد (أو انسخ الرابط واكتبه بتطبيق NFC Tools).');
+const ndef = new window.NDEFReader();
+await ndef.write({ records: [{ recordType: 'url', data: url }] }, { overwrite: true });
+return true;
+};
+const reqWakeLock = async () => { try { return await navigator.wakeLock?.request?.('screen'); } catch (e) { return null; } };
+const osSyncLogin = (alias) => {
+try {
+if (!alias) return;
+sessionStorage.setItem('twix_adm_push_alias', alias);
+window.OneSignalDeferred?.push(async os => {
+try {
+await os.login?.(alias);
+if (typeof Notification !== 'undefined' && Notification.permission === 'granted') await os.User?.PushSubscription?.optIn?.();
+} catch (e) { window.__twixPushErr = e?.message || String(e); }
+});
+} catch (e) {}
+};
+const osSyncLogout = () => {
+try {
+sessionStorage.removeItem('twix_adm_push_alias');
+window.OneSignalDeferred?.push(os => { try { os.logout?.(); } catch (e) {} });
+} catch (e) {}
+};
+const requestPushPermission = async () => {
+try {
+let granted = false;
+await new Promise(res => {
+let done = false; const fin = (v) => { if (!done) { done = true; res(v); } }; setTimeout(() => fin(false), 5000);
+window.OneSignalDeferred?.push(async (os) => {
+try {
+await os.Notifications?.requestPermission?.();
+granted = !!os.Notifications?.permission || (typeof Notification !== 'undefined' && Notification.permission === 'granted');
+if (granted) { await os.User?.PushSubscription?.optIn?.(); const pa = sessionStorage.getItem('twix_adm_push_alias'); if (pa) await os.login?.(pa); }
+} catch (e) { window.__twixPushErr = e?.message || String(e); }
+fin(granted);
+});
+});
+if (!granted && 'Notification' in window && Notification.permission !== 'granted') { granted = (await Notification.requestPermission()) === 'granted'; }
+return { ok: granted || (('Notification' in window) && Notification.permission === 'granted'), blocked: ('Notification' in window) && Notification.permission === 'denied' };
+} catch (e) { return { ok: false, blocked: false }; }
+};
+const checkPushHealth = async () => {
+let swOk = false, subId = '', extId = '';
+try { const r = await fetch('/OneSignalSDKWorker.js', { cache: 'no-store' }); const t = await r.text(); swOk = r.ok && t.includes('OneSignalSDK'); } catch (e) {}
+await new Promise(res => {
+const t = setTimeout(() => res(), 2000);
+window.OneSignalDeferred?.push(async os => { try { subId = os.User?.PushSubscription?.id || ''; extId = os.User?.externalId || ''; } catch (e) {} clearTimeout(t); res(); });
+});
+return { perm: typeof Notification !== 'undefined' ? Notification.permission : 'unsupported', swOk, subId, extId, err: window.__twixPushErr || '' };
+};
+const cleanAIText = (raw) => {
+let s = raw;
+for (let i = 0; i < 4; i++) {
+if (s && typeof s === 'object') { const o = Array.isArray(s) ? s[0] : s; s = o?.reply ?? o?.text ?? o?.message ?? ''; continue; }
+if (typeof s === 'string' && s.trim().startsWith('{')) { try { const j = JSON.parse(s.trim()); s = j.reply ?? j.text ?? j.message ?? s; if (typeof s === 'string') break; continue; } catch (e) { break; } }
+break;
+}
+if (typeof s !== 'string') return '';
+const out = s.replace(/\\n/g, '\n').replace(/```[\s\S]*?```/g, '').replace(/\*\*|##/g, '').trim();
+return out === '[object Object]' ? '' : out;
+};
+const scrubAIThreads = (arr, defArr) => {
+const cl = (Array.isArray(arr) ? arr : []).map(t => ({ ...t, msgs: (t?.msgs || []).filter(m => { const tx = typeof m?.text === 'string' ? m.text.trim() : cleanAIText(m?.text); return (tx && tx !== '[object Object]') || m?.image || m?.audioBase64 || m?.generatedImage; }).map(m => ({ ...m, text: typeof m?.text === 'string' ? m.text : cleanAIText(m?.text) })) })).filter(t => t.msgs.length > 0);
+return cl.length ? cl : defArr;
+};
+const getCairoDateStr = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+const getCairoTimeStr = (d = new Date(), lang = 'ar') => new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'ar-EG', { timeZone: 'Africa/Cairo', hour: 'numeric', minute: '2-digit', hour12: true }).format(d);
+const getCairoWeekKey = (d = new Date()) => { const dt = new Date(getCairoDateStr(d) + "T12:00:00Z"); dt.setUTCDate(dt.getUTCDate() - ((dt.getUTCDay() + 1) % 7)); return dt.toISOString().slice(0, 10); };
+const getCairoMonthKey = (d = new Date()) => getCairoDateStr(d).slice(0, 7);
+const getCairoHour = (d = new Date()) => Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Africa/Cairo', hour: '2-digit', hourCycle: 'h23' }).format(d));
+const getPrevDateStr = (dateStr) => { const d = new Date(dateStr + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
+const getNextDateStr = (dateStr) => { const d = new Date(dateStr + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
+const formatHour12 = (h, lang = 'ar') => { const h24 = ((Number(h) % 24) + 24) % 24, h12 = h24 % 12 || 12, isPM = h24 >= 12; return lang === 'en' ? (h12 + ":00 " + (isPM ? 'PM' : 'AM')) : (h12 + ":00 " + (h24 === 12 ? 'ظ' : (isPM ? 'م' : 'ص'))); };
+const formatTime12 = (tStr, lang = 'ar') => { if (!tStr || !String(tStr).includes(':')) return tStr || ''; const [hh, mm] = String(tStr).split(':'), h24 = ((Number(hh) % 24) + 24) % 24, h12 = h24 % 12 || 12, isPM = h24 >= 12, mPad = String(mm || '00').slice(0, 2).padStart(2, '0'); return lang === 'en' ? (h12 + ":" + mPad + " " + (isPM ? 'PM' : 'AM')) : (h12 + ":" + mPad + " " + (h24 === 12 ? 'ظ' : (isPM ? 'م' : 'ص'))); };
+const parseCairoSlotMs = (dateStr, timeStr) => {
+if (!dateStr || !timeStr) return 0;
+const [hh, mm] = String(timeStr).split(':'), tNorm = String(hh || '00').padStart(2, '0') + ":" + String(mm || '00').padStart(2, '0');
+const utcGuess = Date.parse(dateStr + "T" + tNorm + ":00Z"); if (isNaN(utcGuess)) return 0;
+const getOff = (ms) => {
+const pts = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(ms));
+const g = (t) => pts.find(p => p.type === t)?.value || "00";
+return Date.parse(g("year") + "-" + g("month") + "-" + g("day") + "T" + g("hour") + ":" + g("minute") + ":00Z") - ms;
+};
+const off1 = getOff(utcGuess), off2 = getOff(utcGuess - off1);
+return utcGuess - off2;
+};
+const safeJSONParse = (k, f, store = localStorage) => { try { const r = store.getItem(k); if (!r) return f; const p = JSON.parse(r); return (p === null || p === undefined) ? f : p; } catch (e) { return f; } };
+const safeSetStorage = (k, v, store = localStorage) => { try { store.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); } catch (e) {} };
+const safeUrl = (u, fb = '#') => {
+const s = String(u || '').trim(); if (!s) return fb;
+if (/^https?:\/\//i.test(s) || /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(s)) return s;
+if (/^[a-z0-9.-]+\.[a-z]{2,}(\/|$)/i.test(s)) return 'https://' + s;
+return fb;
+};
+const validateEgyptianPhone = (p) => /^01[0125][0-9]{8}$/.test(cleanPhone(p));
+const formatWhatsAppNum = (p) => { const c = normalizeDigits(p).replace(/\D/g, ''); if (c.startsWith('201') && c.length === 12) return c; if (c.startsWith('01') && c.length === 11) return '2' + c; return c; };
+const sha256Raw = async (txt) => { try { const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(txt || ''))); return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join(''); } catch (e) { return String(txt || '').slice(0, 24); } };
+const sha256Hex = async (txt) => "sha256:" + await sha256Raw("TWIX_SALT_" + (txt || '').trim());
+const hashBlobSha256 = async (blob) => { try { const buf = await blob.arrayBuffer(); const h = await crypto.subtle.digest('SHA-256', buf); return Array.from(new Uint8Array(h)).map(b => b.toString(16).padStart(2, '0')).join(''); } catch (e) { return ''; } };
+const BAD_WORDS = ['شرموط', 'متناك', 'خول', 'عرص', 'لبوه', 'منيك', 'بضان', 'زبي', 'كسم', 'fuck', 'bitch', 'shit'];
+const normalizeAr = (s) => String(s || '').toLowerCase().replace(/[\u064B-\u065F\u0670\u0640\u200B-\u200D\uFEFF]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').trim();
+const hasLocalProfanity = (txt) => { const clean = normalizeAr(txt); return BAD_WORDS.some(w => new RegExp("(^|\\s)" + w + "|" + w + "($|\\s)", 'i').test(clean) || (w.length > 3 && clean.includes(w))); };
+const L = (ar, en, lang = 'ar') => (lang === 'en' ? (en || ar) : ar);
+const TR_STATUS = {
+confirmed: ['مؤكد ✅', 'Confirmed ✅'], awaiting_admin_approval: ['بانتظار المدير ⏳', 'Pending Admin ⏳'],
+awaiting_split_partner: ['بانتظار دفع الشريك 🤝', 'Awaiting Partner 🤝'], pending_cancel_approval: ['طلب إلغاء/استرداد ⏳', 'Cancel Review ⏳'],
+rejected: ['مرفوض ✕', 'Rejected ✕'], withdrawn: ['مسحوب', 'Withdrawn'], cancelled_auto: ['ملغي (رد للمحفظة)', 'Cancelled (Wallet Refunded)'],
+cancelled_emergency: ['إلغاء طارئ', 'Emergency Cancel'], pending_admin: ['بانتظار الاعتماد ⏳', 'Pending Review ⏳'],
+approved_scheduled: ['معتمدة ✅', 'Approved ✅'], claimed: ['تم التسليم ✓', 'Claimed ✓'], active: ['نشط 🟢', 'Active 🟢'],
+pending_approval: ['بانتظار التفعيل ⏳', 'Pending Approval ⏳'], banned: ['محظور 🚫', 'Banned 🚫'],
+frozen: ['مجمّد ❄️', 'Frozen ❄️'], revoked: ['ملغي 🚫', 'Revoked 🚫'], open: ['مفتوحة 🟡', 'Open 🟡'],
+in_progress: ['قيد المراجعة ⏳', 'In Progress ⏳'], resolved: ['تم الحل ✅', 'Resolved ✅'], closed: ['مغلقة 🔒', 'Closed 🔒']
+};
+const trStatus = (s, lang = 'ar') => (TR_STATUS[s] ? TR_STATUS[s][lang === 'en' ? 1 : 0] : s);
+let sharedAudioCtx = null;
+const unlockAudio = () => { try { if (!sharedAudioCtx) sharedAudioCtx = new (window.AudioContext || window.webkitAudioContext)(); if (sharedAudioCtx.state === 'suspended') sharedAudioCtx.resume(); } catch (e) {} };
+function playNotificationSound(type = 'click') {
+if (window.TwixSFX && window.TwixSFX.play(type)) return;
+try {
+unlockAudio(); const ctx = sharedAudioCtx; if (!ctx) return;
+if (type === 'alarm' || type === 'admin_new') {
+(type === 'admin_new' ? [880, 1174, 1567] : [1046, 1318, 1046, 1318]).forEach((f, idx) => { const o = ctx.createOscillator(), g = ctx.createGain(), off = idx * 0.18; o.connect(g); g.connect(ctx.destination); o.type = 'triangle'; o.frequency.setValueAtTime(f, ctx.currentTime + off); g.gain.setValueAtTime(0.3, ctx.currentTime + off); g.gain.linearRampToValueAtTime(0.01, ctx.currentTime + off + 0.16); o.start(ctx.currentTime + off); o.stop(ctx.currentTime + off + 0.16); }); return;
+}
+const osc = ctx.createOscillator(), gain = ctx.createGain(); osc.connect(gain); gain.connect(ctx.destination);
+if (type === 'click') { osc.frequency.setValueAtTime(600, ctx.currentTime); osc.frequency.exponentialRampToValueAtTime(800, ctx.currentTime + 0.04); gain.gain.setValueAtTime(0.1, ctx.currentTime); gain.gain.linearRampToValueAtTime(0.01, ctx.currentTime + 0.04); osc.start(); osc.stop(ctx.currentTime + 0.04); }
+else if (type === 'cash') { osc.frequency.setValueAtTime(987, ctx.currentTime); osc.frequency.setValueAtTime(1318, ctx.currentTime + 0.08); gain.gain.setValueAtTime(0.2, ctx.currentTime); gain.gain.linearRampToValueAtTime(0.01, ctx.currentTime + 0.25); osc.start(); osc.stop(ctx.currentTime + 0.25); }
+else if (type === 'alert') { osc.frequency.setValueAtTime(440, ctx.currentTime); osc.frequency.setValueAtTime(330, ctx.currentTime + 0.1); gain.gain.setValueAtTime(0.25, ctx.currentTime); gain.gain.linearRampToValueAtTime(0.01, ctx.currentTime + 0.3); osc.start(); osc.stop(ctx.currentTime + 0.3); }
+else if (type === 'countdown') { osc.type = 'sine'; osc.frequency.setValueAtTime(880, ctx.currentTime); osc.frequency.exponentialRampToValueAtTime(440, ctx.currentTime + 0.2); gain.gain.setValueAtTime(0.28, ctx.currentTime); gain.gain.linearRampToValueAtTime(0.01, ctx.currentTime + 0.4); osc.start(); osc.stop(ctx.currentTime + 0.4); }
+} catch (e) {}
+}
+const triggerBrowserNotification = (title, body) => {
+try {
+if (!('Notification' in window) || Notification.permission !== 'granted') return;
+if (navigator.serviceWorker?.ready) { navigator.serviceWorker.ready.then(reg => { if (reg?.showNotification) reg.showNotification(title, { body, icon: '/192.png', badge: '/192.png', tag: 'twix-adm-' + Date.now() }); else new Notification(title, { body, tag: 'twix-adm-' + Date.now() }); }).catch(() => { try { new Notification(title, { body, tag: 'twix-adm-' + Date.now() }); } catch (e) {} }); return; }
+new Notification(title, { body, tag: 'twix-adm-' + Date.now() });
+} catch (e) {}
+};
+function compressImageFile(file, maxDim = 640, keepPng = false) {
+return new Promise((resolve, reject) => {
+if (!file) return reject(new Error('لم يتم اختيار ملف'));
+const reader = new FileReader(); reader.onerror = () => reject(new Error('تعذر قراءة الصورة'));
+reader.onload = (e) => {
+const img = new Image(); img.onerror = () => reject(new Error('صيغة الصورة غير مدعومة'));
+img.onload = () => {
+try {
+const c = document.createElement('canvas'); let w = img.width, h = img.height;
+if (w > h && w > maxDim) { h = Math.round((h * maxDim) / w); w = maxDim; } else if (h > maxDim) { w = Math.round((w * maxDim) / h); h = maxDim; }
+c.width = w; c.height = h; c.getContext('2d').drawImage(img, 0, 0, w, h);
+const usePng = file.type === 'image/png' && (keepPng || maxDim <= 300);
+c.toBlob((blob) => { if (blob) resolve(blob); else reject(new Error('فشل ضغط الصورة')); }, usePng ? 'image/png' : 'image/jpeg', usePng ? undefined : 0.65);
+} catch (err) { reject(err); }
+};
+img.src = e.target.result;
+};
+reader.readAsDataURL(file);
+});
+}
+function uploadToSupabaseStorage(fileBlob, bucket = 'twix-public', folder = 'uploads', onPct = null) {
+const maxB = bucket === 'twix-private' ? 20971520 : 5242880;
+if ((fileBlob?.size || 0) > maxB) return Promise.reject(new Error('حجم الملف أكبر من المسموح (' + Math.round(maxB / 1048576) + ' ميجا)'));
+const tp = String(fileBlob?.type || '').toLowerCase();
+const ext = tp.includes('png') ? 'png' : ((tp.includes('mp4') || tp.includes('m4a') || tp.includes('aac')) ? (tp.startsWith('audio') ? 'm4a' : 'mp4') : (tp.includes('webm') ? 'webm' : (tp.includes('ogg') ? 'ogg' : (tp.includes('mpeg') ? 'mp3' : 'jpg'))));
+return twixApi('/media/sign-upload', { bucket, folder, ext, sizeBytes: fileBlob.size || 0 }).then(sig => new Promise((resolve, reject) => {
+let putUrl = String(sig?.signedUrl || sig?.signedURL || sig?.url || '').trim();
+if (!putUrl) return reject(new Error('تعذر تجهيز رابط الرفع'));
+if (putUrl.startsWith('/storage/v1/')) putUrl = SUPABASE_URL + putUrl; else if (putUrl.startsWith('/object/')) putUrl = SUPABASE_URL + '/storage/v1' + putUrl; else if (putUrl.startsWith(SUPABASE_URL + '/object/')) putUrl = putUrl.replace(SUPABASE_URL + '/object/', SUPABASE_URL + '/storage/v1/object/');
+const xhr = new XMLHttpRequest(); xhr.open('PUT', putUrl);
+xhr.setRequestHeader('Content-Type', fileBlob.type || (tp.startsWith('audio') ? 'audio/mp4' : (tp.startsWith('video') ? 'video/mp4' : 'image/jpeg')));
+if (xhr.upload && onPct) xhr.upload.onprogress = (ev) => { if (ev.lengthComputable) onPct(Math.round((ev.loaded * 100) / ev.total)); };
+xhr.onload = () => (xhr.status >= 200 && xhr.status < 300) ? resolve({ path: sig.path, url: sig.publicUrl || '' }) : reject(new Error('فشل الرفع (' + xhr.status + ')'));
+xhr.onerror = () => reject(new Error('انقطع الاتصال أثناء الرفع'));
+xhr.send(fileBlob);
+}));
+}
+async function getPrivateMediaUrl(path, customerPhone = '', adminSecret = '', idCardPhone = '') {
+if (!path && !idCardPhone) return null;
+if (!idCardPhone && (/^https?:\/\//i.test(path) || String(path).startsWith('data:'))) return path;
+try { const d = await twixApi('/signed-url', { path, bucket: 'twix-private', customerPhone, adminSecret, idCardPhone }, { adminSecret }); return d?.signedUrl || null; } catch (e) { return null; }
+}
+function PrivateImg({ src, phone = '', adminSecret = '', idCardPhone = '', className = '', zoomable = true }) {
+const [url, setUrl] = useState('');
+useEffect(() => {
+let alive = true; setUrl('');
+if (idCardPhone) { getPrivateMediaUrl('', '', adminSecret, idCardPhone).then(u => { if (alive && u) setUrl(u); }); return () => { alive = false; }; }
+if (!src) return () => { alive = false; };
+if (/^https?:\/\//i.test(src) || String(src).startsWith('data:') || String(src).startsWith('blob:')) { setUrl(src); return () => { alive = false; }; }
+getPrivateMediaUrl(src, phone, adminSecret).then(u => { if (alive && u) setUrl(u); });
+return () => { alive = false; };
+}, [src, phone, adminSecret, idCardPhone]);
+if (!url) return null;
+return <img src={url} alt="" draggable={false} onClick={() => zoomable && window.__twixLightbox?.(url)} className={(zoomable ? 'cursor-zoom-in ' : '') + className} />;
+}
+function PrivateVideo({ src, phone = '', adminSecret = '', className = 'max-h-48 rounded-xl w-full bg-black' }) {
+const [url, setUrl] = useState('');
+useEffect(() => {
+let alive = true; setUrl('');
+if (!src) return () => { alive = false; };
+if (/^https?:\/\//i.test(src) || String(src).startsWith('data:')) { setUrl(src); return () => { alive = false; }; }
+getPrivateMediaUrl(src, phone, adminSecret).then(u => { if (alive && u) setUrl(u); });
+return () => { alive = false; };
+}, [src, phone, adminSecret]);
+if (!url) return <div className="p-3 bg-black/50 rounded-xl text-[10px] text-neutral-400">⏳ جاري تحميل الفيديو...</div>;
+return <video src={url} controls playsInline preload="metadata" className={className} />;
+}
+function ImageCropModal({ file, onDone, onCancel }) {
+const [zoom, setZoom] = useState(1.2), [off, setOff] = useState({ x: 0, y: 0 }), [url] = useState(() => URL.createObjectURL(file));
+const dragRef = useRef(null), imgRef = useRef(null);
+useEffect(() => () => URL.revokeObjectURL(url), [url]);
+const exportCrop = () => {
+const c = document.createElement('canvas'); c.width = 400; c.height = 400; const ctx = c.getContext('2d'), im = imgRef.current; if (!im) return;
+const ratio = 400 / 224, s = Math.max(400 / im.naturalWidth, 400 / im.naturalHeight) * zoom, w = im.naturalWidth * s, h = im.naturalHeight * s;
+ctx.fillStyle = '#080808'; ctx.fillRect(0, 0, 400, 400); ctx.drawImage(im, (400 - w) / 2 + off.x * ratio, (400 - h) / 2 + off.y * ratio, w, h);
+c.toBlob(b => b && onDone(b), 'image/jpeg', 0.8);
+};
+return (
+<div className="fixed inset-0 z-[95] flex items-center justify-center bg-black/90 p-4 text-xs"><div className="bg-neutral-900 border-2 border-amber-500 rounded-3xl p-4 max-w-xs w-full space-y-3 text-center">
+<strong className="text-amber-400 block">✂️ قص وضبط الصورة</strong>
+<div onPointerDown={e => dragRef.current = { x: e.clientX - off.x, y: e.clientY - off.y }} onPointerMove={e => { if (dragRef.current) setOff({ x: e.clientX - dragRef.current.x, y: e.clientY - dragRef.current.y }); }} onPointerUp={() => dragRef.current = null} onPointerCancel={() => dragRef.current = null} className="w-56 h-56 mx-auto rounded-full overflow-hidden border-2 border-amber-500 bg-black relative touch-none cursor-grab">
+<img ref={imgRef} src={url} alt="" draggable={false} style={{ transform: `translate(${off.x}px, ${off.y}px) scale(${zoom})` }} className="w-full h-full object-contain pointer-events-none select-none" />
+</div>
+<input type="range" min={1} max={3} step={0.05} value={zoom} onChange={e => setZoom(Number(e.target.value))} className="w-full accent-amber-500" />
+<div className="flex gap-2"><button type="button" onClick={onCancel} className="flex-1 py-2 bg-neutral-800 rounded-xl font-bold">إلغاء</button><button type="button" onClick={exportCrop} className="flex-1 py-2 bg-amber-500 text-black font-black rounded-xl">قص وحفظ ✓</button></div>
+</div></div>
+);
+}
+function FilePickerButton({ onPick, label = 'اختيار صورة 📸', className = '', maxDim = 640, disabled = false, bucket = 'twix-public', folder = 'general', asBase64 = false, allowVideo = false, useCrop = false, keepPng = false }) {
+const ref = useRef(null); const [pct, setPct] = useState(-1); const [cropFile, setCropFile] = useState(null);
+const uploadBlob = async (blob, isVid = false, previewUrl = '') => {
+setPct(1);
+try {
+const h = isVid ? '' : await hashBlobSha256(blob);
+if (asBase64 && !isVid) { const rd = new FileReader(); rd.onloadend = () => { if (rd.result) onPick(rd.result, h, previewUrl, 'image', blob.size); if (previewUrl) setTimeout(() => URL.revokeObjectURL(previewUrl), 2000); setPct(-1); }; rd.readAsDataURL(blob); return; }
+const up = await uploadToSupabaseStorage(blob, bucket, folder, setPct);
+onPick(up.url || up.path, h, previewUrl, isVid ? 'video' : 'image', blob.size);
+if (previewUrl) setTimeout(() => URL.revokeObjectURL(previewUrl), 4000);
+} catch (err) { if (previewUrl) URL.revokeObjectURL(previewUrl); window.__twixAlert?.(err?.message || 'تعذر رفع الملف.'); } finally { if (!asBase64 || isVid) setPct(-1); }
+};
+const handleFile = async (e) => {
+const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
+if (f.type.startsWith('video/')) { if (!allowVideo) return window.__twixAlert?.('مسموح بالصور فقط هنا.'); if (f.size > 20971520) return window.__twixAlert?.('حجم الفيديو أكبر من 20 ميجا.'); return uploadBlob(f, true, URL.createObjectURL(f)); }
+if (useCrop && !asBase64) return setCropFile(f);
+try { const blob = await compressImageFile(f, maxDim, keepPng); await uploadBlob(blob, false, URL.createObjectURL(blob)); } catch (err) { window.__twixAlert?.(err?.message || 'تعذر ضغط الصورة.'); }
+};
+return (<><input ref={ref} type="file" accept={allowVideo ? 'image/*,video/*' : 'image/*'} className="hidden" onChange={handleFile} />
+<button type="button" disabled={disabled || pct >= 0} onClick={() => ref.current && (ref.current.value = '', ref.current.click())} className={className || 'w-full py-2.5 px-3 bg-neutral-950 border border-dashed border-amber-500/50 text-amber-300 font-bold rounded-xl text-[11px]'}>{pct >= 0 ? ('⏳ ' + pct + '%') : label}</button>
+{cropFile && <ImageCropModal file={cropFile} onCancel={() => setCropFile(null)} onDone={b => { setCropFile(null); uploadBlob(b, false, URL.createObjectURL(b)); }} />}</>);
+}
+function getDeviceFingerprint() {
+const sig = screen.width + "x" + screen.height + "-" + screen.colorDepth + "-" + (navigator.platform || '') + "-" + (navigator.hardwareConcurrency || 2) + "-" + (Intl.DateTimeFormat().resolvedOptions().timeZone || '');
+let h = 0; for (let i = 0; i < sig.length; i++) h = ((h << 5) - h + sig.charCodeAt(i)) | 0;
+const hw = 'hw-' + Math.abs(h).toString(36);
+let fp = null; try { fp = localStorage.getItem('twix_device_uuid'); } catch (e) {}
+if (!fp || !fp.startsWith(hw)) { fp = hw + '-' + Math.random().toString(36).slice(2, 7); safeSetStorage('twix_device_uuid', fp); }
+return { fp, hw };
+}
+const saveImageUrl = async (url, filename = 'TWIX-Export.png') => {
+try {
+const res = await fetch(url); const blob = await res.blob();
+if (navigator.canShare && navigator.share) { const f = new File([blob], filename, { type: blob.type || 'image/png' }); if (navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: filename }); return; } }
+const u = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = u; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000);
+} catch (e) { const a = document.createElement('a'); a.href = url; a.download = filename; a.click(); }
+};
+function VoiceMicButton({ onSendAudio, onRecordingChange, disabled, lang = 'ar', asBase64 = false, folder = 'audio' }) {
+const [rec, setRec] = useState(false); const [secs, setSecs] = useState(0); const [preview, setPreview] = useState(null); const [upPct, setUpPct] = useState(-1);
+const mrRef = useRef(null); const streamRef = useRef(null); const timerRef = useRef(null); const cancelRef = useRef(false); const secRef = useRef(0);
+useEffect(() => () => { clearInterval(timerRef.current); try { streamRef.current?.getTracks().forEach(t => t.stop()); } catch (e) {} }, []);
+const stopRec = (cancelled = false) => { cancelRef.current = cancelled; clearInterval(timerRef.current); setRec(false); onRecordingChange?.(false); try { if (mrRef.current?.state === 'recording') mrRef.current.stop(); } catch (e) {} };
+const startRec = async () => {
+if (disabled || rec) return;
+if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return window.__twixAlert?.(L('المتصفح لا يدعم التسجيل — افتح من متصفح مدعوم.', 'Recording unsupported.', lang));
+try {
+const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); streamRef.current = stream;
+const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg', 'audio/mp4', 'audio/aac'].find(m => MediaRecorder.isTypeSupported?.(m)) || '';
+let mr; try { mr = mime ? new MediaRecorder(stream, { mimeType: mime, audioBitsPerSecond: 64000 }) : new MediaRecorder(stream, { audioBitsPerSecond: 64000 }); } catch (e) { mr = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream); }
+const chunks = []; cancelRef.current = false; secRef.current = 0; setSecs(0);
+mr.ondataavailable = (e) => { if (e.data?.size > 0) chunks.push(e.data); };
+mr.onstop = () => { try { stream.getTracks().forEach(t => t.stop()); } catch (e) {} if (cancelRef.current || !chunks.length) return; const cleanType = (mr.mimeType || mime || 'audio/webm').split(';')[0]; const blob = new Blob(chunks, { type: cleanType }); setPreview({ blob, url: URL.createObjectURL(blob), dur: Math.max(1, secRef.current) }); };
+mrRef.current = mr; mr.start(); setRec(true); onRecordingChange?.(true);
+timerRef.current = setInterval(() => { secRef.current += 1; setSecs(secRef.current); if (secRef.current >= 45) stopRec(false); }, 1000);
+} catch (err) {
+window.__twixAlert?.(L('تعذر فتح الميكروفون — اسمح بالإذن من إعدادات المتصفح.', 'Mic permission denied.', lang));
+}
+};
+const sendPrev = async () => {
+if (!preview || upPct >= 0) return; setUpPct(1);
+try {
+if (asBase64) { const rd = new FileReader(); rd.onloadend = () => { if (rd.result) onSendAudio({ audioBase64: rd.result, durationSec: preview.dur }); URL.revokeObjectURL(preview.url); setPreview(null); setUpPct(-1); }; rd.readAsDataURL(preview.blob); return; }
+const up = await uploadToSupabaseStorage(preview.blob, 'twix-private', folder, setUpPct);
+onSendAudio({ audioPath: up.path, durationSec: preview.dur }); URL.revokeObjectURL(preview.url); setPreview(null);
+} catch (e) { window.__twixAlert?.(e?.message || 'فشل إرسال الصوت'); } finally { if (!asBase64) setUpPct(-1); }
+};
+if (preview) return (<div className="flex flex-wrap items-center gap-1 bg-neutral-900 border border-amber-500/50 rounded-xl p-1 max-w-full min-w-0"><audio src={preview.url} controls className="h-7 w-28 max-w-full" /><button type="button" onClick={() => { URL.revokeObjectURL(preview.url); setPreview(null); }} className="px-1.5 py-1 bg-rose-600/30 text-rose-300 rounded-lg text-[10px] shrink-0">🗑️</button><button type="button" disabled={upPct >= 0} onClick={sendPrev} className="px-2 py-1 bg-emerald-500 text-black rounded-lg text-[10px] font-black shrink-0">{upPct >= 0 ? (upPct + '%') : '✓'}</button></div>);
+if (rec) return (<div className="flex items-center gap-1 bg-rose-950/90 border border-rose-500 rounded-xl px-2 py-1 shrink-0"><span className="text-rose-300 font-mono text-[10px] font-black animate-pulse">● 0:{String(secs).padStart(2, '0')}</span><button type="button" onClick={() => stopRec(true)} className="px-1.5 py-0.5 bg-neutral-800 text-rose-300 rounded-lg text-[10px]">🗑️</button><button type="button" onClick={() => stopRec(false)} className="px-2 py-0.5 bg-amber-500 text-black rounded-lg text-[10px] font-black">⏹️</button></div>);
+return <button type="button" onClick={startRec} disabled={disabled} className="px-2.5 py-1.5 rounded-xl font-black text-xs bg-neutral-800 text-amber-300 shrink-0">🎤</button>;
+}
+function AudioPlayerBubble({ src, audioPath, durationSec = 0, dark = true, customerPhone = '', adminSecret = '' }) {
+const [playing, setPlaying] = useState(false); const [cur, setCur] = useState(0); const [dur, setDur] = useState(Number(durationSec || 0)); const [spd, setSpd] = useState(1);
+const [realSrc, setRealSrc] = useState(src || ''); const audRef = useRef(null); const fixInfRef = useRef(false);
+useEffect(() => { let alive = true; setRealSrc(''); if (src) { setRealSrc(src); return; } if (audioPath) getPrivateMediaUrl(audioPath, customerPhone, adminSecret).then(u => { if (alive && u) setRealSrc(u); }); return () => { alive = false; }; }, [src, audioPath, customerPhone, adminSecret]);
+const fmt = (s) => { const n = Math.max(0, Math.round(Number(s) || 0)); return Math.floor(n / 60) + ":" + String(n % 60).padStart(2, '0'); };
+const toggle = () => { const a = audRef.current; if (!a || !realSrc) return; if (playing) { a.pause(); setPlaying(false); } else { a.playbackRate = spd; a.play().then(() => setPlaying(true)).catch(() => {}); } };
+const onMeta = (e) => {
+const a = e.target, d = a.duration;
+if (d === Infinity && !fixInfRef.current) { fixInfRef.current = true; try { a.currentTime = 1e101; } catch (er) {} }
+else if (isFinite(d) && d > 0) { setDur(Math.round(d)); if (fixInfRef.current && a.paused) { fixInfRef.current = false; a.currentTime = 0; } }
+};
+const seek = (v) => { const a = audRef.current; if (a) { a.currentTime = Number(v); setCur(Number(v)); } };
+return (
+<div className={"flex items-center gap-2 px-2 py-1.5 rounded-xl min-w-[155px] max-w-full " + (dark ? 'bg-black/40 border border-neutral-700 text-white' : 'bg-black/20 border border-black/20 text-black')}>
+<audio ref={audRef} src={realSrc} preload="metadata" onLoadedMetadata={onMeta} onLoadedData={onMeta} onDurationChange={onMeta} onPause={() => setPlaying(false)} onTimeUpdate={e => { if (!fixInfRef.current) setCur(e.target.currentTime || 0); if (isFinite(e.target.duration) && e.target.duration > 0) setDur(Math.round(e.target.duration)); }} onEnded={() => { setPlaying(false); setCur(0); }} />
+<button type="button" onClick={toggle} className="w-7 h-7 rounded-full bg-amber-500 text-black font-black flex items-center justify-center shrink-0 text-xs">{playing ? '⏸' : '▶'}</button>
+<div className="flex-1 min-w-0 space-y-0.5"><input type="range" min={0} max={Math.max(1, dur)} value={Math.min(Math.max(1, dur), Math.floor(cur))} onChange={e => seek(e.target.value)} className="w-full h-1.5 accent-amber-400 cursor-pointer" /><div className="flex justify-between text-[9px] font-mono opacity-80"><span>{playing ? fmt(cur) : fmt(dur)}</span><span>🎤</span></div></div>
+<button type="button" onClick={() => { const n = spd === 1 ? 1.5 : (spd === 1.5 ? 2 : 1); setSpd(n); if (audRef.current) audRef.current.playbackRate = n; }} className="px-1.5 py-0.5 rounded bg-neutral-800 text-amber-300 font-mono text-[9px] font-black shrink-0">{spd}x</button>
+</div>
+);
+}
+const DEFAULT_CONFIG = {
+loungeName: "TWIX Gaming Lounge", logoUrl: "", phone: "01289333316", whatsappNumber: "201289333316",
+wallets: { vodafone: "01289333316", instapay: "", orange: "", etisalat: "", wepay: "" },
+mapsUrl: "https://maps.app.goo.gl/fez6KsPssgaakSK67", cityLocation: "مدينة الشروق - القاهرة", cityLocationEn: "El Shorouk City - Cairo",
+openingHours: "يومياً من 12:00 ظهراً حتى 12:00 منتصف الليل", openingHoursEn: "Daily 12:00 PM - 12:00 AM",
+openHour: 12, closeHour: 24, graceMinutes: 5, maxPartyAttendees: 15, autoCancelMinutes: 60,
+socialLinks: { facebook: "https://facebook.com", instagram: "https://instagram.com", tiktok: "https://tiktok.com" },
+partyTax: 200, vipCardPrice: 120, closingSlogan: "احجز معنا وأنت مطمئن 🎮", closingSloganEn: "Book with total confidence 🎮",
+promoCodes: [{ code: 'TWIX5', percent: 5, active: true }],
+happyHour: { active: false, discountPercent: 15, startHour: 12, endHour: 16 },
+rewardsConfig: { birthday: 25, milestone24h: 35, prediction: 35, referral: 5, achievementPerTier: 3, giftMaxEgp: 500, dailyQuestXp: 25 },
+featuresConfig: { giftingEnabled: true, splitPayEnabled: true, dailyQuestEnabled: true },
+maintenanceClosed: { active: false, message: "الصالة في صيانة مؤقتة وسنعود قريباً 🎮", messageEn: "Lounge under temporary maintenance, back soon 🎮" },
+whitelistedDevices: [], customQRs: [],
+termsText: "1. الحفاظ على أذرع التحكم والأجهزة مسؤولية العميل؛ وأي تلف متعمد يُلزم صاحبه بقيمته.\n2. الحضور في الموعد المحدد: التأخير أكثر من 20 دقيقة بدون إبلاغ بـ (أنا في الطريق) يُلغي الحجز ويحرر الشاشة لغيرك.\n3. الإلغاء وتعديل الموعد: التعديل متاح مرة قبل اللعب بساعة. إلغاء حجوزات رصيد التطبيق قبل الميعاد بـ 60 دقيقة يُرد تلقائياً لمحفظتك، أما التحويلات الإلكترونية (فودافون كاش/إنستا باي) فتُراجعها الإدارة.\n4. صورة البروفايل والبطاقة اختياريتان عند التسجيل العادي، وإلزاميتان معاً لتفعيل هدية عيد الميلاد.",
+termsTextEn: "1. Customers share responsibility for equipment & controllers.\n2. Arrival Cutoff: Being over 20 mins late without tapping 'On The Way' marks No-Show and frees the screen.\n3. Cancel/Reschedule: Reschedule once ≥1h prior. App-wallet bookings auto-refund if cancelled ahead of cutoff; external e-wallets require Admin review.\n4. Profile photo & ID are optional on regular signup, and BOTH required together for Birthday Gift."
+};
+const DEFAULT_DEVICES = [
+{ id: 'd1', sort_order: 1, name: 'PlayStation 5 - صالة VIP 1', name_en: 'PlayStation 5 - VIP 1', type: 'PS5', zone: 'VIP Lounge (4K 120Hz 65")', status: 'available', controller_note: '4 أذرع سليمة', controllers: [{ id: 'c1', label: '#1', status: 'ok' }, { id: 'c2', label: '#2', status: 'ok' }, { id: 'c3', label: '#3', status: 'ok' }, { id: 'c4', label: '#4', status: 'ok' }], games: ['EA FC 25', 'eFootball', 'Mortal Kombat 1', 'GTA V'], custom_pricing: { enabled: false, single30: 50, single60: 100, multi30: 60, multi60: 120 } },
+{ id: 'd2', sort_order: 2, name: 'PlayStation 5 - صالة VIP 2', name_en: 'PlayStation 5 - VIP 2', type: 'PS5', zone: 'VIP Lounge (4K 120Hz 65")', status: 'available', controller_note: '4 أذرع سليمة', controllers: [{ id: 'c1', label: '#1', status: 'ok' }, { id: 'c2', label: '#2', status: 'ok' }, { id: 'c3', label: '#3', status: 'ok' }, { id: 'c4', label: '#4', status: 'ok' }], games: ['EA FC 25', 'Tekken 8', 'Spider-Man 2'], custom_pricing: { enabled: false, single30: 50, single60: 100, multi30: 60, multi60: 120 } },
+{ id: 'd3', sort_order: 3, name: 'PlayStation 4 Pro - محطة 1', name_en: 'PlayStation 4 Pro - Station 1', type: 'PS4', zone: 'Standard Zone (HDR 50")', status: 'available', controller_note: '4 أذرع سليمة', controllers: [{ id: 'c1', label: '#1', status: 'ok' }, { id: 'c2', label: '#2', status: 'ok' }, { id: 'c3', label: '#3', status: 'ok' }, { id: 'c4', label: '#4', status: 'ok' }], games: ['FIFA 24', 'PES 2021', 'GTA V'], custom_pricing: { enabled: false, single30: 35, single60: 70, multi30: 45, multi60: 90 } },
+{ id: 'd4', sort_order: 4, name: 'PlayStation 4 Pro - محطة 2', name_en: 'PlayStation 4 Pro - Station 2', type: 'PS4', zone: 'Standard Zone (HDR 50")', status: 'available', controller_note: '4 أذرع سليمة', controllers: [{ id: 'c1', label: '#1', status: 'ok' }, { id: 'c2', label: '#2', status: 'ok' }, { id: 'c3', label: '#3', status: 'ok' }, { id: 'c4', label: '#4', status: 'ok' }], games: ['FIFA 24', 'PES 2021', 'Blur'], custom_pricing: { enabled: false, single30: 35, single60: 70, multi30: 45, multi60: 90 } }
+];
+const DEFAULT_PRICING = { PS4: { single: { per30: 35, perHour: 70 }, multi: { per30: 45, perHour: 90 } }, PS5: { single: { per30: 50, perHour: 100 }, multi: { per30: 60, perHour: 120 } } };
+const DURATION_OPTIONS = [
+{ mins: 30, label: "نصف ساعة (30د)", labelEn: "30 Mins" }, { mins: 60, label: "ساعة واحدة (60د)", labelEn: "1 Hour" },
+{ mins: 90, label: "ساعة ونصف (90د)", labelEn: "1.5 Hours" }, { mins: 120, label: "ساعتان (120د)", labelEn: "2 Hours" },
+{ mins: 180, label: "3 ساعات", labelEn: "3 Hours" }, { mins: 240, label: "4 ساعات", labelEn: "4 Hours" },
+{ mins: 300, label: "5 ساعات", labelEn: "5 Hours" }, { mins: 360, label: "6 ساعات", labelEn: "6 Hours" },
+{ mins: 420, label: "7 ساعات", labelEn: "7 Hours" }, { mins: 480, label: "8 ساعات", labelEn: "8 Hours" },
+{ mins: 540, label: "9 ساعات", labelEn: "9 Hours" }, { mins: 600, label: "10 ساعات", labelEn: "10 Hours" },
+{ mins: 660, label: "11 ساعة", labelEn: "11 Hours" }, { mins: 720, label: "12 ساعة", labelEn: "12 Hours" }
+];
+const DEFAULT_SNACKS = [
+{ id: 'indomie_beef', name: 'إندومي باللحمة', name_en: 'Beef Indomie', price: 25, cost_price: 15, icon: '🥩', stock: 20, available: true },
+{ id: 'indomie_chicken', name: 'إندومي بالفراخ', name_en: 'Chicken Indomie', price: 25, cost_price: 15, icon: '🍗', stock: 20, available: true },
+{ id: 'indomie_veg', name: 'إندومي بالخضار', name_en: 'Veggie Indomie', price: 25, cost_price: 15, icon: '🥦', stock: 20, available: true },
+{ id: 'chips_med', name: 'كيس شيبسي وسط', name_en: 'Chips Medium', price: 15, cost_price: 10, icon: '🥔', stock: 20, available: true },
+{ id: 'chips_large', name: 'كيس شيبسي عائلي', name_en: 'Chips Large', price: 25, cost_price: 17, icon: '🥔', stock: 20, available: true },
+{ id: 'tea', name: 'شاي فاخر', name_en: 'Premium Tea', price: 20, cost_price: 5, icon: '☕', has_sugar_option: true, stock: 50, available: true },
+{ id: 'coffee_water', name: 'قهوة تركي', name_en: 'Turkish Coffee', price: 30, cost_price: 10, icon: '☕', has_sugar_option: true, stock: 50, available: true },
+{ id: 'coffee_milk', name: 'قهوة فرنساوي', name_en: 'French Coffee', price: 45, cost_price: 16, icon: '☕', has_sugar_option: true, stock: 30, available: true },
+{ id: 'soda_can', name: 'كانز مياه غازية', name_en: 'Chilled Soda Can', price: 25, cost_price: 16, icon: '🥤', stock: 30, available: true },
+{ id: 'water', name: 'مياه معدنية', name_en: 'Mineral Water', price: 10, cost_price: 5, icon: '💧', stock: 40, available: true }
+];
+const SUGAR_OPTIONS = [
+{ id: 'plain', label: 'سادة خالص', labelEn: 'Plain (No Sugar)' },
+{ id: 'one', label: 'معلقة واحدة', labelEn: '1 Spoon' },
+{ id: 'medium', label: 'مضبوط / وسط', labelEn: 'Medium' },
+{ id: 'extra', label: 'سكر زيادة', labelEn: 'Extra Sugar' }
+];
+const DEFAULT_BUNDLES = [
+{ id: 'b1', name: 'باقة الروقان', nameEn: 'Solo Chill', hours: 2, mode: 'single', discountPercent: 5, cafeteriaCondition: 'تطبق عند طلب شاي أو قهوة', cafeteriaConditionEn: 'Requires Tea or Coffee', desc: 'ساعتان لعب فردي بخصم 5%', descEn: '2h Solo play with 5% off', active: true },
+{ id: 'b2', name: 'باقة التحدي والماتشات', nameEn: 'Duo Match', hours: 3, mode: 'single', discountPercent: 7, cafeteriaCondition: 'تطبق عند طلب 2 كانز', cafeteriaConditionEn: 'Requires 2 Soda Cans', desc: '3 ساعات فيفا بخصم 7%', descEn: '3h FIFA matches 7% off', active: true },
+{ id: 'b3', name: 'باقة الجيمر الجوعان', nameEn: 'Indomie Feast', hours: 2, mode: 'single', discountPercent: 5, cafeteriaCondition: '1 إندومي + 1 كانز', cafeteriaConditionEn: '1 Indomie + 1 Soda', desc: 'ساعتان لعب بخصم 5% مع وجبة', descEn: '2h Solo 5% off with meal', active: true },
+{ id: 'b4', name: 'باقة التوفير السريعة', nameEn: 'Quick Saver', hours: 1, mode: 'single', discountPercent: 5, cafeteriaCondition: 'شاي فاخر أو مياه', cafeteriaConditionEn: 'Tea or Water', desc: 'ساعة لعب بخصم 5%', descEn: '1h Solo 5% off', active: true },
+{ id: 'b5', name: 'باقة لمة الشلة', nameEn: 'Squad 4-Players', hours: 3, mode: 'multi', discountPercent: 10, cafeteriaCondition: '4 مشروبات للشلة', cafeteriaConditionEn: '4 Drinks for Squad', desc: '3 ساعات 4 دراعات بخصم 10%', descEn: '3h Multi 10% off', active: true },
+{ id: 'b6', name: 'باقة سهرة الروقان', nameEn: 'Night Owl', hours: 4, mode: 'single', discountPercent: 10, cafeteriaCondition: '2 مشروب + شيبسي كبير', cafeteriaConditionEn: '2 Drinks + Large Chips', desc: '4 ساعات سهرة بخصم 10%', descEn: '4h Solo 10% off', active: true },
+{ id: 'b7', name: 'باقة صالة الـ VIP', nameEn: 'VIP Lounge Pack', hours: 3, mode: 'multi', discountPercent: 8, cafeteriaCondition: 'قهوة باللبن + إندومي + كانز', cafeteriaConditionEn: 'French Coffee + Indomie + Soda', desc: '3 ساعات VIP بخصم 8%', descEn: '3h VIP 8% off', active: true },
+{ id: 'b8', name: 'باقة الماراثون', nameEn: 'Pro Marathon', hours: 6, mode: 'single', discountPercent: 12, cafeteriaCondition: 'إندومي وشيبسي و2 مشروب', cafeteriaConditionEn: 'Indomie + Chips + 2 Drinks', desc: '6 ساعات بخصم 12%', descEn: '6h Solo 12% off', active: true }
+];
+const DEFAULT_MONTHLY_PACKS = [
+{ id: 'mp1', name: '🥉 باقة الروقان (PS4)', nameEn: '🥉 Starter Pack (PS4)', deviceType: 'PS4', hours: 5, price: 300, validDays: 30, desc: 'صالحة 30 يوم — الساعة بـ 60ج', descEn: '30 days valid — 60 EGP/hr', active: true },
+{ id: 'mp2', name: '🥈 باقة المحترفين (PS4)', nameEn: '🥈 Pro Pack (PS4)', deviceType: 'PS4', hours: 12, price: 680, validDays: 30, desc: 'صالحة 30 يوم — الساعة بـ 56.5ج', descEn: '30 days valid — 56.5 EGP/hr', active: true },
+{ id: 'mp3', name: '🥇 باقة الـ VIP (PS5)', nameEn: '🥇 VIP Pack (PS5)', deviceType: 'PS5', hours: 5, price: 430, validDays: 30, desc: 'صالحة 30 يوم — الساعة بـ 86ج', descEn: '30 days valid — 86 EGP/hr', active: true },
+{ id: 'mp4', name: '👑 باقة الأساطير (PS5)', nameEn: '👑 Legends Pack (PS5)', deviceType: 'PS5', hours: 12, price: 960, validDays: 30, desc: 'صالحة 30 يوم — الساعة بـ 80ج', descEn: '30 days valid — 80 EGP/hr', active: true }
+];
+const DEFAULT_WHEEL_SEGMENTS = [
+{ id: 'w1', label: 'حظ أوفر المرة القادمة 😅', labelEn: 'Better luck next time 😅', prob: 70, type: 'none', rewardVal: 0 },
+{ id: 'w2', label: 'خصم 5ج على شيبسي 🥔', labelEn: '5 EGP off Chips 🥔', prob: 15, type: 'discount', rewardVal: 5 },
+{ id: 'w3', label: 'كانز بنصف السعر 🥤', labelEn: 'Half-Price Soda 🥤', prob: 5, type: 'half_price_can', rewardVal: 12.5 },
+{ id: 'w4', label: '15 دقيقة مجانية PS4 ⚡', labelEn: '15 Free Mins PS4 ⚡', prob: 5, type: 'free_time_ps4', rewardVal: 15 },
+{ id: 'w5', label: 'كوب شاي مجاناً ☕', labelEn: 'Free Premium Tea ☕', prob: 3, type: 'free_tea', rewardVal: 20 },
+{ id: 'w6', label: 'نصف ساعة مجانية PS5 🏆', labelEn: '30 Free Mins PS5 🏆', prob: 2, type: 'free_time_ps5', rewardVal: 50 }
+];
+const DEFAULT_MISSIONS = [
+{ id: 'ms_inf_ps5', title: '🎮 محترف PS5 (مستمر 1←∞)', titleEn: '🎮 PS5 Master (1→∞)', desc: 'العب ساعات فعلية مكتملة على أجهزة PS5', descEn: 'Play completed hours on PS5', metric: 'hours_ps5', step: 1, minLevel: 1, maxLevel: 0, xpReward: 50, giftAmount: 3, active: true },
+{ id: 'ms_inf_ps4', title: '⚡ نجم PS4 Pro (مستمر 1←∞)', titleEn: '⚡ PS4 Pro Star (1→∞)', desc: 'العب ساعات فعلية مكتملة على أجهزة PS4', descEn: 'Play completed hours on PS4', metric: 'hours_ps4', step: 1, minLevel: 1, maxLevel: 0, xpReward: 40, giftAmount: 2, active: true },
+{ id: 'ms_inf_multi', title: '👥 لمة الشلة ملتي (مستمر 1←∞)', titleEn: '👥 Multi Squad (1→∞)', desc: 'أتمم جلسات ملتي 4 أذرع مكتملة', descEn: 'Complete Multi 4-player sessions', metric: 'multi_total', step: 2, minLevel: 1, maxLevel: 0, xpReward: 75, giftAmount: 4, active: true },
+{ id: 'ms_inf_snk', title: '🥤 مزاج الكافتيريا (مستمر 1←∞)', titleEn: '🥤 Lounge Snacks (1→∞)', desc: 'اطلب طلبات كافتيريا مكتملة مع جلساتك', descEn: 'Order snacks with completed sessions', metric: 'snacks_total', step: 3, minLevel: 1, maxLevel: 0, xpReward: 45, giftAmount: 2, active: true },
+{ id: 'ms_inf_lvl', title: '🚀 صعود الرتبة (كل 5 ليفلات 1←∞)', titleEn: '🚀 Rank Climb (Every 5 Lvls)', desc: 'ارفع مستواك كل 5 مستويات لمكافأة مستمرة', descEn: 'Reach every 5 levels continuously', metric: 'level_step', step: 5, minLevel: 1, maxLevel: 0, xpReward: 100, giftAmount: 5, active: true }
+];
+const CONTROLLER_GUIDES = {
+fifa: { title: '⚽ فيفا (EA FC 25)', titleEn: '⚽ EA FC 25 / FIFA', buttons: [{ btn: '✕', desc: 'باص أرضي / ضغط دفاعي.', descEn: 'Short pass / Contain.' }, { btn: '◯', desc: 'شوت / تاكلينج.', descEn: 'Shoot / Standing tackle.' }, { btn: '▢', desc: 'عرضية / سلايد.', descEn: 'Cross / Slide tackle.' }, { btn: '△', desc: 'بيني / خروج الحارس.', descEn: 'Through ball / Rush GK.' }, { btn: 'R2 / R1+◯', desc: 'R2 جري سريع — R1+◯ تسديدة مركونة.', descEn: 'R2 Sprint — R1+◯ Finesse shot.' }, { btn: 'L1 / L2', desc: 'L1 تغيير اللاعب — L2 تحضين.', descEn: 'L1 Switch — L2 Shield.' }] },
+pes: { title: '⚽ بيس (eFootball)', titleEn: '⚽ eFootball / PES', buttons: [{ btn: '✕', desc: 'باص قصير / ضغط.', descEn: 'Low pass / Press.' }, { btn: '▢', desc: 'شوت / ضغط الزميل.', descEn: 'Shoot / Teammate press.' }, { btn: '◯', desc: 'عرضية / تاكلينج.', descEn: 'Lofted pass / Slide.' }, { btn: '△', desc: 'بيني / حارس.', descEn: 'Through pass / GK.' }, { btn: 'R2 / L2', desc: 'R2 سرعة — L2 قطع باصات.', descEn: 'R2 Dash — L2 Match-up.' }] },
+fight: { title: '🥊 قتال (MK1 / Tekken)', titleEn: '🥊 Fighting (MK1 / Tekken)', buttons: [{ btn: '▢ / △', desc: 'لكمة خفيفة / قوية.', descEn: 'Light / Heavy punch.' }, { btn: '✕ / ◯', desc: 'ركلة خفيفة / قوية.', descEn: 'Light / Heavy kick.' }, { btn: 'R2 / L1', desc: 'R2 صد — L1 مسكة.', descEn: 'R2 Block — L1 Throw.' }, { btn: 'L2+R2', desc: 'الضربة القاضية.', descEn: 'Fatal Blow / Rage Art.' }] },
+race: { title: '🏎️ سباق', titleEn: '🏎️ Racing', buttons: [{ btn: 'R2 / L2', desc: 'بنزين / فرامل.', descEn: 'Throttle / Brake.' }, { btn: '✕ / R1', desc: 'درفت / تيربو.', descEn: 'Drift / Nitro.' }] },
+gta: { title: '🔫 GTA V', titleEn: '🔫 GTA V', buttons: [{ btn: 'R2 / L2', desc: 'إطلاق نار / تصويب.', descEn: 'Shoot / Aim.' }, { btn: '△ / ◯', desc: 'ركوب عربية / تعمير.', descEn: 'Enter vehicle / Reload.' }, { btn: 'L1 / R1', desc: 'الأسلحة / التغطية.', descEn: 'Weapons / Cover.' }] }
+};
+const isHappyHourAt = (cfg, hr = getCairoHour()) => {
+if (!cfg?.happyHour?.active) return false;
+const s = Number(cfg.happyHour.startHour ?? 12), e = Number(cfg.happyHour.endHour ?? 16);
+return e > s ? (hr >= s && hr < e) : (hr >= s || hr < e);
+};
+function calcHappyHourOverlap(dateStr, timeStr, durationMins, cfg) {
+if (!cfg?.happyHour?.active || !dateStr || !timeStr || durationMins <= 0) return 0;
+const sH = Number(cfg.happyHour.startHour ?? 12), eH = Number(cfg.happyHour.endHour ?? 16), bStart = parseCairoSlotMs(dateStr, timeStr), bEnd = bStart + durationMins * 60000;
+let overlapMs = 0;
+for (const curDt of [getPrevDateStr(dateStr), dateStr, getNextDateStr(dateStr)]) {
+const hhStart = parseCairoSlotMs(curDt, String(sH % 24).padStart(2, '0') + ':00'), hhEnd = hhStart + Math.max(0, eH > sH ? (eH - sH) : (24 - sH + eH)) * 3600000;
+const ov = Math.min(bEnd, hhEnd) - Math.max(bStart, hhStart); if (ov > 0) overlapMs += ov;
+}
+return Math.min(durationMins, Math.round(overlapMs / 60000));
+}
+function calcDevicePrice(pricingData, type, mode, minutes, graceMins = 0, customPricing = null) {
+if (!minutes || minutes <= 0) return 0;
+const eff = graceMins > 0 && minutes > 30 ? Math.max(30, minutes - graceMins) : minutes;
+const rates = pricingData || DEFAULT_PRICING, dev = customPricing?.enabled ? { single: { per30: Number(customPricing.single30 || 50), perHour: Number(customPricing.single60 || 100) }, multi: { per30: Number(customPricing.multi30 || 60), perHour: Number(customPricing.multi60 || 120) } } : (rates[type] || rates.PS4 || DEFAULT_PRICING.PS4);
+const per30 = (mode === 'multi' ? dev.multi : dev.single).per30 || 35;
+if (eff % 30 > 0 && eff % 30 <= 15) return Math.round(((Math.floor(eff / 30) * 2) + 1) * (per30 / 2));
+return Math.max(1, Math.ceil(eff / 30)) * per30;
+}
+function calculateInfiniteLevel(xp = 0, totalHoursPlayed = 0, lang = 'ar') {
+const level = Math.floor(Math.sqrt(Math.max(0, xp) / 25)) + 1;
+let title = L("مبتدئ (Rookie)", "Rookie Gamer", lang), badge = "🥉", color = "text-neutral-400";
+if (level >= 100) { title = L("أسطورة TWIX المطلقة", "TWIX Ultimate Legend", lang); badge = "👑"; color = "text-amber-400"; }
+else if (level >= 50) { title = L("بطل ما وراء الطبيعة", "Mythic Champion", lang); badge = "💎"; color = "text-cyan-400"; }
+else if (level >= 25) { title = L("محترف الصالة", "Lounge Pro", lang); badge = "🥇"; color = "text-amber-300"; }
+else if (level >= 10) { title = L("مقاتل فضي", "Silver Fighter", lang); badge = "🥈"; color = "text-slate-300"; }
+return { level, title, badge, color, nextLvlXP: Math.pow(level, 2) * 25, eligibleFor24hReward: totalHoursPlayed >= 24 };
+}
+function computeTrustScore(cust, custBookings = [], nowMs = Date.now()) {
+let score = 85; const bks = custBookings || []; let attended = 0, noShows = 0, late = 0, rejected = 0, emerg = 0, onWay = 0;
+bks.forEach(b => {
+if (b.checked_in || b.checkedIn || (b.timer_status || b.timerStatus) === 'finished') { score += 3; attended++; }
+if (b.on_the_way_eta || b.onTheWayEta) { score += 2; onWay++; }
+const ns = getBookingNoShowState(b, nowMs);
+if (ns === 'expired_forfeited' || b.no_show_marked || b.noShowMarked) { score -= 15; noShows++; }
+else if (ns === 'late_arrival' || ns === 'same_day_makeup') { score -= 6; late++; }
+if (b.status === 'rejected') { score -= 15; rejected++; }
+if (b.status === 'cancelled_emergency') { score -= 5; emerg++; }
+});
+const inc = (cust?.incidents || []).length, manualAdj = (cust?.trust_adjustments || cust?.trustAdjustments || []).reduce((s, a) => s + Number(a.delta || 0), 0);
+const computed = Math.max(5, Math.min(100, Math.round(score - inc * 15 + manualAdj)));
+const finalScore = typeof cust?.trust_score === 'number' ? cust.trust_score : computed;
+const label = finalScore >= 90 ? 'ملتزم جداً ⭐' : (finalScore >= 75 ? 'جيد 👍' : (finalScore >= 55 ? 'متذبذب ⚠️' : 'عالي المخاطر 🚨'));
+const labelEn = finalScore >= 90 ? 'VIP Reliable ⭐' : (finalScore >= 75 ? 'Good 👍' : (finalScore >= 55 ? 'Mixed ⚠️' : 'High Risk 🚨'));
+return { score: finalScore, label, labelEn, attended, noShows, late, rejected, emerg, onWay, inc };
+}
+function formatOfferCountdown(expiresAtMs, nowMs, lang = 'ar') {
+if (!expiresAtMs) return null;
+const diff = expiresAtMs - nowMs; if (diff <= 0) return { expired: true, text: L('انتهى العرض ⌛', 'Offer Expired ⌛', lang) };
+const s = Math.floor(diff / 1000), d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+return { expired: false, text: lang === 'en' ? ((d > 0 ? d + "d " : "") + String(h).padStart(2, '0') + "h:" + String(m).padStart(2, '0') + "m:" + String(sec).padStart(2, '0') + "s") : ((d > 0 ? d + "ي " : "") + String(h).padStart(2, '0') + "س:" + String(m).padStart(2, '0') + "د:" + String(sec).padStart(2, '0') + "ث") };
+}
+function getBookingTimerInfo(b, nowMs) {
+if (!b || b.status !== 'confirmed') return { state: 'inactive', remainingSec: 0, overtimeSec: 0 };
+const st = b.timer_status || b.timerStatus || 'scheduled', totalSec = Number(b.duration || 30) * 60;
+if (st === 'finished') return { state: 'finished', remainingSec: 0, overtimeSec: 0 };
+if (st === 'paused') return { state: 'paused', remainingSec: Math.max(0, Number(b.remaining_sec_on_pause ?? b.remainingSecOnPause ?? totalSec)), overtimeSec: 0 };
+if (st === 'running' && (b.timer_anchor_ms || b.timerAnchorMs)) {
+const anchor = b.timer_anchor_ms || b.timerAnchorMs, remAnchor = Number(b.remaining_sec_at_anchor ?? b.remainingSecAtAnchor ?? totalSec);
+const diff = remAnchor - Math.floor((nowMs - anchor) / 1000);
+return { state: diff > 0 ? 'running' : 'ended', remainingSec: Math.max(0, diff), overtimeSec: diff < 0 ? Math.abs(diff) : 0 };
+}
+if (!(b.checked_in || b.checkedIn) && st === 'scheduled') return { state: 'scheduled', remainingSec: totalSec, overtimeSec: 0 };
+if (!b.date || !b.time) return { state: 'scheduled', remainingSec: totalSec, overtimeSec: 0 };
+const startMs = Number(b.actual_start_ms || b.actualStartMs || parseCairoSlotMs(b.date, b.time)), endMs = startMs + totalSec * 1000;
+if (nowMs < startMs) return { state: 'scheduled', remainingSec: totalSec, overtimeSec: 0 };
+const diff = Math.floor((endMs - nowMs) / 1000);
+return { state: diff > 0 ? 'running' : 'ended', remainingSec: Math.max(0, diff), overtimeSec: diff < 0 ? Math.abs(diff) : 0 };
+}
+function getBookingNoShowState(b, nowMs) {
+if (!b || b.status !== 'confirmed' || b.is_pack_order || b.isPackOrder) return 'normal';
+if (b.no_show_marked || b.noShowMarked) return 'expired_forfeited';
+if (b.checked_in || b.checkedIn || ['running', 'paused', 'finished'].includes(b.timer_status || b.timerStatus) || b.compensated_today || b.compensatedToday) return 'normal';
+const startMs = parseCairoSlotMs(b.date, b.time), endMs = startMs + Number(b.duration || 30) * 60000, today = getCairoDateStr(new Date(nowMs));
+if (today > b.date) return 'expired_forfeited';
+if (nowMs > endMs && today === b.date) return 'same_day_makeup';
+if (nowMs > startMs + 10 * 60000 && nowMs <= endMs) return 'late_arrival';
+return 'normal';
+}
+async function findAvailableDevicesForSlot(date, time, requestedDevices, allDevices, excludeBookingId = null, preferredIds = null) {
+try { return await twixApi('/slots/check', { date, time, requestedDevices, excludeId: excludeBookingId, preferredIds }); } catch (e) { return { ok: false, freeByType: { PS5: 0, PS4: 0 }, error: e?.message || 'تعذر فحص المواعيد.' }; }
+}
+function getWhatsAppUrl(targetPhone, type, data = {}, lang = 'ar') {
+const num = formatWhatsAppNum(targetPhone); let msg = "";
+if (type === 'general') msg = lang === 'en' ? "Hello! Contacting you from TWIX Gaming Lounge 🎮" : "السلام عليكم، بتواصل مع حضراتكم بخصوص استفسار عن صالة TWIX Gaming Lounge 🎮";
+else if (type === 'booking') msg = lang === 'en' ? `Hello! Regarding booking #${data.ref || ''} on ${data.date || ''} (${data.time || ''}). Total: ${data.totalCost || ''} EGP 🎮` : `السلام عليكم، بخصوص الحجز ${data.ref || ''} ليوم ${data.date || ''} الساعة ${data.time || ''} بإجمالي ${data.totalCost || ''} ج. 🎮`;
+else if (type === 'waitlist') msg = lang === 'en' ? `Hey ${data.name || ''}, a screen is now free at TWIX Lounge! We are ready for you 🎮` : `أهلاً يا ${data.name || ''}، فضيت شاشة دلوقتي في صالة TWIX ومستعدين لاستقبالك حالاً! 🎮`;
+else if (type === 'birthday') msg = lang === 'en' ? `Happy Birthday ${data.name || ''} from TWIX Lounge! 🎂 We have a gift waiting for you! 🎁` : `كل سنة وأنت طيب يا ${data.name || ''} من صالة TWIX بمناسبة عيد ميلادك! 🎂 هديتك مستنياك تنورنا! 🎁`;
+else msg = data.text || "السلام عليكم صالة TWIX!";
+return "https://wa.me/" + num + "?text=" + encodeURIComponent(msg);
+}
+function generateQRDataUrl(text) {
+try { if (window.qrcode) { const qr = window.qrcode(0, 'M'); qr.addData(String(text || 'TWIX')); qr.make(); return qr.createDataURL(6, 3); } } catch (e) {}
+return "https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=" + encodeURIComponent(String(text || 'TWIX'));
+}
+function QRImg({ text, size = 140, className = '' }) {
+return <div className="twix-qr-scanner relative block w-fit mx-auto rounded-2xl overflow-hidden"><img src={generateQRDataUrl(text)} width={size} height={size} alt="QR" className={"bg-white p-2 rounded-2xl mx-auto border-2 border-amber-500/40 " + className} /></div>;
+}
+function renderQRCardCanvas({ qrUrl, title, subtitle, config }) {
+return new Promise((resolve) => {
+const c = document.createElement('canvas'); c.width = 600; c.height = 800; const ctx = c.getContext('2d');
+ctx.fillStyle = '#0a0a0a'; ctx.fillRect(0, 0, 600, 800); ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 10; ctx.strokeRect(18, 18, 564, 764);
+ctx.fillStyle = '#f59e0b'; ctx.font = '900 30px Cairo, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(config.loungeName || 'TWIX Gaming Lounge', 300, 105);
+ctx.fillStyle = '#a3a3a3'; ctx.font = 'bold 18px Cairo, sans-serif'; ctx.fillText(config.cityLocation || 'مدينة الشروق', 300, 138);
+ctx.fillStyle = '#ffffff'; ctx.fillRect(115, 170, 370, 370);
+ctx.fillStyle = '#ffffff'; ctx.font = '900 26px Cairo, sans-serif'; ctx.fillText(title, 300, 605);
+ctx.fillStyle = '#fbbf24'; ctx.font = 'bold 19px Cairo, sans-serif'; ctx.fillText(subtitle, 300, 650);
+ctx.fillStyle = '#737373'; ctx.font = 'bold 15px Cairo, sans-serif'; ctx.fillText('امسح الكود بكاميرا الموبايل للطلب والحجز 📱', 300, 730);
+const qi = new Image(); qi.crossOrigin = 'anonymous';
+qi.onload = () => {
+ctx.drawImage(qi, 135, 190, 330, 330);
+if (config.logoUrl) { const li = new Image(); if (!config.logoUrl.startsWith('data:')) li.crossOrigin = 'anonymous'; li.onload = () => { ctx.drawImage(li, 272, 26, 56, 56); resolve(c); }; li.onerror = () => resolve(c); li.src = config.logoUrl; }
+else resolve(c);
+};
+qi.onerror = () => resolve(c); qi.src = qrUrl;
+});
+}
+function renderVSPosterCanvas({ p1 = '', p2 = '', game = '', stake = '', config = {} }) {
+try {
+const n1 = String(p1 || 'Player 1').trim(), raw2 = String(p2 || '').trim();
+const n2 = (!raw2 || raw2 === n1) ? (raw2 ? raw2 + ' (المتحدي)' : 'Challenger') : raw2;
+const c = document.createElement('canvas'); c.width = 720; c.height = 1280; const ctx = c.getContext('2d');
+const g = ctx.createLinearGradient(0, 0, 720, 1280); g.addColorStop(0, '#09090b'); g.addColorStop(0.5, '#171717'); g.addColorStop(1, '#080808');
+ctx.fillStyle = g; ctx.fillRect(0, 0, 720, 1280); ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 12; ctx.strokeRect(24, 24, 672, 1232); ctx.textAlign = 'center';
+ctx.fillStyle = '#fbbf24'; ctx.font = '900 38px Cairo, sans-serif'; ctx.fillText(config?.loungeName || 'TWIX Gaming Lounge', 360, 130);
+ctx.fillStyle = '#a3a3a3'; ctx.font = 'bold 24px Cairo, sans-serif'; ctx.fillText('⚔️ OFFICIAL CHALLENGE POSTER', 360, 180);
+ctx.fillStyle = '#18181b'; ctx.fillRect(70, 260, 580, 190); ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 4; ctx.strokeRect(70, 260, 580, 190);
+ctx.fillStyle = '#ffffff'; ctx.font = '900 42px Cairo, sans-serif'; ctx.fillText(n1.slice(0, 24), 360, 370);
+ctx.fillStyle = '#f59e0b'; ctx.font = '900 84px Cairo, sans-serif'; ctx.fillText('VS', 360, 575);
+ctx.fillStyle = '#18181b'; ctx.fillRect(70, 640, 580, 190); ctx.strokeStyle = '#fb7185'; ctx.lineWidth = 4; ctx.strokeRect(70, 640, 580, 190);
+ctx.fillStyle = '#ffffff'; ctx.font = '900 42px Cairo, sans-serif'; ctx.fillText(n2.slice(0, 24), 360, 750);
+ctx.fillStyle = '#34d399'; ctx.font = '900 32px Cairo, sans-serif'; ctx.fillText('🎮 ' + String(game || 'FIFA / FC').slice(0, 34), 360, 940);
+if (stake) { ctx.fillStyle = '#fbbf24'; ctx.font = 'bold 26px Cairo, sans-serif'; ctx.fillText('🏆 ' + String(stake).slice(0, 40), 360, 1005); }
+ctx.fillStyle = '#737373'; ctx.font = 'bold 22px Cairo, sans-serif'; ctx.fillText(config?.cityLocation || 'TWIX Gaming Lounge', 360, 1170);
+saveImageUrl(c.toDataURL('image/png'), 'TWIX-VS-' + Date.now() + '.png'); playNotificationSound('cash');
+} catch (e) {}
+}
+const renderVipCardCanvases = async ({ name = 'TWIX VIP', refCode = 'TX-VIP', vipCode = 'TX-VIP', vipUrl = '', config = {} }) => {
+const qrIm = await new Promise((res) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => res(im); im.onerror = () => res(null); im.src = generateQRDataUrl(vipUrl || window.location.origin); });
+const drawFrame = (ctx, W, H) => {
+const bg = ctx.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#141414'); bg.addColorStop(0.5, '#070707'); bg.addColorStop(1, '#161005');
+ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H); ctx.strokeStyle = 'rgba(245, 158, 11, 0.08)'; ctx.lineWidth = 2;
+for (let i = -H; i < W + H; i += 28) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + H, H); ctx.stroke(); }
+const gd = ctx.createLinearGradient(0, 0, W, H); gd.addColorStop(0, '#d97706'); gd.addColorStop(0.5, '#fde047'); gd.addColorStop(1, '#b45309');
+ctx.strokeStyle = gd; ctx.lineWidth = 10; ctx.strokeRect(18, 18, W - 36, H - 36); ctx.strokeStyle = 'rgba(245,158,11,0.35)'; ctx.lineWidth = 2; ctx.strokeRect(32, 32, W - 64, H - 64);
+};
+const drawNfcWave = (ctx, x, y, sc = 1) => { ctx.save(); ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 5 * sc; ctx.lineCap = 'round'; [16, 28, 40].forEach(r => { ctx.beginPath(); ctx.arc(x, y, r * sc, -0.75, 0.75); ctx.stroke(); }); ctx.restore(); };
+const drawHexLogo = (ctx, cx, cy, r) => { ctx.save(); ctx.beginPath(); for (let i = 0; i < 6; i++) { const a = (Math.PI / 3) * i - Math.PI / 6; ctx[i ? 'lineTo' : 'moveTo'](cx + r * Math.cos(a), cy + r * Math.sin(a)); } ctx.closePath(); ctx.fillStyle = '#080808'; ctx.fill(); ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 6; ctx.stroke(); ctx.fillStyle = '#fbbf24'; ctx.font = '900 ' + Math.round(r * 0.95) + 'px Arial Black, Cairo, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('TX', cx, cy + 2); ctx.restore(); };
+const W = 1070, H = 675, cf = document.createElement('canvas'); cf.width = W; cf.height = H; const xf = cf.getContext('2d');
+drawFrame(xf, W, H); drawHexLogo(xf, 130, 125, 58); xf.textAlign = 'left'; xf.fillStyle = '#fbbf24'; xf.font = '900 34px Cairo, sans-serif'; xf.fillText((config?.loungeName || 'TWIX GAMING LOUNGE').toUpperCase(), 210, 118);
+xf.fillStyle = '#a3a3a3'; xf.font = 'bold 20px Cairo, sans-serif'; xf.fillText((config?.cityLocationEn || 'EL SHOROUK CITY • VIP ACCESS').toUpperCase(), 210, 152); drawNfcWave(xf, W - 125, 115, 1.1);
+xf.fillStyle = 'rgba(245,158,11,0.18)'; xf.fillRect(W - 220, 165, 155, 40); xf.strokeStyle = '#f59e0b'; xf.lineWidth = 2; xf.strokeRect(W - 220, 165, 155, 40);
+xf.fillStyle = '#fde047'; xf.textAlign = 'center'; xf.font = '900 20px Cairo, sans-serif'; xf.fillText('VIP PASS', W - 142, 192);
+xf.textAlign = 'right'; xf.fillStyle = '#ffffff'; xf.font = '900 48px Cairo, sans-serif'; xf.fillText(String(name || 'TWIX VIP').slice(0, 26), W - 75, H - 185);
+xf.fillStyle = '#fbbf24'; xf.font = 'bold 30px JetBrains Mono, monospace'; xf.fillText('REF: ' + String(refCode || 'TX-VIP').toUpperCase(), W - 75, H - 125);
+xf.fillStyle = '#38bdf8'; xf.font = 'bold 22px JetBrains Mono, monospace'; xf.fillText('ID: ' + String(vipCode || refCode).toUpperCase(), W - 75, H - 82);
+xf.textAlign = 'left'; xf.fillStyle = '#737373'; xf.font = 'bold 18px Cairo, sans-serif'; xf.fillText('PS5 VIP 4K 120Hz • TAP & PLAY', 75, H - 82);
+const cb = document.createElement('canvas'); cb.width = W; cb.height = H; const xb = cb.getContext('2d'); drawFrame(xb, W, H);
+xb.fillStyle = '#ffffff'; xb.fillRect(80, 130, 340, 340); xb.strokeStyle = '#f59e0b'; xb.lineWidth = 6; xb.strokeRect(80, 130, 340, 340);
+if (qrIm) xb.drawImage(qrIm, 98, 148, 304, 304);
+xb.textAlign = 'center'; xb.fillStyle = '#fbbf24'; xb.font = 'bold 20px Cairo, sans-serif'; xb.fillText('امسح الكود للتحدي والمكافآت', 250, 515);
+xb.textAlign = 'right'; xb.fillStyle = '#fbbf24'; xb.font = '900 32px Cairo, sans-serif'; xb.fillText(config?.loungeName || 'TWIX Gaming Lounge', W - 75, 150);
+xb.fillStyle = '#e5e5e5'; xb.font = 'bold 21px Cairo, sans-serif'; xb.fillText('قرّب الكارت أو امسح الكود عند الكاشير', W - 75, 220);
+xb.fillStyle = '#34d399'; xb.font = 'bold 21px Cairo, sans-serif'; xb.fillText('شارك كودك واكسب مكافأة إحالة 🎁', W - 75, 268);
+xb.fillStyle = '#ffffff'; xb.font = '900 30px Cairo, sans-serif'; xb.fillText(String(name || 'TWIX VIP').slice(0, 26), W - 75, 360);
+xb.fillStyle = '#38bdf8'; xb.font = 'bold 23px JetBrains Mono, monospace'; xb.fillText(String(vipCode || refCode).toUpperCase(), W - 75, 410);
+xb.fillStyle = '#a3a3a3'; xb.font = 'bold 22px JetBrains Mono, monospace'; xb.fillText('📞 ' + (config?.phone || '01289333316'), W - 75, 515);
+const cc = document.createElement('canvas'); cc.width = 1150; cc.height = 1540; const xc = cc.getContext('2d'); xc.fillStyle = '#080808'; xc.fillRect(0, 0, cc.width, cc.height);
+xc.textAlign = 'center'; xc.fillStyle = '#fbbf24'; xc.font = '900 32px Cairo, sans-serif'; xc.fillText((config?.loungeName || 'TWIX') + ' — معاينة كارت الـ VIP', cc.width / 2, 55);
+xc.fillStyle = '#a3a3a3'; xc.font = 'bold 20px Cairo, sans-serif'; xc.fillText('الوجه الأمامي (FRONT)', cc.width / 2, 95); xc.drawImage(cf, 40, 115);
+xc.fillText('الوجه الخلفي بالـ QR الفريد (BACK)', cc.width / 2, 825); xc.drawImage(cb, 40, 845);
+return { frontUrl: cf.toDataURL('image/png'), backUrl: cb.toDataURL('image/png'), previewUrl: cc.toDataURL('image/png') };
+};
+function VipCardPreviewBox({ name, refCode, vipCode, vipUrl, config, showDownloadAll = true, lang = 'ar' }) {
+const [imgs, setImgs] = useState(null);
+useEffect(() => { let alive = true; renderVipCardCanvases({ name, refCode, vipCode, vipUrl, config }).then(r => { if (alive) setImgs(r); }); return () => { alive = false; }; }, [name, refCode, vipCode, vipUrl, config?.loungeName, config?.phone]);
+if (!imgs) return <div className="p-6 text-center text-amber-400 text-xs">⏳ {L('جاري تجهيز المعاينة...', 'Rendering preview...', lang)}</div>;
+return (
+<div className="space-y-3">
+<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+<div className="space-y-1 text-center"><span className="text-[10px] text-amber-300 font-bold block">{L('الوجه الأمامي (FRONT)', 'FRONT', lang)}</span><img src={imgs.frontUrl} onClick={() => window.__twixLightbox?.(imgs.frontUrl)} className="w-full rounded-2xl border border-amber-500/40 shadow-xl cursor-zoom-in" /></div>
+<div className="space-y-1 text-center"><span className="text-[10px] text-cyan-300 font-bold block">{L('الوجه الخلفي بالـ QR الفريد (BACK)', 'BACK WITH UNIQUE QR', lang)}</span><img src={imgs.backUrl} onClick={() => window.__twixLightbox?.(imgs.backUrl)} className="w-full rounded-2xl border border-cyan-500/40 shadow-xl cursor-zoom-in" /></div>
+</div>
+{showDownloadAll && <div className="flex flex-wrap gap-1.5">
+<button type="button" onClick={() => saveImageUrl(imgs.previewUrl, "TWIX-VIP-Preview-" + vipCode + ".png")} className="flex-1 py-2 bg-emerald-500 text-black font-black rounded-xl text-[10px]">⬇️ {L('تنزيل المعاينة (وش+ضهر)', 'Download Full Preview', lang)}</button>
+<button type="button" onClick={() => saveImageUrl(imgs.frontUrl, "TWIX-VIP-Front-" + vipCode + ".png")} className="px-3 py-2 bg-amber-500 text-black font-black rounded-xl text-[10px]">⬇️ {L('الوش', 'Front', lang)}</button>
+<button type="button" onClick={() => saveImageUrl(imgs.backUrl, "TWIX-VIP-Back-" + vipCode + ".png")} className="px-3 py-2 bg-purple-600 text-white font-black rounded-xl text-[10px]">⬇️ {L('الضهر QR', 'Back QR', lang)}</button>
+</div>}
+</div>
+);
+}
+const TwixUIContext = createContext({ toast: () => {}, showAlert: async () => {}, showConfirm: async () => false, showDoubleConfirm: async () => false, showPrompt: async () => null });
+const useTwixUI = () => useContext(TwixUIContext);
+function TwixUIProvider({ lang = 'ar', children }) {
+const [toasts, setToasts] = useState([]); const [dlg, setDlg] = useState(null); const [step2, setStep2] = useState(false); const [pVal, setPVal] = useState(''); const [lbUrl, setLbUrl] = useState('');
+const toast = (msg, kind = 'ok') => { const id = Date.now() + Math.random(); setToasts(p => [...p.slice(-2), { id, msg, kind }]); setTimeout(() => setToasts(p => p.filter(t => t.id !== id)), 3500); };
+const openDlg = (spec) => new Promise(resolve => { setStep2(false); setPVal(spec.defVal || ''); setDlg({ ...spec, resolve }); });
+const showAlert = (msg, title = '') => openDlg({ mode: 'alert', msg, title: title || L('تنبيه', 'Notice', lang) });
+const showConfirm = (msg, title = '', danger = false) => openDlg({ mode: 'confirm', msg, title: title || L('تأكيد الإجراء', 'Confirm', lang), danger });
+const showDoubleConfirm = (msg, msg2 = '', title = '') => openDlg({ mode: 'double', msg, msg2: msg2 || L('هل أنت متأكد تماماً؟ لا يمكن التراجع بعد التنفيذ.', 'Are you completely sure? This cannot be undone.', lang), title: title || L('تأكيد مزدوج للأمان ⚠️', 'Double Confirmation ⚠️', lang) });
+const showPrompt = (msg, defVal = '', title = '') => openDlg({ mode: 'prompt', msg, defVal, title: title || L('إدخال بيانات', 'Input Required', lang) });
+useEffect(() => { window.__twixAlert = (m) => showAlert(m); window.__twixLightbox = (u) => setLbUrl(u || ''); }, [lang]);
+const close = (val) => { const r = dlg?.resolve; setDlg(null); setStep2(false); r && r(val); };
+return (
+<TwixUIContext.Provider value={{ toast, showAlert, showConfirm, showDoubleConfirm, showPrompt }}>
+{children}
+<div className="fixed top-4 left-1/2 -translate-x-1/2 z-[80] flex flex-col gap-2 w-[90%] max-w-sm pointer-events-none">{toasts.map(t => <div key={t.id} className={"px-4 py-2.5 rounded-2xl border shadow-2xl text-xs font-black text-center backdrop-blur pointer-events-auto " + (t.kind === 'err' ? 'bg-rose-950/95 border-rose-500 text-rose-200' : 'bg-neutral-900/95 border-amber-500 text-amber-300')}>{t.msg}</div>)}</div>
+{dlg && <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/85 p-4 text-xs"><div className="bg-neutral-900 border-2 border-amber-500/60 rounded-3xl p-5 max-w-sm w-full space-y-3 shadow-2xl"><strong className="text-amber-400 text-sm block">{dlg.title}</strong><p className="text-neutral-200 whitespace-pre-line leading-relaxed">{step2 ? dlg.msg2 : dlg.msg}</p>{dlg.mode === 'prompt' && <input autoFocus value={pVal} onChange={e => setPVal(e.target.value)} className="w-full bg-neutral-950 border border-neutral-800 rounded-xl p-2.5 text-white" />}<div className="flex gap-2 pt-1">{dlg.mode === 'alert' ? <button onClick={() => close(true)} className="flex-1 py-2.5 bg-amber-500 text-black font-black rounded-xl">{L('حسناً', 'OK', lang)}</button> : <><button onClick={() => close(dlg.mode === 'prompt' ? null : false)} className="flex-1 py-2.5 bg-neutral-800 text-neutral-300 font-bold rounded-xl">{L('إلغاء', 'Cancel', lang)}</button>{dlg.mode === 'double' && !step2 ? <button onClick={() => setStep2(true)} className="flex-1 py-2.5 bg-amber-500 text-black font-black rounded-xl">{L('متابعة ←', 'Continue →', lang)}</button> : <button onClick={() => close(dlg.mode === 'prompt' ? pVal : true)} className={"flex-1 py-2.5 font-black rounded-xl " + (dlg.danger || dlg.mode === 'double' ? 'bg-rose-600 text-white' : 'bg-amber-500 text-black')}>{dlg.mode === 'double' ? L('نعم، متأكد ✓', 'Yes, Confirm ✓', lang) : L('تأكيد ✓', 'Confirm ✓', lang)}</button>}</>}</div></div></div>}
+{lbUrl && <div onClick={() => setLbUrl('')} className="fixed inset-0 z-[98] bg-black/95 flex items-center justify-center p-4"><button type="button" onClick={() => setLbUrl('')} className="fixed top-4 right-4 w-10 h-10 rounded-full bg-neutral-800 text-white font-black text-lg">✕</button><img src={lbUrl} alt="" onClick={e => e.stopPropagation()} className="max-w-full max-h-[88vh] rounded-2xl object-contain" /></div>}
+</TwixUIContext.Provider>
+);
+}
+class AppErrorBoundary extends React.Component {
+constructor(p) { super(p); this.state = { hasError: false, errMsg: '' }; }
+static getDerivedStateFromError(err) { return { hasError: true, errMsg: err?.message || 'خطأ غير متوقع' }; }
+render() { if (this.state.hasError) return <div className="min-h-screen flex items-center justify-center p-6 bg-[#080808] text-white text-center"><div className="max-w-md w-full bg-neutral-900 border border-rose-500/50 rounded-3xl p-6 space-y-4"><div className="text-4xl">⚠️</div><h2 className="text-lg font-black text-rose-400">حدث خطأ في لوحة الإدارة</h2><p className="text-xs text-neutral-400 font-mono bg-neutral-950 p-3 rounded-xl">{this.state.errMsg}</p><button onClick={() => window.location.reload()} className="w-full py-2.5 bg-amber-500 text-black font-black rounded-xl text-xs">إعادة تحميل ↻</button></div></div>; return this.props.children; }
+}
+function DirectChatBox({ phone, customerName = '', adminSecret = '', onJumpDossier = null, onAskAI = null, lang = 'ar' }) {
+const [msgs, setMsgs] = useState([]); const [text, setText] = useState('');
+const [media, setMedia] = useState(null); const [replyTo, setReplyTo] = useState(null); const [editTarget, setEditTarget] = useState(null);
+const [searchQ, setSearchQ] = useState(''); const [showMedia, setShowMedia] = useState(false); const [busy, setBusy] = useState(false);
+const { showConfirm, toast } = useTwixUI(); const boxRef = useRef(null); const lastIdRef = useRef(''); const msgRefs = useRef({});
+const loadMsgs = async () => {
+if (!phone) return;
+try { const d = await twixApi('/admin', { action: 'direct_chat_get', phone }, { adminSecret }); setMsgs(d.msgs || []); } catch (e) {}
+};
+useEffect(() => { loadMsgs(); const iv = setInterval(() => { if (!document.hidden) loadMsgs(); }, 4000); return () => clearInterval(iv); }, [phone]);
+useEffect(() => { const tail = msgs[msgs.length - 1]; if (tail && tail.id !== lastIdRef.current) { const el = boxRef.current, nearBot = !el || (el.scrollHeight - el.scrollTop - el.clientHeight) < 120; if (!lastIdRef.current || nearBot) setTimeout(() => el && (el.scrollTop = el.scrollHeight), 40); lastIdRef.current = tail.id; } }, [msgs.length]);
+const sendMsg = async ({ audioPath = null, durationSec = 0 } = {}) => {
+const clean = text.trim(); if ((!clean && !media && !audioPath) || busy || !phone) return;
+setBusy(true); const curM = media; setMedia(null); setText('');
+try {
+if (editTarget) { await twixApi('/admin', { action: 'direct_chat_send', phone, op: 'edit', id: editTarget.id, text: clean }, { adminSecret }); setEditTarget(null); await loadMsgs(); return; }
+const pl = { text: clean, imagePath: curM?.kind !== 'video' ? curM?.path : null, videoPath: curM?.kind === 'video' ? curM?.path : null, audioPath, durationSec, replyTo: replyTo ? { id: replyTo.id, senderName: replyTo.sender_name, text: (replyTo.text || '🎥/📸/🎤').slice(0, 50) } : null };
+await twixApi('/admin', { action: 'direct_chat_send', phone, ...pl }, { adminSecret });
+setReplyTo(null); playNotificationSound('click'); await loadMsgs();
+} catch (e) { toast(e?.message || L('تعذر الإرسال.', 'Send failed.', lang), 'err'); } finally { setBusy(false); }
+};
+const shown = msgs.filter(m => !searchQ.trim() || (m.text || '').toLowerCase().includes(searchQ.toLowerCase()));
+return (
+<div className="bg-neutral-900 border border-neutral-800 rounded-3xl p-4 space-y-2.5 text-xs">
+<div className="flex flex-wrap justify-between items-center gap-2 border-b border-neutral-800 pb-2">
+<div className="flex items-center gap-2"><strong className="text-amber-400">💬 {customerName || phone}</strong>{onJumpDossier && <button type="button" onClick={() => onJumpDossier(phone)} className="px-2 py-0.5 bg-neutral-800 text-amber-300 rounded font-bold text-[10px]">📁 الملف</button>}{onAskAI && <button type="button" onClick={() => onAskAI(phone)} className="px-2 py-0.5 bg-purple-600 text-white rounded font-bold text-[10px]">🤖 حلّل بالـ AI</button>}</div>
+<div className="flex gap-1.5"><input value={searchQ} onChange={e => setSearchQ(e.target.value)} placeholder="بحث..." className="w-24 bg-neutral-950 border border-neutral-800 rounded-lg px-2 py-1 text-[10px] text-white" /><button type="button" onClick={() => setShowMedia(!showMedia)} className="px-2 py-1 bg-neutral-800 text-cyan-300 rounded-lg text-[10px] font-bold">🖼️ {msgs.filter(m => m.image_path || m.video_path).length}</button></div>
+</div>
+{showMedia ? <div className="grid grid-cols-3 gap-2 max-h-52 overflow-y-auto p-2 bg-neutral-950 rounded-2xl">{msgs.filter(m => m.image_path).map(m => <PrivateImg key={m.id} src={m.image_path} phone={phone} adminSecret={adminSecret} className="w-full h-20 object-cover rounded-xl border border-neutral-800" />)}</div> : <div ref={boxRef} className="h-64 overflow-y-auto space-y-2 p-2.5 bg-neutral-950 rounded-2xl border border-neutral-800 no-scrollbar">{shown.length === 0 ? <p className="text-neutral-500 text-center py-20">لا توجد رسائل سابقة مع هذا العميل.</p> : shown.map(m => { const mine = m.sender_role === 'admin'; return (<div key={m.id} ref={el => msgRefs.current[m.id] = el} className={"p-2.5 rounded-2xl max-w-[85%] space-y-1 " + (mine ? 'bg-amber-500 text-black mr-auto' : 'bg-neutral-900 border border-neutral-800 text-white ml-auto')}>{m.reply_to && <button type="button" onClick={() => m.reply_to.id && msgRefs.current[m.reply_to.id]?.scrollIntoView({ behavior: 'smooth', block: 'center' })} className={"w-full text-right p-1.5 rounded-lg text-[10px] border-r-2 block " + (mine ? 'bg-black/15 border-black' : 'bg-neutral-950 border-amber-500 text-neutral-300')}><strong>{m.reply_to.senderName}:</strong> {m.reply_to.text}</button>}<div className="flex justify-between items-center gap-2 text-[9px] opacity-80"><strong>{m.sender_name}</strong><span className="font-mono">{m.time}{m.edited ? ' (مُعدّلة)' : ''}</span></div>{m.image_path && <PrivateImg src={m.image_path} phone={phone} adminSecret={adminSecret} className="max-h-40 rounded-xl" />}{m.video_path && <PrivateVideo src={m.video_path} phone={phone} adminSecret={adminSecret} />}{m.audio_path && <AudioPlayerBubble audioPath={m.audio_path} durationSec={m.duration_sec} dark={!mine} customerPhone={phone} adminSecret={adminSecret} />}{m.text && <p className="whitespace-pre-line">{m.text}</p>}<div className="flex justify-between items-center gap-2 pt-0.5 text-[9px]"><div className="flex gap-2 opacity-80"><button type="button" onClick={() => setReplyTo(m)} className="underline">رد</button>{mine && <button type="button" onClick={() => { setEditTarget(m); setText(m.text); }} className="underline">تعديل</button>}{<button type="button" onClick={async () => { if (await showConfirm('حذف الرسالة؟', '', true)) { await twixApi('/admin', { action: 'direct_chat_send', phone, op: 'del', id: m.id }, { adminSecret }); loadMsgs(); } }} className="text-rose-700 font-bold underline">حذف</button>}</div>{mine && <span className="font-bold">{m.seen_by_customer ? '✓✓' : '✓'}</span>}</div></div>); })}</div>}
+{(replyTo || editTarget) && <div className="p-2 bg-neutral-950 rounded-xl border border-amber-500/40 flex justify-between items-center text-[10px]"><span>{editTarget ? '✏️ تعديل رد الإدارة' : ("↩️ " + (replyTo.text || 'ميديا').slice(0, 40))}</span><button type="button" onClick={() => { setReplyTo(null); setEditTarget(null); setText(''); }}>✕</button></div>}
+{media && <div className="relative w-fit bg-neutral-950 p-1.5 rounded-xl border border-emerald-500/40"><span className="text-[10px] text-emerald-300">{media.kind === 'video' ? '🎥 فيديو جاهز' : '📸 صورة جاهزة'}</span><button type="button" onClick={() => setMedia(null)} className="mr-2 text-rose-400 font-black">✕</button></div>}
+<form onSubmit={e => { e.preventDefault(); sendMsg(); }} className="flex gap-1.5 items-center"><input value={text} onChange={e => setText(e.target.value)} placeholder="اكتب ردك للعميل..." className="flex-1 bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-white" /><FilePickerButton allowVideo={true} onPick={(p, _, __, kind) => setMedia({ path: p, kind })} label="📷" bucket="twix-private" folder={"chat/" + phone} className="px-2.5 py-2 bg-neutral-800 text-cyan-300 rounded-xl font-bold" /><VoiceMicButton lang="ar" folder={"chat/" + phone} disabled={busy} onSendAudio={a => sendMsg(a)} /><button disabled={busy} className="px-3 py-2 bg-amber-500 text-black font-black rounded-xl">{editTarget ? 'حفظ' : 'إرسال'}</button></form>
+</div>
+);
+}
+function createAdminHandlers({ adminShift, adminSecret }) {
+const updateCustomerPhoneAndMigrate = async (oldPhone, newPhone, extra = {}) => {
+return twixApi('/admin', { action: 'dossier_edit', phone: oldPhone, newPhone, upd: extra }, { adminSecret });
+};
+const confirmBooking = async (b, { checkInNow = false, makeupToday = false } = {}) => {
+const r = await twixApi('/admin', { action: 'confirm_booking', id: b.id, checkInNow, makeupToday }, { adminSecret });
+playNotificationSound('cash'); return r;
+};
+const rejectBooking = async (b, { refundCashToWallet = false, reason = '' } = {}) => {
+const r = await twixApi('/admin', { action: 'reject_booking', id: b.id, refundCashToWallet, reason }, { adminSecret });
+playNotificationSound('alert'); return r;
+};
+const controlTimer = async (b, action, deltaMins = 0, addFee = false) => {
+const ti = getBookingTimerInfo(b, Date.now());
+const r = await twixApi('/admin', { action: 'timer_control', id: b.id, timerAction: action, deltaMins, addFee, remSec: ti.remainingSec }, { adminSecret });
+playNotificationSound('click'); return r;
+};
+const approveGift = async (g, sDate, sTime, vDays = 7) => {
+const r = await twixApi('/admin', { action: 'gift_review', id: g.id, approve: true, date: sDate, time: sTime, validDays: vDays }, { adminSecret });
+playNotificationSound('cash'); return r;
+};
+return { updateCustomerPhoneAndMigrate, confirmBooking, rejectBooking, controlTimer, approveGift };
+}
+function AdminQRScannerModal({ allBookings, allCustomers = [], confirmBooking, todayStr, adminSecret = '', onBookingsSync = null, onOpenCustomer = null, onSetReceipt = null, onRefresh = null, onClose, lang }) {
+const { showAlert, toast, showConfirm } = useTwixUI();
+const [facing, setFacing] = useState('environment'), [torch, setTorch] = useState(false), [canTorch, setCanTorch] = useState(false);
+const [camErr, setCamErr] = useState(''), [manualCode, setManualCode] = useState(''), [matchedBk, setMatchedBk] = useState(null), [matchedCust, setMatchedCust] = useState(null), [nfcScanning, setNfcScanning] = useState(false), [busy, setBusy] = useState(false);
+const [autoAct, setAutoAct] = useState(true), [autoMsg, setAutoMsg] = useState('');
+const [chargeAmt, setChargeAmt] = useState(''), [deductAmt, setDeductAmt] = useState(''), [deductReason, setDeductReason] = useState('حساب لعب وكافتيريا');
+const videoRef = useRef(null), canvasRef = useRef(null), streamRef = useRef(null), timerRef = useRef(null), lockedRef = useRef(false), nfcAbortRef = useRef(null);
+const stopCam = () => { clearTimeout(timerRef.current); try { streamRef.current?.getTracks().forEach(t => t.stop()); } catch (e) {} streamRef.current = null; try { nfcAbortRef.current?.abort(); } catch (e) {} nfcAbortRef.current = null; setNfcScanning(false); };
+const extractRef = (raw) => {
+const s = normalizeDigits(raw).trim();
+const qm = s.match(/[?&]ticket=([^&#]+)/i); if (qm) return decodeURIComponent(qm[1]).trim().toUpperCase();
+if (s.startsWith('TWIX-BK:')) return s.split(':').pop().trim().toUpperCase();
+const m = s.match(/(?:TX|PARTY|BK)-[A-Z0-9-]+/i); return (m ? m[0] : s).trim().toUpperCase();
+};
+const findBk = (list, key) => (list || []).find(b => {
+const r = String(b.ref || '').trim().toUpperCase(), id = String(b.id || '').trim().toUpperCase();
+return r === key || id === key || (key.length >= 4 && r.endsWith('-' + key));
+});
+const startNfcRead = async () => {
+if (!('NDEFReader' in window)) return showAlert('قراءة كارت NFC باللمس متاحة على متصفح Chrome في الأندرويد (يمكنك استخدام الكاميرا أو الكود اليدوي الآن).');
+try {
+try { nfcAbortRef.current?.abort(); } catch (e) {}
+const ac = new AbortController(); nfcAbortRef.current = ac;
+const ndef = new window.NDEFReader();
+await ndef.scan({ signal: ac.signal });
+setNfcScanning(true);
+toast('📡 قرّب كارت الـ VIP لظهر الموبايل الآن...');
+ndef.onreading = (ev) => {
+for (const rec of (ev.message?.records || [])) {
+try { const dec = new TextDecoder(rec.encoding || 'utf-8').decode(rec.data); if (dec) { handleDecoded(dec); break; } } catch (e) {}
+}
+};
+} catch (er) { setNfcScanning(false); showAlert(er?.message || 'تأكد من تفعيل NFC في إعدادات هاتف الكاشير.'); }
+};
+const handleDecoded = async (raw) => {
+if (!raw || lockedRef.current) return;
+const sRaw = String(raw || '').trim(), vipM = sRaw.match(/[?&]vip=([^&#]+)/i), vipKey = vipM ? decodeURIComponent(vipM[1]).trim().toUpperCase() : sRaw.toUpperCase();
+const foundCust = (allCustomers || []).find(c => {
+const vc = getCustomerVipCode(c).toUpperCase(), pc = String(c.public_id || '').toUpperCase(), rc = String(c.my_referral_code || '').toUpperCase();
+return (vipM && (vc === vipKey || pc === vipKey || rc === vipKey)) || (!vipM && (vc === vipKey || c.phone === cleanPhone(sRaw)));
+});
+if (foundCust) {
+lockedRef.current = true; stopCam(); setAutoMsg(''); setMatchedBk(null); setMatchedCust(foundCust); setChargeAmt(''); setDeductAmt(''); playNotificationSound('cash'); return;
+}
+const refKey = extractRef(raw); if (!refKey) return;
+let found = findBk(allBookings, refKey);
+if (!found) {
+try { const d = await twixApi('/admin', { action: 'dashboard' }, { adminSecret }); if (Array.isArray(d?.bookings)) { onBookingsSync?.(d.bookings); found = findBk(d.bookings, refKey); } } catch (e) {}
+}
+if (!found) return toast('كود غير مطابق لأي حجز أو عميل: ' + refKey.slice(0, 20), 'err');
+lockedRef.current = true; stopCam(); setAutoMsg(''); setMatchedCust(null); setMatchedBk(found); playNotificationSound('cash');
+const bad = ['rejected', 'cancelled_auto', 'cancelled_emergency'].includes(found.status), done = found.checked_in || found.timer_status === 'finished', wrongDt = todayStr && found.date !== todayStr;
+if (autoAct && !bad && !done && !wrongDt) {
+setBusy(true);
+try { const r = await confirmBooking(found, { checkInNow: true }); setAutoMsg(r?.msg || 'تم تأكيد وتفعيل الحجز بنجاح!'); toast('✅ تم التفعيل فوراً!'); }
+catch (e) { showAlert(e?.message || 'Error'); } finally { setBusy(false); }
+}
+};
+useEffect(() => {
+if (matchedBk || matchedCust) return;
+let alive = true, wl = null; reqWakeLock().then(w => wl = w); lockedRef.current = false;
+(async () => {
+stopCam(); setCamErr(''); setTorch(false);
+if (!navigator.mediaDevices?.getUserMedia) return setCamErr(L('المتصفح لا يدعم الكاميرا.', 'Camera unsupported.', lang));
+try {
+const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 } } });
+if (!alive) { stream.getTracks().forEach(t => t.stop()); return; }
+streamRef.current = stream; const tr = stream.getVideoTracks()[0]; setCanTorch(!!tr?.getCapabilities?.()?.torch);
+const v = videoRef.current; if (!v) return; v.srcObject = stream; await v.play();
+const detector = ('BarcodeDetector' in window) ? new window.BarcodeDetector({ formats: ['qr_code'] }) : null;
+const tick = async () => {
+if (!alive || lockedRef.current) return;
+if (v.readyState >= 2) {
+if (detector) { try { const bcs = await detector.detect(v); if (bcs?.[0]?.rawValue) { handleDecoded(bcs[0].rawValue); return; } } catch (e) {} }
+if (canvasRef.current && window.jsQR) {
+const c = canvasRef.current, w = Math.min(640, v.videoWidth || 480), h = Math.round(w * ((v.videoHeight || 360) / (v.videoWidth || 480)));
+c.width = w; c.height = h; const ctx = c.getContext('2d', { willReadFrequently: true }); ctx.drawImage(v, 0, 0, w, h);
+const img = ctx.getImageData(0, 0, w, h), hit = window.jsQR(img.data, w, h, { inversionAttempts: 'attemptBoth' });
+if (hit?.data) { handleDecoded(hit.data); return; }
+}
+}
+timerRef.current = setTimeout(tick, 140);
+};
+tick();
+} catch (e) { setCamErr(L('اسمح للمتصفح بإذن الكاميرا 🔒', 'Allow camera permission 🔒', lang)); }
+})();
+return () => { alive = false; stopCam(); wl?.release?.().catch(() => {}); };
+}, [facing, matchedBk, matchedCust]);
+const toggleTorch = async () => { const tr = streamRef.current?.getVideoTracks()?.[0]; if (!tr) return; try { await tr.applyConstraints({ advanced: [{ torch: !torch }] }); setTorch(!torch); } catch (e) {} };
+const activateMatched = async () => {
+if (!matchedBk || busy) return; setBusy(true);
+try { const r = await confirmBooking(matchedBk, { checkInNow: true }); setAutoMsg(r?.msg || 'تم التفعيل ✅'); toast('✅ تم التفعيل!'); }
+catch (e) { showAlert(e?.message || 'Error'); } finally { setBusy(false); }
+};
+const isBad = matchedBk && ['rejected', 'cancelled_auto', 'cancelled_emergency'].includes(matchedBk.status);
+const isDone = matchedBk && (matchedBk.checked_in || matchedBk.timer_status === 'finished');
+const custTodayBk = matchedCust && (allBookings || []).find(b => b.phone === matchedCust.phone && b.date === todayStr && ['awaiting_admin_approval', 'confirmed'].includes(b.status) && !b.checked_in && b.timer_status !== 'finished');
+const handleQuickCharge = async (e) => {
+e.preventDefault(); const amt = Number(chargeAmt || 0);
+if (amt <= 0 || !matchedCust || busy) return;
+setBusy(true);
+try {
+await twixApi('/admin', { action: 'cash_topup', phone: matchedCust.phone, amount: amt }, { adminSecret });
+setMatchedCust(p => p ? { ...p, wallet_balance: Number(p.wallet_balance || 0) + amt } : p);
+onRefresh?.(); setChargeAmt(''); playNotificationSound('cash'); toast('✅ تم شحن ' + amt + 'ج في كارت العميل كاش!');
+} catch (er) { showAlert(er?.message || 'تعذر الشحن'); } finally { setBusy(false); }
+};
+const handleQuickDeduct = async (e) => {
+e.preventDefault(); const amt = Number(deductAmt || 0);
+if (amt <= 0 || !matchedCust || busy) return;
+const curBal = Number(matchedCust.wallet_balance || 0);
+if (curBal < amt) return showAlert('⚠️ رصيد الكارت الحالي (' + curBal + 'ج) لا يكفي لخصم ' + amt + 'ج!');
+if (!(await showConfirm('تأكيد خصم ' + amt + 'ج من كارت ' + matchedCust.name + '؟', 'خصم من كارت VIP', true))) return;
+setBusy(true);
+try {
+const reason = deductReason.trim() || 'دفع حساب عبر كارت TWIX VIP';
+await twixApi('/admin', { action: 'dossier_edit', phone: matchedCust.phone, walDelta: -amt, reason }, { adminSecret });
+const newBal = curBal - amt;
+setMatchedCust(p => p ? { ...p, wallet_balance: newBal } : p);
+onRefresh?.(); setDeductAmt(''); playNotificationSound('cash'); toast('💳 تم سحب ' + amt + 'ج من كارت العميل بنجاح!');
+if (onSetReceipt) {
+onSetReceipt({
+ref: 'VIP-' + Date.now().toString(36).toUpperCase().slice(-5),
+devName: '💳 دفع عبر كارت TWIX VIP',
+customerName: matchedCust.name,
+durationMins: 0,
+totalCost: amt,
+date: todayStr,
+time: getCairoTimeStr(),
+snacksSummary: reason + ' (المتبقي في الكارت: ' + newBal + ' ج.م)'
+});
+}
+} catch (er) { showAlert(er?.message || 'تعذر الخصم'); } finally { setBusy(false); }
+};
+return (
+<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4 text-xs"><div className="bg-neutral-900 border-2 border-purple-500 rounded-3xl p-5 max-w-sm w-full space-y-3 text-center max-h-[92vh] overflow-y-auto no-scrollbar">
+<div className="flex justify-between items-center"><strong className="text-purple-300 text-sm">💳 ماكينة TWIX POS (حجوزات + فيزا VIP)</strong><button onClick={() => { stopCam(); onClose(); }}>✕</button></div>
+{matchedCust ? (
+<div className="p-3.5 bg-neutral-950 rounded-2xl border-2 border-amber-500 space-y-2.5 text-right">
+<div className="flex items-center gap-2.5">{(matchedCust.avatar_url || matchedCust.avatarUrl) && <img src={matchedCust.avatar_url || matchedCust.avatarUrl} className="w-12 h-12 rounded-full object-cover border-2 border-amber-500" />}<div><strong className="text-amber-400 text-sm block">💳 {matchedCust.name}</strong><span className="font-mono text-[10px] text-cyan-300">{getCustomerVipCode(matchedCust)}</span></div></div>
+<div className="p-3 bg-gradient-to-r from-neutral-900 to-black rounded-xl border border-amber-500/50 flex justify-between items-center"><div><span className="text-neutral-400 block text-[9px]">رصيد الفيزا الحالي:</span><strong className="text-emerald-400 font-mono text-xl font-black">{matchedCust.wallet_balance || 0} ج.م</strong></div><div className="text-left font-mono text-[10px] text-purple-300"><div>PS5: {matchedCust.prepaid_ps5_hours || 0}س</div><div>PS4: {matchedCust.prepaid_ps4_hours || 0}س</div></div></div>
+<form onSubmit={handleQuickDeduct} className="p-2.5 bg-rose-950/20 border border-rose-500/50 rounded-xl space-y-1.5">
+<strong className="text-rose-300 text-[10px] block">➖ خصم / سحب حساب من الكارت (POS):</strong>
+<div className="flex gap-1.5"><input required type="number" min={1} max={matchedCust.wallet_balance || 1} value={deductAmt} onChange={e => setDeductAmt(e.target.value)} placeholder="المبلغ (ج)" className="w-24 bg-neutral-900 p-1.5 rounded-lg text-rose-300 font-mono font-bold text-center" /><input value={deductReason} onChange={e => setDeductReason(e.target.value)} placeholder="البيان..." className="flex-1 bg-neutral-900 p-1.5 rounded-lg text-white text-[10px]" /><button disabled={busy || !deductAmt || Number(matchedCust.wallet_balance || 0) < Number(deductAmt)} className="px-3 bg-rose-600 hover:bg-rose-500 text-white font-black rounded-lg text-[10px] shrink-0">{busy ? '⏳' : 'خصم وبون 🖨️'}</button></div>
+</form>
+<form onSubmit={handleQuickCharge} className="p-2.5 bg-emerald-950/20 border border-emerald-500/50 rounded-xl space-y-1.5">
+<strong className="text-emerald-300 text-[10px] block">➕ شحن رصيد كاش في الكارت (يدخل الدرج):</strong>
+<div className="flex gap-1.5"><input required type="number" min={5} value={chargeAmt} onChange={e => setChargeAmt(e.target.value)} placeholder="المبلغ (ج)" className="flex-1 bg-neutral-900 p-1.5 rounded-lg text-emerald-400 font-mono font-bold text-center" /><button disabled={busy || !chargeAmt} className="px-4 bg-emerald-500 text-black font-black rounded-lg text-[10px] shrink-0">{busy ? '⏳' : 'شحن كاش 💰'}</button></div>
+</form>
+{custTodayBk && <div className="p-2 bg-emerald-500/15 border border-emerald-500/40 rounded-xl space-y-1.5"><span className="text-emerald-300 font-bold block">📅 حجز اليوم: {custTodayBk.ref} ({formatTime12(custTodayBk.time, 'ar')})</span>{autoMsg ? <div className="text-emerald-200 font-black">✅ {autoMsg}</div> : <button disabled={busy} onClick={async () => { setBusy(true); try { const r = await confirmBooking(custTodayBk, { checkInNow: true }); setAutoMsg(r?.msg || 'تم التفعيل ✅'); toast('✅ تم تفعيل الحجز!'); } catch (e) { showAlert(e.message); } finally { setBusy(false); } }} className="w-full py-2 bg-emerald-500 text-black font-black rounded-xl">{busy ? '⏳' : '✅ تفعيل وبدء الحجز الآن'}</button>}</div>}
+<div className="flex gap-1.5 pt-1">
+{onOpenCustomer && <button onClick={() => { stopCam(); onClose(); onOpenCustomer(matchedCust); }} className="flex-1 py-2 bg-neutral-800 text-amber-300 font-bold rounded-xl text-[10px]">📁 الملف الكامل</button>}
+<button onClick={() => { setMatchedCust(null); setAutoMsg(''); }} className="flex-1 py-2 bg-neutral-800 text-white rounded-xl font-bold text-[10px]">📷 مسح كارت آخر</button>
+</div>
+</div>
+) : matchedBk ? (
+<div className="p-3.5 bg-neutral-950 rounded-2xl border border-amber-500/40 space-y-2 text-right">
+<div className="flex justify-between items-center"><strong className="text-amber-400 font-mono text-base">{matchedBk.ref}</strong><span className="px-2 py-0.5 bg-neutral-900 rounded text-[10px] font-bold text-cyan-300">{trStatus(matchedBk.status, 'ar')}</span></div>
+<div className="text-white font-bold">👤 {matchedBk.customer_name} <span className="font-mono text-neutral-400">({matchedBk.phone})</span></div>
+<div className="text-neutral-300 text-[11px]">🎮 {matchedBk.devices_summary} | 📅 {matchedBk.date} ({formatTime12(matchedBk.time, 'ar')})</div>
+{todayStr && matchedBk.date !== todayStr && <div className="p-2 bg-amber-500/20 border border-amber-500 rounded-xl text-amber-200 font-bold">⚠️ تنبيه: هذا الحجز بتاريخ {matchedBk.date} وليس اليوم ({todayStr})!</div>}
+{autoMsg ? <div className="p-2.5 bg-emerald-500/25 border border-emerald-500 rounded-xl text-emerald-200 font-black text-center">✅ {autoMsg}</div> : isBad ? <div className="p-2 bg-rose-600/25 border border-rose-500 rounded-xl text-rose-200 font-black">🚫 حجز ملغي/مرفوض — ممنوع تفعيله!</div> : isDone ? <div className="p-2 bg-emerald-500/20 rounded-xl text-emerald-300 font-black">✅ هذا الحجز مُفعّل/منتهي بالفعل!</div> : <button disabled={busy} onClick={activateMatched} className="w-full py-2.5 bg-emerald-500 text-black font-black rounded-xl">{busy ? '⏳...' : '✅ تأكيد وتفعيل الحجز الآن'}</button>}
+<button onClick={() => { setMatchedBk(null); setAutoMsg(''); }} className="w-full py-2 bg-neutral-800 text-white rounded-xl font-bold">📷 مسح كود آخر</button>
+</div>
+) : (<><div className="relative w-64 h-64 mx-auto rounded-2xl overflow-hidden bg-black border-2 border-dashed border-purple-500/50 flex items-center justify-center"><video ref={videoRef} autoPlay playsInline muted className="w-full h-full object-cover" /><canvas ref={canvasRef} className="hidden" /><div className="absolute inset-0 pointer-events-none border-2 border-amber-400/80 m-6 rounded-2xl animate-pulse" />{camErr && <p className="absolute inset-x-3 bg-black/90 p-2 rounded-xl text-[10px] text-rose-300 font-bold">{camErr}</p>}</div>
+<div className="flex flex-wrap justify-center gap-1.5"><button type="button" onClick={startNfcRead} className={"px-3 py-1.5 rounded-xl font-black text-[10px] " + (nfcScanning ? 'bg-emerald-500 text-black animate-pulse' : 'bg-amber-500 text-black')}>{nfcScanning ? '📡 قرّب الكارت الآن...' : '📡 مسح كارت NFC'}</button><button type="button" onClick={() => setFacing(f => f === 'environment' ? 'user' : 'environment')} className="px-3 py-1.5 bg-neutral-800 text-cyan-300 rounded-xl font-bold text-[10px]">🔄 قلب الكاميرا</button>{canTorch && <button type="button" onClick={toggleTorch} className={"px-3 py-1.5 rounded-xl font-bold text-[10px] " + (torch ? 'bg-amber-500 text-black' : 'bg-neutral-800 text-amber-300')}>🔦 {torch ? 'إطفاء الفلاش' : 'فلاش'}</button>}</div>
+<form onSubmit={e => { e.preventDefault(); handleDecoded(manualCode); }} className="flex gap-1.5"><input value={manualCode} onChange={e => setManualCode(e.target.value)} placeholder="كود TX- أو رقم الموبايل..." className="flex-1 bg-neutral-950 border border-neutral-800 p-2 rounded-xl text-white font-mono uppercase" /><button className="px-3 bg-purple-600 text-white font-black rounded-xl">فحص</button></form></>)}
+</div></div>
+);
+}
