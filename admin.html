@@ -2003,7 +2003,13 @@ else if (t === 'PAY_DEBT') { const db = debts.find(x => !x.paid && (x.id === p.d
 else if (t === 'RESOLVE_TABLE_REQUEST') { const rq = inLoungeRequests.find(x => x.status !== 'done' && x.status !== 'rejected'); if (rq) { await api('table_resolve', { id: rq.id, op: p.op || 'done' }); res.push('✅ طلب الطاولة'); } }
 else if (t === 'TV_ANNOUNCE') { await api('tv_feed', { text: p.text || '', clear: !!p.clear }); res.push('📺 TV Feed'); }
 else if (t === 'CLOSE_SHIFT') { await execCtx.closeShiftClock(aiRole === 'master' ? (p.shift || activeShiftKey) : aiRole); res.push('⏹️ إغلاق الشفت'); }
-else res.push('⚠️ أمر غير مدعوم: ' + t);
+else if (t === 'UPDATE_CUST_PERMS') { const tc = findC(p); if (tc) { await api('cust_permissions', { phone: tc.phone, permissions: p.permissions, aiTokens: p.aiTokens }); res.push('🛡️ صلاحيات ' + tc.name); } }
+else if (t === 'VIP_CARD_OP') { await api('vip_card_op', p); res.push('💳 كارت VIP: ' + (p.op || '')); }
+else if (t === 'RESOLVE_COMPLAINT') { await api('complaint_resolve', p); res.push('📣 حل شكوى: ' + p.id); }
+else if (t === 'OTP_CONFIRM') { const tc = findC(p); if (tc) { await api('otp_admin_confirm', { phone: tc.phone }); res.push('📲 توثيق رقم ' + tc.name); } }
+else if (t === 'TOGGLE_HAPPY_HOUR') { await api('crud', { table: 'site_settings', op: 'upsert', data: { key: 'config', data: { ...config, happyHour: { active: !!p.active, discountPercent: Number(p.discountPercent || 15), startHour: 12, endHour: 16 } }, updated_at: new Date().toISOString() } }); res.push('⏰ Happy Hour: ' + (p.active ? 'شغال' : 'موقف')); }
+else if (t === 'RESTOCK_SNACK') { const sn = snacksMenu.find(x => x.id === p.snackId || (p.snackName && x.name.includes(p.snackName))); if (sn) { await crud('snacks', 'update', { query: 'id=eq.' + encodeURIComponent(sn.id), data: { stock: Number(sn.stock || 0) + Number(p.qty || 10) } }); res.push('📦 توريد ' + sn.name); } }
+else res.push('⚠️ أمر: ' + t);
 } catch (e) { res.push('❌ ' + t + ': ' + (e?.message || 'خطأ')); }
 }
 onRefresh?.(); return res;
