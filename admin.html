@@ -784,7 +784,7 @@ const sendMsg = async ({ audioPath = null, durationSec = 0 } = {}) => {
 const clean = text.trim(); if ((!clean && !media && !audioPath) || busy || !phone) return;
 setBusy(true); const curM = media; setMedia(null); setText('');
 try {
-if (editTarget) { await twixApi('/admin', { action: 'direct_chat_send', phone, op: 'edit', id: editTarget.id, text: clean }, { adminSecret }); setEditTarget(null); await loadMsgs(); return; }
+if (editTarget) { await twixApi('/admin', { action: 'direct_chat_edit', phone, id: editTarget.id, text: clean }, { adminSecret }); setEditTarget(null); await loadMsgs(); return; }
 const pl = { text: clean, imagePath: curM?.kind !== 'video' ? curM?.path : null, videoPath: curM?.kind === 'video' ? curM?.path : null, audioPath, durationSec, replyTo: replyTo ? { id: replyTo.id, senderName: replyTo.sender_name, text: (replyTo.text || '🎥/📸/🎤').slice(0, 50) } : null };
 await twixApi('/admin', { action: 'direct_chat_send', phone, ...pl }, { adminSecret });
 setReplyTo(null); playNotificationSound('click'); await loadMsgs();
