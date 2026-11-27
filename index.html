@@ -1050,6 +1050,8 @@ if (drf) setAiBookingDraft(drf);
 };
 sendRef.current = sendToAI;
 const chips = [
+[L('🎨 صمم لوجو/صورة', '🎨 Design Art', lang), L('صمملي لوجو احترافي لبلايستيشن TWIX بألوان ذهبي ونيون', 'Design a cyberpunk gold PlayStation logo for TWIX', lang)],
+...(currentCustomer ? [[L('✨ بطاقتي Wrapped', '✨ My Wrapped', lang), '__WRAPPED__']] : []),
 [L('🎉 احجز بالـ AI', '🎉 Book via AI', lang), L('عايز أحجز شاشة دلوقتي', 'Help me book a screen now', lang)],
 [L('💸 بميزانيتي', '💸 Best Deal', lang), L('احسبلي أرخص توليفة أو باقة أو ساعات شهرية توفرلي فلوسي', 'Find me the cheapest bundle/offer/pack deal', lang)],
 [L('📸 حلل ماتشي/تحدي اليوم', '📸 Match Coach', lang), L('هصورلك إحصائيات ماتشي دلوقتي — حللهولي تكتيكياً، ولو كسبت بفرق هدفين فعّل لي مكافأة تحدي اليوم!', 'Analyze my match stats screenshot & claim Daily Quest XP if eligible!', lang)],
