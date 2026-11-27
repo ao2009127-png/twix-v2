@@ -938,6 +938,9 @@ onRefresh?.(); setChargeAmt(''); playNotificationSound('cash'); toast('✅ تم 
 const handleQuickDeduct = async (e) => {
 e.preventDefault(); const amt = Number(deductAmt || 0);
 if (amt <= 0 || !matchedCust || busy) return;
+if (matchedCust.status === 'banned') return showAlert('🚫 حساب العميل محظور!');
+const cardCheck = await twixApi('/admin', { action: 'vip_card_op', op: 'pos_lookup', query: matchedCust.phone }, { adminSecret }).catch(() => null);
+if (cardCheck?.card && cardCheck.card.status !== 'active') return showAlert('❄️ هذا الكارت مجمّد أو ملغي لا يمكن الخصم منه!');
 const curBal = Number(matchedCust.wallet_balance || 0);
 if (curBal < amt) return showAlert('⚠️ رصيد الكارت الحالي (' + curBal + 'ج) لا يكفي لخصم ' + amt + 'ج!');
 if (!(await showConfirm('تأكيد خصم ' + amt + 'ج من كارت ' + matchedCust.name + '؟', 'خصم من كارت VIP', true))) return;
