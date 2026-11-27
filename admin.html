@@ -1972,7 +1972,7 @@ return (
 );
 }
 function makeAdminActionsExecutor({ aiRole, adminSecret, execCtx, onRefresh }) {
-const { todayStr, activeShiftKey, devices, snacksMenu, allCustomers, allBookings, completedSales = [], sessions = [], offers = [], coupons = [], tournaments = [], matches = [], debts = [], walletRequests = [], allGifts = [], inLoungeRequests = [], handlers, config = {} } = execCtx;
+const { todayStr, activeShiftKey, devices = [], snacksMenu = [], allCustomers = [], allBookings = [], completedSales = [], sessions = [], offers = [], coupons = [], tournaments = [], matches = [], debts = [], walletRequests = [], allGifts = [], inLoungeRequests = [], handlers, config = {} } = execCtx;
 const api = (action, body = {}) => twixApi('/admin', { action, ...body }, { adminSecret });
 const crud = (table, op, pl = {}) => api('crud', { table, op, ...pl });
 const findC = (p) => { const ph = cleanPhone(p.phone || p.customerPhone || ''); return (ph && allCustomers.find(c => c.phone === ph)) || (p.customerName && allCustomers.find(c => (c.name || '').includes(p.customerName.trim()))) || null; };
@@ -1991,7 +1991,7 @@ let targetSale = qRef ? completedSales.find(s => String(s.ref || '').toUpperCase
 if (!targetSale && (p.customerName || p.phone)) { const ph = cleanPhone(p.phone); targetSale = completedSales.find(s => (ph && s.customer_phone === ph) || (p.customerName && String(s.customer_name || '').includes(p.customerName))); }
 if (!targetSale && p.devName) targetSale = completedSales.find(s => String(s.dev_name || '').includes(p.devName));
 if (!targetSale) targetSale = completedSales[0];
-if (targetSale) { execCtx.setReceipt(targetSale); playNotificationSound('cash'); res.push('🖨️ تم تجهيز وطباعة بون: ' + (targetSale.ref || targetSale.customer_name)); }
+if (targetSale) { execCtx.setReceipt(targetSale); playNotificationSound('cash'); res.push('🖨️ تم فتح وطباعة بون: ' + (targetSale.ref || targetSale.customer_name)); }
 else res.push('❌ لم يتم العثور على البون المطلوب.');
 }
 else if (t === 'TV_ANNOUNCE') {
@@ -2014,24 +2014,46 @@ else if (t === 'START_WALKIN_SESSION') { const dev = devices.find(d => d.status 
 else if (t === 'SNACK_WALKIN_SESSION') { const ses = findS(p), sn = snacksMenu.find(x => x.id === p.snackId || (p.snackName && x.name.includes(p.snackName))); if (ses && sn) { await execCtx.addSnackToSes(ses, sn.id); res.push('✅ إضافة ' + sn.name); } }
 else if (t === 'FINISH_WALKIN_SESSION') { const ses = findS(p); if (ses) { const { totalMins, playCost } = execCtx.calcSessionPlayCost(ses, Date.now()), full = playCost + Number(ses.snacks_cost || 0); await execCtx.finishSes(ses, full, totalMins, p.ctrl || 'سليمة', 0, { cash: full, wallet: 0, debt: 0 }); res.push('🧾 تقفيل ' + ses.dev_name); } }
 else if (t === 'CAFETERIA_SALE') { const sn = snacksMenu.find(x => x.id === p.snackId || (p.snackName && x.name.includes(p.snackName))); if (sn) { const r = await api('cafeteria_sale', { items: [{ id: sn.id, qty: Number(p.qty || 1) }], customerName: p.customerName || 'عميل كافتيريا' }); if (r?.sale) execCtx.setReceipt?.(r.sale); res.push('🍔 بون ' + sn.name); } }
-else if (t === 'CASH_TOPUP') { const tc = findC(p); if (tc) { await api('cash_topup', { phone: tc.phone, amount: Number(p.amount || 0) }); res.push('✅ شحن ' + tc.name); } }
-else if (t === 'APPROVE_CUSTOMER') { const tc = findC(p); if (tc) { await api('cust_approve', { phone: tc.phone }); res.push('✅ تفعيل ' + tc.name); } }
-else if (t === 'SEND_DIRECT_CHAT') { const ph = findC(p)?.phone || cleanPhone(p.phone); if (ph) { await api('direct_chat_send', { phone: ph, text: p.message }); res.push('✅ رد الشات'); } }
+else if (t === 'RESTOCK_SNACK') { const sn = snacksMenu.find(x => x.id === p.snackId || (p.snackName && x.name.includes(p.snackName))); if (sn) { await crud('snacks', 'update', { query: 'id=eq.' + encodeURIComponent(sn.id), data: { stock: Number(sn.stock || 0) + Number(p.qty || 10), available: true } }); res.push('📦 توريد ' + sn.name); } }
+else if (t === 'ADD_SNACK' && p.name) { await crud('snacks', 'insert', { data: { id: 'snk-' + Date.now(), name: p.name, price: Number(p.price || 20), cost_price: Number(p.costPrice || 10), stock: Number(p.stock || 20), icon: p.icon || '🍔', available: true, sort_order: snacksMenu.length + 1 } }); res.push('🍔 صنف جديد: ' + p.name); }
+else if (t === 'ADD_DEVICE' && p.name) { await crud('devices', 'insert', { data: { id: 'd-' + Date.now(), name: p.name, type: p.type || 'PS5', zone: p.zone || 'VIP Lounge', status: 'available', sort_order: devices.length + 1, controllers: [{ id: 'c1', label: '#1', status: 'ok' }, { id: 'c2', label: '#2', status: 'ok' }], games: p.games || ['EA FC 25'] } }); res.push('🖥️ شاشة جديدة: ' + p.name); }
+else if (t === 'TOGGLE_DEVICE_MAINTENANCE') { const d = devices.find(x => x.id === p.deviceId || (p.deviceName && x.name.includes(p.deviceName))); if (d) { const st = d.status === 'maintenance' ? 'available' : 'maintenance'; await crud('devices', 'update', { query: 'id=eq.' + encodeURIComponent(d.id), data: { status: st } }); res.push('🔧 ' + d.name + ' -> ' + st); } }
+else if (t === 'EDIT_DEVICE_GAMES') { const d = devices.find(x => x.id === p.deviceId || (p.deviceName && x.name.includes(p.deviceName))); if (d && Array.isArray(p.games)) { await crud('devices', 'update', { query: 'id=eq.' + encodeURIComponent(d.id), data: { games: p.games } }); res.push('🕹️ ألعاب ' + d.name); } }
+else if (t === 'SEND_DIRECT_CHAT') { const ph = findC(p)?.phone || cleanPhone(p.phone); if (ph) { await api('direct_chat_send', { phone: ph, text: p.message }); res.push('✅ رد الشات للعميل'); } }
+else if (t === 'CASH_TOPUP') { const tc = findC(p); if (tc) { await api('cash_topup', { phone: tc.phone, amount: Number(p.amount || 0) }); res.push('✅ شحن كاش ' + tc.name); } }
+else if (t === 'APPROVE_CUSTOMER') { const tc = findC(p); if (tc) { await api('cust_approve', { phone: tc.phone }); res.push('✅ تفعيل العميل ' + tc.name); } }
+else if (t === 'BAN_CUSTOMER') { const tc = findC(p); if (tc) { await api('dossier_edit', { phone: tc.phone, upd: { status: 'banned', ban_reason: p.reason || 'مخالفة' } }); res.push('🚫 حظر ' + tc.name); } }
+else if (t === 'UNBAN_CUSTOMER') { const tc = findC(p); if (tc) { await api('dossier_edit', { phone: tc.phone, upd: { status: 'active', ban_reason: '' } }); res.push('🔓 فك حظر ' + tc.name); } }
+else if (t === 'UPDATE_CUST_PERMS') { const tc = findC(p); if (tc) { await api('cust_permissions', { phone: tc.phone, permissions: p.permissions, aiTokens: p.aiTokens }); res.push('🛡️ صلاحيات ' + tc.name); } }
+else if (t === 'VIP_CARD_OP') { await api('vip_card_op', p); res.push('💳 كارت VIP: ' + (p.op || '')); }
+else if (t === 'RESOLVE_VIP_ORDER') { await api('vip_order_resolve', p); res.push('💳 اعتماد كارت VIP: ' + (p.op || '')); }
+else if (t === 'RESOLVE_COMPLAINT') { await api('complaint_resolve', p); res.push('📣 حل شكوى: ' + p.id); }
+else if (t === 'OTP_CONFIRM') { const tc = findC(p); if (tc) { await api('otp_admin_confirm', { phone: tc.phone }); res.push('📲 توثيق رقم ' + tc.name); } }
 else if (t === 'ADD_EXPENSE' && p.title) { await crud('expenses', 'insert', { data: { id: 'exp-' + Date.now(), title: p.title, amount: Number(p.amount || 0), shift_id: activeShiftKey, date: todayStr } }); res.push('✅ مصروف ' + p.amount + 'ج'); }
 else if (t === 'ADD_DEBT') { await crud('debts', 'insert', { data: { id: 'dbt-' + Date.now(), customer_name: p.customerName || 'عميل', phone: cleanPhone(p.phone), amount: Number(p.amount || 0), note: p.note || 'شكك AI', due_date: p.dueDate || todayStr, paid: false, shift_id: activeShiftKey, date: todayStr } }); res.push('✅ شكك ' + p.amount + 'ج'); }
 else if (t === 'PAY_DEBT') { const db = debts.find(x => !x.paid && (x.id === p.debtId || (p.phone && x.phone === cleanPhone(p.phone)))); if (db) { await api('debt_pay', { id: db.id }); res.push('✅ سداد شكك'); } }
-else if (t === 'RESOLVE_TABLE_REQUEST') { const rq = inLoungeRequests.find(x => x.status !== 'done' && x.status !== 'rejected'); if (rq) { await api('table_resolve', { id: rq.id, op: p.op || 'done' }); res.push('✅ طلب الطاولة'); } }
-else if (t === 'CLOSE_SHIFT') { await execCtx.closeShiftClock(aiRole === 'master' ? (p.shift || activeShiftKey) : aiRole); res.push('⏹️ إغلاق الشفت'); }
-else if (t === 'UPDATE_CUST_PERMS') { const tc = findC(p); if (tc) { await api('cust_permissions', { phone: tc.phone, permissions: p.permissions, aiTokens: p.aiTokens }); res.push('🛡️ صلاحيات ' + tc.name); } }
-else if (t === 'VIP_CARD_OP') { await api('vip_card_op', p); res.push('💳 كارت VIP: ' + (p.op || '')); }
-else if (t === 'RESOLVE_COMPLAINT') { await api('complaint_resolve', p); res.push('📣 حل شكوى: ' + p.id); }
-else if (t === 'OTP_CONFIRM') { const tc = findC(p); if (tc) { await api('otp_admin_confirm', { phone: tc.phone }); res.push('📲 توثيق رقم ' + tc.name); } }
+else if (t === 'ADD_EXTERNAL_INCOME' && p.source) { await crud('external_incomes', 'insert', { data: { id: 'ext-' + Date.now(), amount: Number(p.amount || 0), source: p.source, method: p.method || 'cash', add_to_drawer: !!p.addToDrawer, shift_id: activeShiftKey, date: todayStr, time: getCairoTimeStr() } }); res.push('💼 إيراد خارجي ' + p.amount + 'ج'); }
+else if (t === 'RESOLVE_TABLE_REQUEST') { const rq = inLoungeRequests.find(x => x.status !== 'done' && x.status !== 'rejected'); if (rq) { await api('table_resolve', { id: rq.id, op: p.op || 'done' }); res.push('🛎️ طلب الطاولة'); } }
+else if (t === 'APPROVE_WALLET_REQUEST') { await api('wallet_review', { id: p.requestId || p.id, approve: true }); res.push('💳 اعتماد شحن المحفظة'); }
+else if (t === 'REJECT_WALLET_REQUEST') { await api('wallet_review', { id: p.requestId || p.id, approve: false }); res.push('✕ رفض شحن المحفظة'); }
+else if (t === 'APPROVE_GIFT') { const g = allGifts.find(x => x.id === p.giftId || x.id === p.id); if (g) { await handlers.approveGift(g, p.date || todayStr, p.time || '18:00'); res.push('🎁 اعتماد الهدية'); } }
+else if (t === 'CLOSE_SHIFT') { await execCtx.closeShiftClock(aiRole === 'master' ? (p.shift || activeShiftKey) : aiRole); res.push('⏹️ إغلاق الشفت وتوليد Z-Report'); }
+else if (t === 'OPEN_SHIFT') { await execCtx.openShiftClock(p.shift || 'shift_1'); res.push('▶️ فتح الشفت'); }
+else if (t === 'CREATE_SHIFT' || t === 'UPDATE_SHIFT') { await api('shifts_crud', { op: 'upsert', ...p }); res.push('👑 ضبط ملف الشفت'); }
+else if (t === 'DELETE_SHIFT') { await api('shifts_crud', { op: 'delete', id: p.id }); res.push('🗑️ حذف الشفت'); }
 else if (t === 'TOGGLE_HAPPY_HOUR') { await api('crud', { table: 'site_settings', op: 'upsert', data: { key: 'config', data: { ...config, happyHour: { active: !!p.active, discountPercent: Number(p.discountPercent || 15), startHour: 12, endHour: 16 } }, updated_at: new Date().toISOString() } }); res.push('⏰ Happy Hour: ' + (p.active ? 'شغال' : 'موقف')); }
-else if (t === 'RESTOCK_SNACK') { const sn = snacksMenu.find(x => x.id === p.snackId || (p.snackName && x.name.includes(p.snackName))); if (sn) { await crud('snacks', 'update', { query: 'id=eq.' + encodeURIComponent(sn.id), data: { stock: Number(sn.stock || 0) + Number(p.qty || 10) } }); res.push('📦 توريد ' + sn.name); } }
+else if (t === 'TOGGLE_MAINTENANCE_CLOSED') { await api('crud', { table: 'site_settings', op: 'upsert', data: { key: 'config', data: { ...config, maintenanceClosed: { active: !!p.active, message: p.message || config.maintenanceClosed?.message || 'الصيانة جارية' } }, updated_at: new Date().toISOString() } }); res.push('🚧 قفل الحجز للصيانة: ' + (p.active ? 'مفعل' : 'ملغي')); }
+else if (t === 'TOGGLE_FREEZE') { await api('toggle_global_freeze'); res.push('❄️ تجميد الصالة'); }
+else if (t === 'TOGGLE_SCREENS_FREEZE') { await execCtx.toggleAllScreensFreeze(); res.push('❄️ تجميد وقت الشاشات'); }
 else if (t === 'CREATE_TOURNAMENT' && p.title) { await crud('tournaments', 'insert', { data: { id: 'tr-' + Date.now(), title: p.title, game: p.game || 'EA FC 25', entry_fee: Number(p.entryFee || 0), prize_text: p.prizeText || '500ج', max_players: Number(p.maxPlayers || 16), approved_players: [], pending_players: [], status: 'open' } }); res.push('🏆 تم إنشاء بطولة: ' + p.title); }
-else if (t === 'CREATE_MATCH' && p.teamA && p.teamB) { await crud('matches', 'insert', { data: { id: 'm-' + Date.now(), team_a: p.teamA, team_b: p.teamB, time: p.time || '9:00 م', status: 'open', score_a: 0, score_b: 0, predictions: {} } }); res.push('⚽ مباراة جديدة: ' + p.teamA + ' ضد ' + p.teamB); }
-else if (t === 'SEND_NOTIFICATION') { await api('send_notification', { title: p.title, message: p.message, url: p.url }); res.push('🔔 تم إرسال الإشعار للكل!'); }
-else res.push('⚠️ أمر: ' + t);
+else if (t === 'CREATE_MATCH' && p.teamA && p.teamB) { await crud('matches', 'insert', { data: { id: 'm-' + Date.now(), team_a: p.teamA, team_b: p.teamB, time: p.time || '9:00 م', status: 'open', score_a: 0, score_b: 0, predictions: {} } }); res.push('⚽ مباراة: ' + p.teamA + ' ضد ' + p.teamB); }
+else if (t === 'SETTLE_MATCH') { const m = matches.find(x => x.status === 'open'); if (m) { const w = await execCtx.settleMatchAndReward(m, Number(p.scoreA || 0), Number(p.scoreB || 0)); res.push('⚽ اعتماد المباراة (' + w + ' فائز)'); } }
+else if (t === 'RESET_PRED_LEAGUE') { await api('pred_league_op', { op: 'reset' }); res.push('🔄 تصفير دوري التوقعات'); }
+else if (t === 'ADD_HALL_RECORD' && p.title) { await crud('hall_of_fame', 'insert', { data: { id: 'hf-' + Date.now(), title: p.title, score: String(p.score || ''), holder: p.holder || '', date: todayStr } }); res.push('🌟 رقم قياسي: ' + p.title); }
+else if (t === 'REPLY_REVIEW') { const rv = execCtx.reviews?.[0]; if (rv) { await crud('reviews', 'update', { query: 'id=eq.' + encodeURIComponent(rv.id), data: { admin_reply: p.reply || 'منور الصالة يا بطل!' } }); res.push('⭐ رد على التقييم'); } }
+else if (t === 'LEARN_MEMORY' && p.lesson) { await crud('ai_memory', 'insert', { data: { id: 'mem-' + Date.now(), lesson: p.lesson, auto_learned: false } }); res.push('🧠 حفظ قاعدة إدارية'); }
+else if (t === 'SEND_NOTIFICATION') { await api('send_notification', { title: p.title, message: p.message, url: p.url }); res.push('🔔 تم إرسال الإشعار العام!'); }
+else res.push('⚠️ أمر غير مدعوم: ' + t);
 } catch (e) { res.push('❌ ' + t + ': ' + (e?.message || 'خطأ')); }
 }
 onRefresh?.(); return res;
