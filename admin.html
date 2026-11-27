@@ -2027,7 +2027,11 @@ useEffect(() => {
 if (!shiftSession?.ends_at_ms) return;
 const diff = Math.max(0, Math.floor((Number(shiftSession.ends_at_ms) - now) / 1000));
 setShiftTimerLeft(diff);
-if (diff <= 300 && diff > 0 && diff % 60 === 0) { playNotificationSound('countdown'); toast('⏰ باقي أقل من 5 دقائق على نهاية وقت الشفت!'); }
+if (diff === 0 && !isMaster && !shiftSession?.auto_closed) {
+playNotificationSound('alarm');
+showAlert('⏰ انتهى وقت الشِفت رسمياً! يرجى جرد الدرج وتسليم العهدة.');
+setAdminTab('finance');
+}
 }, [now, shiftSession?.ends_at_ms]);
 const loadAdmin = () => {
 if (!adminShift) return;
