@@ -2114,7 +2114,25 @@ const floatAmt = Number(openingFloats?.[activeShiftKey] || 0), actualDrawerCash 
 const gq = globalSearch.trim(), quickCusts = gq ? allCustomers.filter(c => (c.name || '').includes(gq) || (c.phone || '').includes(gq)).slice(0, 4) : [], quickBks = gq ? allBookings.filter(b => (b.ref || '').includes(gq) || (b.customer_name || '').includes(gq) || (b.phone || '').includes(gq)).slice(0, 4) : [];
 const pVip = vipCardOrders.filter(o => o.status === 'pending').length, pBk = allBookings.filter(b => b.status === 'awaiting_admin_approval' || b.status === 'pending_cancel_approval').length, pTable = inLoungeRequests.filter(r => r.status !== 'done' && r.status !== 'rejected').length, pCmp = complaints.filter(c => c.status === 'open' || c.status === 'in_progress').length;
 const pFin = walletRequests.filter(w => w.status === 'pending').length + allGifts.filter(g => g.status === 'pending_admin').length, pChats = directChats.reduce((s, c) => s + Number(c.unread_for_admin || 0), 0), pCust = allCustomers.filter(c => c.status === 'pending_approval').length, totalPendingAll = pBk + pTable + pVip + pFin + pChats + pCust + pCmp;
-const tabs = isMaster ? [['overview', '📊 النظرة والدرج', totalPendingAll], ['owner', '👑 المالك والشفتات', Object.keys(shiftLogs.activeShifts || {}).length], ['floor', '🎮 الصالة', sessions.length], ['bookings', '📅 الحجوزات', pBk], ['vip_cards', '💳 كروت VIP', pVip], ['complaints', '📣 الشكاوى', pCmp], ['finance', '💳 الماليات', pFin], ['table', '🛎️ الطاولة', pTable], ['chats', '💬 شات العملاء', pChats], ['crm', '👥 العملاء', pCust], ['arena', '🏆 البطولات', 0], ['channel', '📢 القناة', 0], ['ai_mod', '🤖 AI والرقابة', 0], ['settings', '⚙️ التحكم الشامل', 0]] : [['overview', '📊 شفتي اليوم', totalPendingAll], ['floor', '🎮 الصالة', sessions.length], ['bookings', '📅 الحجوزات', pBk], ['vip_cards', '💳 كروت VIP', pVip], ['complaints', '📣 الشكاوى', pCmp], ['table', '🛎️ الطاولة', pTable], ['finance', '🎁 الهدايا والعهدة', pFin], ['chats', '💬 شات العملاء', pChats], ['crm', '👥 العملاء', pCust]];
+const sPerms = shiftSession?.permissions || (adminShifts.find(s => s.id === adminShift)?.permissions) || {};
+const canDo = (k) => isMaster || sPerms[k] !== false;
+const allShiftTabs = [
+['overview', '📊 ' + (isMaster ? 'النظرة والدرج' : 'شفتي اليوم'), totalPendingAll, true],
+['owner', '👑 المالك والشفتات', Object.keys(shiftLogs.activeShifts || {}).length, isMaster],
+['floor', '🎮 الصالة', sessions.length, canDo('floor')],
+['bookings', '📅 الحجوزات', pBk, canDo('bookings')],
+['vip_cards', '💳 كروت VIP', pVip, canDo('vip_pos')],
+['complaints', '📣 الشكاوى', pCmp, canDo('complaints')],
+['finance', '💳 ' + (isMaster ? 'الماليات' : 'العهدة والهدايا'), pFin, canDo('wallet_review') || canDo('gifts_review') || canDo('shift_close')],
+['table', '🛎️ الطاولة', pTable, canDo('table')],
+['chats', '💬 شات العملاء', pChats, canDo('chats')],
+['crm', '👥 العملاء', pCust, canDo('crm_view')],
+['arena', '🏆 البطولات', 0, isMaster],
+['channel', '📢 القناة', 0, isMaster],
+['ai_mod', '🤖 AI والرقابة', 0, isMaster],
+['settings', '⚙️ التحكم الشامل', 0, isMaster]
+];
+const tabs = allShiftTabs.filter(t => t[3]).map(([id, lbl, cnt]) => [id, lbl, cnt]);
 const shiftMinsLeft = Math.floor(shiftTimerLeft / 60);
 return (
 <div className="max-w-7xl mx-auto py-4 space-y-4 text-xs">
