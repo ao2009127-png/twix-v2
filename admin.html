@@ -773,7 +773,12 @@ const loadMsgs = async () => {
 if (!phone) return;
 try { const d = await twixApi('/admin', { action: 'direct_chat_get', phone }, { adminSecret }); setMsgs(d.msgs || []); } catch (e) {}
 };
-useEffect(() => { loadMsgs(); const iv = setInterval(() => { if (!document.hidden) loadMsgs(); }, 4000); return () => clearInterval(iv); }, [phone]);
+useEffect(() => {
+loadMsgs();
+const iv = setInterval(() => { if (!document.hidden) loadMsgs(); }, 4500);
+const ch = (sb && phone) ? sb.channel('adm-dc-' + phone).on('postgres_changes', { event: '*', schema: 'public', table: 'direct_messages', filter: 'chat_phone=eq.' + phone }, () => loadMsgs()).subscribe() : null;
+return () => { clearInterval(iv); if (ch && sb) sb.removeChannel(ch); };
+}, [phone]);
 useEffect(() => { const tail = msgs[msgs.length - 1]; if (tail && tail.id !== lastIdRef.current) { const el = boxRef.current, nearBot = !el || (el.scrollHeight - el.scrollTop - el.clientHeight) < 120; if (!lastIdRef.current || nearBot) setTimeout(() => el && (el.scrollTop = el.scrollHeight), 40); lastIdRef.current = tail.id; } }, [msgs.length]);
 const sendMsg = async ({ audioPath = null, durationSec = 0 } = {}) => {
 const clean = text.trim(); if ((!clean && !media && !audioPath) || busy || !phone) return;
