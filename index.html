@@ -2478,7 +2478,7 @@ const [showBuyVip, setShowBuyVip] = useState(false), [vipPrintName, setVipPrintN
 const [complaints, setComplaints] = useState(myComplaints), [cmpCat, setCmpCat] = useState('general'), [cmpTxt, setCmpTxt] = useState(''), [cmpRef, setCmpRef] = useState(''), [cmpReply, setCmpReply] = useState({});
 const [showOtp, setShowOtp] = useState(false), [otpSentMsg, setOtpSentMsg] = useState(''), [otpCode, setOtpCode] = useState('');
 const loadVipState = () => { if (!currentCustomer?.phone) return; twixApi('/vip-card', { action: 'get' }).then(r => { if (r?.card) setVipCardObj(r.card); if (Array.isArray(r?.orders)) setMyVipOrders(r.orders); }).catch(() => {}); };
-const loadComplaints = () => { if (!currentCustomer?.phone) return; twixApi('/complaints', { action: 'list' }).then(r => Array.isArray(r?.complaints) && setComplaints(r.complaints)).catch(() => {}); };
+const loadComplaints = () => { if (!currentCustomer?.phone) return; twixApi('/complaints', { action: 'list' }).then(r => { const lst = r?.list || r?.complaints; if (Array.isArray(lst)) setComplaints(lst); }).catch(() => {}); };
 useEffect(() => { setVipCardObj(myVipCard); }, [myVipCard]); useEffect(() => { setComplaints(myComplaints); }, [myComplaints]);
 useEffect(() => { if (tab === 'vip_card') loadVipState(); if (tab === 'complaints') loadComplaints(); }, [tab, currentCustomer?.phone]);
 useEffect(() => { if (initialTab) setTab(initialTab); }, [initialTab]);
