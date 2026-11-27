@@ -856,7 +856,7 @@ useEffect(() => { if (cd?.expired) onExpire?.(); }, [cd?.expired]);
 if (!expiresAt) return <span className="text-[10px] text-emerald-400 font-bold">⚡ {L('متاح الآن', 'Available', lang)}</span>;
 return !cd?.expired ? <span className="text-[10px] font-mono font-black text-rose-300 bg-rose-500/15 border border-rose-500/30 px-2 py-1 rounded-lg">⏳ {cd.text}</span> : <span className="text-[10px] text-rose-400 font-bold">⌛ {L('انتهى العرض', 'Offer Expired', lang)}</span>;
 }
-function DirectChatBox({ phone, customerName = '', lang = 'ar', initialDraft = '', onClearDraft, onReplyAdminNotify, onClearBell = null }) {
+function CustomerAIDraftForm({ draft, setDraft, config, pricing, devices, bundles, monthlyPacks, offers, currentCustomer, onBooked, onOpenInPage, lang }) {
 const [msgs, setMsgs] = useState([]); const [meta, setMeta] = useState({}); const [text, setText] = useState(initialDraft || '');
 const [media, setMedia] = useState(null); const [replyTo, setReplyTo] = useState(null); const [editTarget, setEditTarget] = useState(null);
 const [searchQ, setSearchQ] = useState(''); const [showMedia, setShowMedia] = useState(false); const [busy, setBusy] = useState(false); const [tTick, setTTick] = useState(Date.now());
