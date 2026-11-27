@@ -1972,7 +1972,7 @@ return (
 );
 }
 function makeAdminActionsExecutor({ aiRole, adminSecret, execCtx, onRefresh }) {
-const { todayStr, activeShiftKey, devices, snacksMenu, allCustomers, allBookings, sessions = [], offers, coupons, tournaments, matches = [], debts, walletRequests = [], allGifts = [], inLoungeRequests = [], handlers } = execCtx;
+const { todayStr, activeShiftKey, devices, snacksMenu, allCustomers, allBookings, sessions = [], offers = [], coupons = [], tournaments = [], matches = [], debts = [], walletRequests = [], allGifts = [], inLoungeRequests = [], handlers } = execCtx;
 const api = (action, body = {}) => twixApi('/admin', { action, ...body }, { adminSecret });
 const crud = (table, op, pl = {}) => api('crud', { table, op, ...pl });
 const findC = (p) => { const ph = cleanPhone(p.phone || p.customerPhone || ''); return (ph && allCustomers.find(c => c.phone === ph)) || (p.customerName && allCustomers.find(c => (c.name || '').includes(p.customerName.trim()))) || null; };
@@ -1985,7 +1985,15 @@ for (const act of actions) {
 const t = act?.type, p = act?.payload || {};
 if (aiRole !== 'master' && !SHIFT_ALLOWED.has(t)) { res.push('🔒 الأمر (' + t + ') متاح للمالك فقط!'); continue; }
 try {
-if (t === 'CONFIRM_BOOKING' || t === 'CHECKIN_BOOKING') { const b = findB(p); res.push(b ? (await handlers.confirmBooking(b, { checkInNow: t === 'CHECKIN_BOOKING' })).msg : '❌ الحجز غير موجود'); }
+if (t === 'POST_CHANNEL' && p.text) {
+await twixApi('/channel', { action: 'post', text: p.text, pinned: !!p.pinned, adminSecret });
+res.push('📢 تم النشر في القناة الرسمية بنجاح!');
+}
+else if (t === 'PUBLISH_OFFER' && p.title) {
+await crud('offers', 'insert', { data: { id: 'off-' + Date.now(), title: p.title, title_en: p.titleEn || p.title, detail: p.detail || '', price: Number(p.price || 100), old_price: Number(p.oldPrice || 0), device_type: p.deviceType || 'PS5', mode: p.mode || 'single', duration: Number(p.duration || 60), active: true, date: todayStr } });
+res.push('🔥 تم نشر العرض: ' + p.title);
+}
+else if (t === 'CONFIRM_BOOKING' || t === 'CHECKIN_BOOKING') { const b = findB(p); res.push(b ? (await handlers.confirmBooking(b, { checkInNow: t === 'CHECKIN_BOOKING' })).msg : '❌ الحجز غير موجود'); }
 else if (t === 'REJECT_BOOKING') { const b = findB(p); if (b) { await handlers.rejectBooking(b, { refundCashToWallet: !!p.refundCashToWallet, reason: p.reason || '' }); res.push('✅ إلغاء ' + b.ref); } }
 else if (t === 'CONTROL_TIMER') { const b = findB(p); if (b) { await handlers.controlTimer(b, p.action, Number(p.deltaMins || 0), !!p.addFee); res.push('✅ عداد ' + b.ref); } }
 else if (t === 'SWAP_BOOKING_SCREEN') { const b = findB(p), nd = devices.find(d => d.id === p.newDevId || (p.deviceName && d.name.includes(p.deviceName))); if (b && nd) { await api('swap_screen', { id: b.id, newDevId: nd.id }); res.push('✅ نقل ' + b.ref + ' ← ' + nd.name); } }
@@ -2009,6 +2017,9 @@ else if (t === 'RESOLVE_COMPLAINT') { await api('complaint_resolve', p); res.pus
 else if (t === 'OTP_CONFIRM') { const tc = findC(p); if (tc) { await api('otp_admin_confirm', { phone: tc.phone }); res.push('📲 توثيق رقم ' + tc.name); } }
 else if (t === 'TOGGLE_HAPPY_HOUR') { await api('crud', { table: 'site_settings', op: 'upsert', data: { key: 'config', data: { ...config, happyHour: { active: !!p.active, discountPercent: Number(p.discountPercent || 15), startHour: 12, endHour: 16 } }, updated_at: new Date().toISOString() } }); res.push('⏰ Happy Hour: ' + (p.active ? 'شغال' : 'موقف')); }
 else if (t === 'RESTOCK_SNACK') { const sn = snacksMenu.find(x => x.id === p.snackId || (p.snackName && x.name.includes(p.snackName))); if (sn) { await crud('snacks', 'update', { query: 'id=eq.' + encodeURIComponent(sn.id), data: { stock: Number(sn.stock || 0) + Number(p.qty || 10) } }); res.push('📦 توريد ' + sn.name); } }
+else if (t === 'CREATE_TOURNAMENT' && p.title) { await crud('tournaments', 'insert', { data: { id: 'tr-' + Date.now(), title: p.title, game: p.game || 'EA FC 25', entry_fee: Number(p.entryFee || 0), prize_text: p.prizeText || '500ج', max_players: Number(p.maxPlayers || 16), approved_players: [], pending_players: [], status: 'open' } }); res.push('🏆 تم إنشاء بطولة: ' + p.title); }
+else if (t === 'CREATE_MATCH' && p.teamA && p.teamB) { await crud('matches', 'insert', { data: { id: 'm-' + Date.now(), team_a: p.teamA, team_b: p.teamB, time: p.time || '9:00 م', status: 'open', score_a: 0, score_b: 0, predictions: {} } }); res.push('⚽ مباراة جديدة: ' + p.teamA + ' ضد ' + p.teamB); }
+else if (t === 'SEND_NOTIFICATION') { await api('send_notification', { title: p.title, message: p.message, url: p.url }); res.push('🔔 تم إرسال الإشعار للكل!'); }
 else res.push('⚠️ أمر: ' + t);
 } catch (e) { res.push('❌ ' + t + ': ' + (e?.message || 'خطأ')); }
 }
