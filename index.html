@@ -2550,7 +2550,7 @@ if (needTransfer && (!vipSender.trim() || !vipRec)) return showAlert(L('أدخل
 setBusy(true);
 try {
 const pName = (vipPrintName || currentCustomer.name).replace(/[|\[\]]/g, ' ').trim();
-await twixApi('/vip-card', { action: 'order', printedName: pName, paymentMethod: vipPay, walletDeducted: walDed, cashAmount: remCash, price: vipPrice, senderPhone: vipSender.trim(), walletType: vipWalType, receiptPath: vipRec });
+await twixApi('/vip-card', { action: 'order', printedName: pName, paymentMethod: vipPay, walletAmount: walDed, cashAmount: remCash, price: vipPrice, senderPhone: vipSender.trim(), walletType: vipWalType, receiptPath: vipRec });
 setShowBuyVip(false); setVipRec(''); loadVipState(); playNotificationSound('cash'); toast(L('✅ تم إرسال طلب الكارت للمدير!', '✅ VIP Card order sent!', lang));
 } catch (er) { showAlert(er?.message || 'Error'); } finally { setBusy(false); }
 };
