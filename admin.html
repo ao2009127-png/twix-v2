@@ -1887,10 +1887,10 @@ expenses.forEach(e => { if (!e.date) return; daysMap[e.date] = daysMap[e.date] |
 const dayRows = Object.entries(daysMap).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 14);
 const saveShiftProfile = async (e) => {
 e.preventDefault(); const f = e.target, id = edShift?.id || f.shId.value.trim().toLowerCase().replace(/\s+/g, '_');
-const perms = Array.from(f.querySelectorAll('input[name="perms"]:checked')).map(x => x.value);
-const pData = { id, name: f.shName.value.trim(), hours_limit: Number(f.shHours.value || 8), wage_mode: f.shWageMode.value, daily_wage: Number(f.shDailyWage.value || 0), hourly_wage: Number(f.shHourlyWage.value || 0), permissions: perms, active: f.shActive.checked };
-if (f.shPin?.value?.trim()) pData.pin_hash = await sha256Hex(normalizeDigits(f.shPin.value.trim()));
-await twixApi('/admin', { action: 'shifts_crud', op: 'upsert', shift: pData }, { adminSecret }); setShowShiftModal(false); onRefresh?.(); toast('✓ تم حفظ ملف الشِفت!');
+const permsObj = {}; f.querySelectorAll('input[name="perms"]').forEach(x => { permsObj[x.value] = !!x.checked; });
+const pl = { op: 'upsert', id, name: f.shName.value.trim(), hoursLimit: Number(f.shHours.value || 8), wageMode: f.shWageMode.value, dailyWage: Number(f.shDailyWage.value || 0), hourlyWage: Number(f.shHourlyWage.value || 0), permissions: permsObj, active: f.shActive.checked };
+if (f.shPin?.value?.trim()) pl.rawPin = normalizeDigits(f.shPin.value.trim());
+await twixApi('/admin', { action: 'shifts_crud', ...pl }, { adminSecret }); setShowShiftModal(false); onRefresh?.(); toast('✓ تم حفظ ملف الشِفت!');
 };
 const delShift = async (id) => { if (await showDoubleConfirm("حذف الشِفت [" + id + "] نهائياً؟")) { await twixApi('/admin', { action: 'shifts_crud', op: 'delete', id }, { adminSecret }); onRefresh?.(); toast('✓ تم حذف الشفت'); } };
 const allShiftsList = adminShifts.length ? adminShifts : [{ id: 'shift_1', name: 'شِفت 1 (صباحي)', hours_limit: 8 }, { id: 'shift_2', name: 'شِفت 2 (مسائي)', hours_limit: 8 }];
