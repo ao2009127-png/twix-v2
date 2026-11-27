@@ -2834,8 +2834,10 @@ if (!bk) return; const ti = getBookingTimerInfo(bk, Date.now()), totM = Number(b
 if (!(await showConfirm(L("⚠️ إلغاء طارئ (" + bk.ref + "): استهلكت " + elM + "د (" + used + "ج) | متبقي " + refDue + "ج؟", "⚠️ Emergency Cancel (" + bk.ref + "): Used " + elM + "m (" + used + " EGP)?", lang), '', true))) return;
 await sendQuickInLounge('emergency_cancel', "إلغاء طارئ " + bk.ref + " (" + used + "ج)", 'alert', { bookingId: bk.id, bookingRef: bk.ref, elapsedMins: elM, usedCost: used, refundDue: refDue }); toast(L('تم إرسال طلب الإلغاء الطارئ.', 'Emergency cancel sent.', lang));
 };
-const unreadNotifs = myNotifications.filter(n => !n.is_read && n.category !== 'direct_chat' && n.category !== 'peer_chat');
-const totalBellUnread = unreadNotifs.length + Math.max(directUnread, myNotifications.filter(n => !n.is_read && n.category === 'direct_chat').length) + Math.max(peerUnread, myNotifications.filter(n => !n.is_read && n.category === 'peer_chat').length);
+const mutedMap = custSettings.mutedNotifs || {};
+const visibleNotifs = myNotifications.filter(n => !mutedMap[n.category || 'general']);
+const unreadNotifs = visibleNotifs.filter(n => !n.is_read && n.category !== 'direct_chat' && n.category !== 'peer_chat');
+const totalBellUnread = unreadNotifs.length + (mutedMap.direct_chat ? 0 : Math.max(directUnread, visibleNotifs.filter(n => !n.is_read && n.category === 'direct_chat').length)) + (mutedMap.peer_chat ? 0 : Math.max(peerUnread, visibleNotifs.filter(n => !n.is_read && n.category === 'peer_chat').length));
 const notifUnreadRef = useRef({ notifs: [], dir: 0, peer: 0 });
 notifUnreadRef.current = { notifs: myNotifications, dir: directUnread, peer: peerUnread };
 const markNotifCatRead = (cat = 'all', { silent = false } = {}) => {
