@@ -362,7 +362,7 @@ img.src = e.target.result;
 reader.readAsDataURL(file);
 });
 }
-function uploadToSupabaseStorage(fileBlob, bucket = 'twix-public', folder = 'uploads', onPct = null) {
+function uploadToSupabaseStorage(fileBlob, bucket = 'twix-public', folder = 'uploads', onPct = null, xhrOut = null) {
 const maxB = bucket === 'twix-private' ? 20971520 : 5242880;
 if ((fileBlob?.size || 0) > maxB) return Promise.reject(new Error('حجم الملف أكبر من المسموح (' + Math.round(maxB / 1048576) + ' ميجا)'));
 const tp = String(fileBlob?.type || '').toLowerCase();
@@ -371,11 +371,12 @@ return twixApi('/media/sign-upload', { bucket, folder, ext, sizeBytes: fileBlob.
 let putUrl = String(sig?.signedUrl || sig?.signedURL || sig?.url || '').trim();
 if (!putUrl) return reject(new Error('تعذر تجهيز رابط الرفع'));
 if (putUrl.startsWith('/storage/v1/')) putUrl = SUPABASE_URL + putUrl; else if (putUrl.startsWith('/object/')) putUrl = SUPABASE_URL + '/storage/v1' + putUrl; else if (putUrl.startsWith(SUPABASE_URL + '/object/')) putUrl = putUrl.replace(SUPABASE_URL + '/object/', SUPABASE_URL + '/storage/v1/object/');
-const xhr = new XMLHttpRequest(); xhr.open('PUT', putUrl);
+const xhr = new XMLHttpRequest(); if (xhrOut) xhrOut.current = xhr; xhr.open('PUT', putUrl);
 xhr.setRequestHeader('Content-Type', fileBlob.type || (tp.startsWith('audio') ? 'audio/mp4' : (tp.startsWith('video') ? 'video/mp4' : 'image/jpeg')));
 if (xhr.upload && onPct) xhr.upload.onprogress = (ev) => { if (ev.lengthComputable) onPct(Math.round((ev.loaded * 100) / ev.total)); };
-xhr.onload = () => (xhr.status >= 200 && xhr.status < 300) ? resolve({ path: sig.path, url: sig.publicUrl || '' }) : reject(new Error('فشل الرفع (' + xhr.status + ')'));
-xhr.onerror = () => reject(new Error('انقطع الاتصال أثناء الرفع'));
+xhr.onload = () => { if (xhrOut) xhrOut.current = null; (xhr.status >= 200 && xhr.status < 300) ? resolve({ path: sig.path, url: sig.publicUrl || '', sizeBytes: fileBlob.size || 0, bucket }) : reject(new Error('فشل الرفع (' + xhr.status + ')')); };
+xhr.onerror = () => { if (xhrOut) xhrOut.current = null; reject(new Error('انقطع الاتصال أثناء الرفع')); };
+xhr.onabort = () => { if (xhrOut) xhrOut.current = null; twixApi('/media/delete', { path: sig.path, bucket, sizeBytes: fileBlob.size || 0 }).catch(() => {}); reject(new Error('تم إلغاء الرفع')); };
 xhr.send(fileBlob);
 }));
 }
@@ -385,28 +386,26 @@ if (/^https?:\/\//i.test(path) || String(path).startsWith('data:')) return path;
 try { const d = await twixApi('/signed-url', { path, bucket: 'twix-private', customerPhone }); return d?.signedUrl || null; } catch (e) { return null; }
 }
 function PrivateImg({ src, phone = '', className = '', zoomable = true, onLoaded = null }) {
-const [url, setUrl] = useState('');
+const [url, setUrl] = useState(''); const retriedRef = useRef(false);
 useEffect(() => {
-let alive = true; setUrl('');
-if (!src) return () => { alive = false; };
+let alive = true; setUrl(''); retriedRef.current = false; if (!src) return () => { alive = false; };
 if (/^https?:\/\//i.test(src) || String(src).startsWith('data:') || String(src).startsWith('blob:')) { setUrl(src); return () => { alive = false; }; }
 getPrivateMediaUrl(src, phone).then(u => { if (alive && u) setUrl(u); });
 return () => { alive = false; };
 }, [src, phone]);
 if (!url) return null;
-return <img src={url} alt="" draggable={false} onLoad={() => onLoaded?.()} onClick={() => zoomable && window.__twixLightbox?.(url)} className={(zoomable ? 'cursor-zoom-in ' : '') + className} />;
+return <img src={url} alt="" draggable={false} onError={() => { if (!retriedRef.current && src && !src.startsWith('data:')) { retriedRef.current = true; getPrivateMediaUrl(src, phone).then(u => u && setUrl(u)); } }} onLoad={() => onLoaded?.()} onClick={() => zoomable && window.__twixLightbox?.(url)} className={(zoomable ? 'cursor-zoom-in ' : '') + className} />;
 }
 function PrivateVideo({ src, phone = '', className = 'max-h-48 rounded-xl w-full bg-black', controlsList = '', autoPlay = false, onLoaded = null, onEnded = null }) {
-const [url, setUrl] = useState('');
+const [url, setUrl] = useState(''); const retriedRef = useRef(false);
 useEffect(() => {
-let alive = true; setUrl('');
-if (!src) return () => { alive = false; };
+let alive = true; setUrl(''); retriedRef.current = false; if (!src) return () => { alive = false; };
 if (/^https?:\/\//i.test(src) || String(src).startsWith('data:')) { setUrl(src); return () => { alive = false; }; }
 getPrivateMediaUrl(src, phone).then(u => { if (alive && u) setUrl(u); });
 return () => { alive = false; };
 }, [src, phone]);
 if (!url) return <div className="p-3 bg-black/50 rounded-xl text-[10px] text-neutral-400">⏳ جاري تحميل الفيديو...</div>;
-return <video src={url} controls autoPlay={autoPlay} playsInline preload="metadata" controlsList={controlsList} onLoadedData={() => onLoaded?.()} onEnded={() => onEnded?.()} className={className} />;
+return <video src={url} controls autoPlay={autoPlay} playsInline preload="metadata" controlsList={controlsList} onError={() => { if (!retriedRef.current && src) { retriedRef.current = true; getPrivateMediaUrl(src, phone).then(u => u && setUrl(u)); } }} onLoadedData={() => onLoaded?.()} onEnded={() => onEnded?.()} className={className} />;
 }
 function ImageCropModal({ file, onDone, onCancel }) {
 const [zoom, setZoom] = useState(1.2), [off, setOff] = useState({ x: 0, y: 0 }), [url] = useState(() => URL.createObjectURL(file));
