@@ -999,8 +999,9 @@ useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [cu
 const pushMsg = (m) => setThreads(p => p.map(t => t.id === curThread.id ? { ...t, title: t.msgs.length <= 1 && m.sender === 'user' ? (m.text || 'صورة/صوت').slice(0, 26) : t.title, msgs: [...t.msgs, m] } : t));
 const { hw } = getDeviceFingerprint(), lastSpin = Math.max(Number(currentCustomer?.last_wheel_spin || currentCustomer?.lastWheelSpin || 0), Number(localStorage.getItem("twix_last_spin_" + hw) || 0)), wheelReady = (Date.now() - lastSpin) >= 86400000;
 const busyIds = new Set([...(liveSessions || []).map(s => s.deviceId || s.device_id), ...devices.filter(d => d.status !== 'available').map(d => d.id)]), freeDevs = devices.filter(d => !busyIds.has(d.id));
-const openAIPage = (targetPage, snap = null) => {
+const openAIPage = (targetPage, snap = null, actionTab = null) => {
 setPanelMode(null);
+if (actionTab) window.dispatchEvent(new CustomEvent('twix:nav_tab', { detail: { page: targetPage, tab: actionTab } }));
 if (targetPage === 'booking' && snap) {
 if (snap.bookingType === 'offer' || snap.offerId || snap.offerTitle) { const mOff = (offers || []).find(o => o.active !== false && (o.id === snap.offerId || (snap.offerTitle && (o.title || '').includes(snap.offerTitle)))) || (offers || []).find(o => o.active !== false); if (mOff && setSelectedOffer) { setSelectedOffer(mOff); navigate('booking'); return; } }
 setSelectedOffer && setSelectedOffer(null);
