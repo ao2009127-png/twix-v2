@@ -151,7 +151,7 @@ const { useState, useEffect, useRef, useContext, createContext } = React;
 const SUPABASE_URL = "https://hqdsukcdzrbcdqztwehr.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_DDX3YwNvve7XY3krCMwLCg_D1lvRfQq";
 const sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
-const AI_WORKER_URL = "";
+const AI_WORKER_URL = "/ai/chat";
 const normalizeDigits = (s) => String(s || '').replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 1632)).replace(/[\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) - 1776));
 const cleanPhone = (p) => normalizeDigits(p).replace(/[\s\-()]/g, '').replace(/^(?:\+?20|0020)/, '0').replace(/^00/, '0').replace(/^(1[0125][0-9]{8})$/, '0$1').trim();
 const getCustomerVipCode = (cust) => {
