@@ -809,7 +809,7 @@ if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return windo
 try {
 const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); streamRef.current = stream;
 const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg', 'audio/mp4', 'audio/aac'].find(m => MediaRecorder.isTypeSupported?.(m)) || '';
-let mr; try { mr = mime ? new MediaRecorder(stream, { mimeType: mime, audioBitsPerSecond: 64000 }) : new MediaRecorder(stream, { audioBitsPerSecond: 64000 }); } catch (e) { mr = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream); }
+let mr; try { mr = mime ? new MediaRecorder(stream, { mimeType: mime, audioBitsPerSecond: 24000 }) : new MediaRecorder(stream, { audioBitsPerSecond: 24000 }); } catch (e) { mr = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream); }
 const chunks = []; cancelRef.current = false; secRef.current = 0; setSecs(0);
 mr.ondataavailable = (e) => { if (e.data?.size > 0) chunks.push(e.data); };
 mr.onstop = () => { try { stream.getTracks().forEach(t => t.stop()); } catch (e) {} if (cancelRef.current || !chunks.length) return; const cleanType = (mr.mimeType || mime || 'audio/webm').split(';')[0]; const blob = new Blob(chunks, { type: cleanType }); setPreview({ blob, url: URL.createObjectURL(blob), dur: Math.max(1, secRef.current) }); };
@@ -823,10 +823,10 @@ window.__twixAlert?.(blocked ? L('🔒 إذن الميكروفون مرفوض! �
 const sendPrev = async () => {
 if (!preview || upPct >= 0) return; setUpPct(1);
 try {
-if (asBase64) { const rd = new FileReader(); rd.onloadend = () => { if (rd.result) onSendAudio({ audioBase64: rd.result, durationSec: preview.dur }); URL.revokeObjectURL(preview.url); setPreview(null); setUpPct(-1); }; rd.readAsDataURL(preview.blob); return; }
+if (asBase64 && preview.blob.size <= 1500000) { const rd = new FileReader(); rd.onloadend = () => { if (rd.result) onSendAudio({ audioBase64: rd.result, durationSec: preview.dur }); URL.revokeObjectURL(preview.url); setPreview(null); setUpPct(-1); }; rd.readAsDataURL(preview.blob); return; }
 const up = await uploadToSupabaseStorage(preview.blob, 'twix-private', folder, setUpPct);
 onSendAudio({ audioPath: up.path, durationSec: preview.dur }); URL.revokeObjectURL(preview.url); setPreview(null);
-} catch (e) { window.__twixAlert?.(e?.message || 'فشل إرسال الصوت'); } finally { if (!asBase64) setUpPct(-1); }
+} catch (e) { window.__twixAlert?.(e?.message || 'فشل إرسال الصوت'); } finally { if (!asBase64 || preview.blob.size > 1500000) setUpPct(-1); }
 };
 if (preview) return (<div className="flex flex-wrap items-center gap-1 bg-neutral-900 border border-amber-500/50 rounded-xl p-1 max-w-full min-w-0"><audio src={preview.url} controls className="h-7 w-28 max-w-full" /><button type="button" onClick={() => { URL.revokeObjectURL(preview.url); setPreview(null); }} className="px-1.5 py-1 bg-rose-600/30 text-rose-300 rounded-lg text-[10px] shrink-0">🗑️</button><button type="button" disabled={upPct >= 0} onClick={sendPrev} className="px-2 py-1 bg-emerald-500 text-black rounded-lg text-[10px] font-black shrink-0">{upPct >= 0 ? (upPct + '%') : '✓'}</button></div>);
 if (rec) return (<div className="flex items-center gap-1 bg-rose-950/90 border border-rose-500 rounded-xl px-2 py-1 shrink-0"><span className="text-rose-300 font-mono text-[10px] font-black animate-pulse">● 0:{String(secs).padStart(2, '0')}</span><button type="button" onClick={() => stopRec(true)} className="px-1.5 py-0.5 bg-neutral-800 text-rose-300 rounded-lg text-[10px]">🗑️</button><button type="button" onClick={() => stopRec(false)} className="px-2 py-0.5 bg-amber-500 text-black rounded-lg text-[10px] font-black">⏹️</button></div>);
