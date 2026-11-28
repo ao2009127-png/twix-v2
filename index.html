@@ -1173,7 +1173,7 @@ return (
 </div>
 );
 }
-function HomePage({ navigate, config, pricing, devices, snacksMenu, loungeCapacityStatus, busyCount, totalDevices, busyDeviceIds = new Set(), challenges, offers, reviews = [], now, setSelectedOffer, lang }) {
+function HomePage({ navigate, config, pricing, devices, snacksMenu, loungeCapacityStatus, busyCount, totalDevices, busyDeviceIds = new Set(), todayBookings = [], liveSessions = [], tournaments = [], challenges, offers, reviews = [], now, setSelectedOffer, setBookingDraft, currentCustomer, lang }) {
 const currentBoss = challenges.find(c => c.is_boss || c.isBoss) || { player_name: L("شاغر للتحدي 👑", "Open for Challenge 👑", lang), game: "EA Sports FC / FIFA", score: 0 };
 const activeOffers = (offers || []).filter(o => o.active !== false && (!(o.expires_at || o.expiresAt) || Number(o.expires_at || o.expiresAt) > now));
 const hhOn = isHappyHourAt(config);
