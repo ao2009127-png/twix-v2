@@ -884,7 +884,7 @@ return !cd?.expired ? <span className="text-[10px] font-mono font-black text-ros
 function DirectChatBox({ phone, customerName = '', lang = 'ar', initialDraft = '', onClearDraft, onReplyAdminNotify, onClearBell = null }) {
 const [msgs, setMsgs] = useState([]); const [meta, setMeta] = useState({}); const [text, setText] = useState(initialDraft || '');
 const [media, setMedia] = useState(null); const [replyTo, setReplyTo] = useState(null); const [editTarget, setEditTarget] = useState(null);
-const [searchQ, setSearchQ] = useState(''); const [showMedia, setShowMedia] = useState(false); const [busy, setBusy] = useState(false); const [tTick, setTTick] = useState(Date.now());
+const [searchQ, setSearchQ] = useState(''); const [searchIdx, setSearchIdx] = useState(0); const [showMedia, setShowMedia] = useState(false); const [busy, setBusy] = useState(false); const [tTick, setTTick] = useState(Date.now());
 const { showConfirm, toast } = useTwixUI(); const boxRef = useRef(null); const lastIdRef = useRef(''); const typingRef = useRef(0); const msgRefs = useRef({});
 useEffect(() => { if (initialDraft) { setText(initialDraft); onClearDraft?.(); } }, [initialDraft]);
 useEffect(() => { const iv = setInterval(() => setTTick(Date.now()), 15000); return () => clearInterval(iv); }, []);
