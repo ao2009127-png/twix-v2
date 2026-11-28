@@ -173,16 +173,21 @@ return o;
 };
 const getCustTok = () => { try { return localStorage.getItem('twix_cust_token') || ''; } catch (e) { return ''; } };
 const setCustTok = (t) => { try { if (t) localStorage.setItem('twix_cust_token', t); else localStorage.removeItem('twix_cust_token'); } catch (e) {} };
-async function twixApi(path, body = null, { method = 'POST', skipAuth = false, signal = null } = {}) {
+async function twixApi(path, body = null, { method = 'POST', skipAuth = false, signal = null, timeoutMs = 20000 } = {}) {
 const headers = { 'Content-Type': 'application/json', 'X-Twix-Fp': getDeviceFingerprint().fp };
 if (!skipAuth) { const ct = getCustTok(); if (ct) headers['Authorization'] = 'Bearer ' + ct; }
-const opts = { method, headers };
-if (signal) opts.signal = signal;
+const ac = !signal ? new AbortController() : null, tid = ac ? setTimeout(() => ac.abort(), timeoutMs) : 0;
+const opts = { method, headers, signal: signal || ac.signal };
 if (method !== 'GET' && body !== null) opts.body = JSON.stringify(body);
+try {
 const res = await fetch(AI_WORKER_URL + path, opts);
 const data = await res.json().catch(() => ({}));
 if (!res.ok) { const e = new Error(data?.error || ('HTTP ' + res.status)); e.status = res.status; e.data = data; throw e; }
 return data;
+} catch (err) {
+if (err?.name === 'AbortError' && !signal?.aborted) throw new Error('انتهت مهلة الاتصال بالسيرفر، حاول مجدداً.');
+throw err;
+} finally { if (tid) clearTimeout(tid); }
 }
 const reqWakeLock = async () => { try { return await navigator.wakeLock?.request?.('screen'); } catch (e) { return null; } };
 const isIosNeedsHomeScreen = () => {
