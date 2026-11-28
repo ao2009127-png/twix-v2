@@ -1080,8 +1080,9 @@ if (audioBase64 && d?.transcribedText) setThreads(p => p.map(t => t.id === curTh
 const actNote = d?.custAction ? await execCustAct(d.custAction) : '';
 const rep = cleanAIText(d?.reply ?? d?.text ?? d?.message) || actNote || offlineFallbackReply(q).text;
 const actP = typeof d?.actionPage === 'string' ? d.actionPage.replace(/^#/, '') : null;
+const actTab = typeof d?.actionTab === 'string' ? d.actionTab : null;
 const drf = (d?.bookingDraft && typeof d.bookingDraft === 'object' && (d.bookingDraft.bookingType || d.bookingDraft.offerId || d.bookingDraft.bundleId || d.bookingDraft.packId || d.bookingDraft.deviceType)) ? { ...d.bookingDraft, date: /^\d{4}-\d{2}-\d{2}$/.test(d.bookingDraft.date || '') ? d.bookingDraft.date : getCairoDateStr(), time: /^\d{2}:\d{2}$/.test(d.bookingDraft.time || '') ? d.bookingDraft.time : '19:00' } : null;
-pushMsg({ sender: 'ai', text: actNote && !rep.includes(actNote) ? (rep + '\n\n' + actNote) : rep, actionPage: actP || null, draftSnapshot: drf, generatedImage: d?.generatedImage || null });
+pushMsg({ sender: 'ai', text: actNote && !rep.includes(actNote) ? (rep + '\n\n' + actNote) : rep, actionPage: actP || null, actionTab: actTab, draftSnapshot: drf, generatedImage: d?.generatedImage || null });
 if (drf) setAiBookingDraft(drf);
 }
 } catch (err) { if (err?.name === 'AbortError') pushMsg({ sender: 'ai', text: L('⏹️ تم إيقاف الرد.', '⏹️ Stopped.', lang) }); else pushMsg({ sender: 'ai', ...offlineFallbackReply(q) }); } finally { abortRef.current = null; setIsLoading(false); }
