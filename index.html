@@ -1223,8 +1223,10 @@ return <button type="button" key={d.id} disabled={isMaint || isBusy} onClick={()
 );
 }
 function TVDisplayPage({ config, devices, liveSessions, todayBookings, challenges, offers, tournaments, tvFeed = [], globalFrozen = false, screensFrozen = false, refreshLive = null, navigate, lang }) {
-const [tvNow, setTvNow] = useState(Date.now()), [audioOn, setAudioOn] = useState(false), lastTvRef = useRef('');
-useEffect(() => { let wl = null; reqWakeLock().then(w => wl = w); const iv = setInterval(() => setTvNow(Date.now()), 1000); const rIv = setInterval(() => refreshLive?.(), 8000); return () => { clearInterval(iv); clearInterval(rIv); wl?.release?.().catch(() => {}); }; }, []);
+const [tvNow, setTvNow] = useState(Date.now()), [audioOn, setAudioOn] = useState(false), lastTvRef = useRef(''), frozenAtRef = useRef(0);
+useEffect(() => { if (screensFrozen && !frozenAtRef.current) frozenAtRef.current = Date.now(); if (!screensFrozen) frozenAtRef.current = 0; }, [screensFrozen]);
+useEffect(() => { let wl = null; reqWakeLock().then(w => wl = w); const iv = setInterval(() => setTvNow(Date.now()), 1000); const rIv = setInterval(() => refreshLive?.(), 8000); const onKey = (e) => { if (e.key === 'Enter' || e.key === ' ') { unlockAudio(); setAudioOn(true); } }; window.addEventListener('keydown', onKey); return () => { clearInterval(iv); clearInterval(rIv); window.removeEventListener('keydown', onKey); wl?.release?.().catch(() => {}); }; }, []);
+const effNow = screensFrozen && frozenAtRef.current ? frozenAtRef.current : tvNow;
 useEffect(() => { const top = tvFeed?.[0]; if (top?.id && top.id !== lastTvRef.current) { if (lastTvRef.current && audioOn && (Date.now() - Number(top.at || 0)) < 180000) playNotificationSound('cash'); lastTvRef.current = top.id; } }, [tvFeed?.[0]?.id, audioOn]);
 const boss = challenges.find(c => c.is_boss || c.isBoss) || { player_name: L('شاغر للتحدي', 'Open Spot', lang), game: 'FIFA / FC', score: 0 };
 const activeOffers = offers.filter(o => o.active !== false && (!(o.expires_at || o.expiresAt) || Number(o.expires_at || o.expiresAt) > tvNow));
