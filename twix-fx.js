@@ -351,10 +351,15 @@ if (!adminMode && !tEl.classList.contains('text-rose-200') && /🎉|مبروك|�
 }
 });
 }
-var scheduled = false;
+var scheduled = false, lastEnhanceMs = 0, enhanceTimer = 0;
 function scheduleEnhance() {
-if (scheduled) return; scheduled = true;
-requestAnimationFrame(function () { scheduled = false; enhanceApp(); });
+var now = Date.now(), wait = Math.max(0, 120 - (now - lastEnhanceMs));
+if (scheduled) return;
+scheduled = true;
+clearTimeout(enhanceTimer);
+enhanceTimer = setTimeout(function () {
+requestAnimationFrame(function () { scheduled = false; lastEnhanceMs = Date.now(); enhanceApp(); });
+}, wait);
 }
 function boot() {
 mountBodyLayers(); resizeCanvases(); initBgParticles(); startBgLoop(); enhanceApp();
