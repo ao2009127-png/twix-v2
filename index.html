@@ -1818,7 +1818,12 @@ const [showAdd, setShowAdd] = useState(false), [stText, setStText] = useState(''
 const [stReply, setStReply] = useState(''), [stScope, setStScope] = useState('squad'), [stHide, setStHide] = useState([]), [stFeat, setStFeat] = useState(false), [busy, setBusy] = useState(false);
 const { showConfirm, toast } = useTwixUI(); const seenKey = 'twix_st_seen_' + myKey;
 const loadStories = async () => { try { const d = await twixApi('/squad', { action: 'story_all', code: activeCode, hideSeen }); setStories(d.stories || []); } catch (e) {} };
-useEffect(() => { loadStories(); const iv = setInterval(() => { if (!document.hidden) loadStories(); }, 10000); return () => clearInterval(iv); }, [activeCode, hideSeen]);
+useEffect(() => {
+loadStories();
+const iv = setInterval(() => { if (!document.hidden) loadStories(); }, 10000);
+const ch = (sb && activeCode) ? sb.channel('twix-room-' + activeCode).on('broadcast', { event: 'story' }, () => loadStories()).subscribe() : null;
+return () => { clearInterval(iv); if (ch && sb) sb.removeChannel(ch); };
+}, [activeCode, hideSeen]);
 const grouped = Object.values(stories.reduce((acc, s) => { const k = s.author_key; if (!acc[k]) acc[k] = { key: k, name: s.author_name, avatar: s.author_avatar, list: [] }; acc[k].list.push(s); return acc; }, {}));
 const curList = viewGrp ? (grouped.find(g => g.key === viewGrp)?.list || []) : [], activeV = curList[sIdx] || null;
 const nextStory = () => { if (sIdx + 1 < curList.length) { setSIdx(sIdx + 1); setProg(0); } else { setViewGrp(null); setProg(0); } };
@@ -1828,8 +1833,9 @@ if (!arr.includes(st.id)) safeSetStorage(seenKey, [...arr.slice(-150), st.id]);
 if (!hideSeen && !st.is_mine) twixApi('/squad', { action: 'story_view', id: st.id, code: activeCode, hideSeen }).catch(() => {});
 };
 useEffect(() => {
-if (!activeV) return; markLocalSeen(activeV); setProg(0); if (activeV.video_path || activeV.audio_path) return;
-const iv = setInterval(() => { if (!paused) setProg(p => Math.min(100, p + 2)); }, 100);
+if (!activeV) return; markLocalSeen(activeV); setProg(0); if (activeV.video_path) return;
+const stepMs = activeV.audio_path ? Math.max(5000, Number(activeV.duration_sec || 8) * 1000) : 5000, tick = 100, inc = (tick / stepMs) * 100;
+const iv = setInterval(() => { if (!paused) setProg(p => Math.min(100, p + inc)); }, tick);
 return () => clearInterval(iv);
 }, [activeV?.id, paused]);
 useEffect(() => { if (activeV && prog >= 100) nextStory(); }, [prog, activeV?.id]);
