@@ -1679,17 +1679,20 @@ return <div key={ch.id} className="p-3.5 bg-neutral-900 border border-neutral-80
 }
 function LuckyWheelPage({ wheelSegments, currentCustomer, setCurrentCustomer, myGifts, lang }) {
 const [isSpinning, setIsSpinning] = useState(false), [spinDeg, setSpinDeg] = useState(0), [spinOutcome, setSpinOutcome] = useState(null);
-const { showAlert, toast } = useTwixUI();
+const { showAlert, toast } = useTwixUI(), timerRef = useRef(0);
+useEffect(() => () => clearTimeout(timerRef.current), []);
 const segs = (wheelSegments && wheelSegments.length) ? wheelSegments : DEFAULT_WHEEL_SEGMENTS;
 const sliceDeg = 360 / segs.length, fills = ['#18181b', '#d97706', '#1e293b', '#b45309', '#09090b', '#059669'];
 const handleSpin = async () => {
 if (!currentCustomer) return showAlert(L("سجل الدخول أولاً!", "Sign in first!", lang));
+if (currentCustomer.permissions?.can_spin_wheel === false) return showAlert(L("عجلة الحظ مقيدة لحسابك.", "Wheel restricted.", lang));
 if (isSpinning) return; const { hw, fp } = getDeviceFingerprint(); setIsSpinning(true); setSpinOutcome(null);
 try {
 const res = await twixApi('/wheel/spin', { hw, fp });
 const pickIdx = Number(res.pickIdx || 0), targetMod = (360 - ((pickIdx + 0.5) * sliceDeg)) % 360;
 setSpinDeg(p => { const curMod = ((p % 360) + 360) % 360, delta = (targetMod - curMod + 360) % 360; return p + 1800 + delta; });
-setTimeout(() => {
+clearTimeout(timerRef.current);
+timerRef.current = setTimeout(() => {
 setIsSpinning(false); setSpinOutcome(res.picked);
 setCurrentCustomer(p => p ? { ...p, last_wheel_spin: res.lastSpin } : p);
 if (res.picked?.type !== 'none') { playNotificationSound('cash'); toast(L("🎉 مبروك! جائزتك بانتظار المدير.", "🎉 Won! Pending Admin.", lang)); window.dispatchEvent(new Event('focus')); } else playNotificationSound('click');
@@ -1725,10 +1728,10 @@ const raw = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt)
 return await crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
 } catch (e) { return null; }
 }
-async function squadEncrypt(plain, code) {
+async function squadEncrypt(plain, code, pin = '') {
 if (!plain) return '';
 try {
-const key = await squadDeriveKey(code, '', 2); if (!key) return plain;
+const key = await squadDeriveKey(code, pin, 2); if (!key) return plain;
 const iv = crypto.getRandomValues(new Uint8Array(12)), buf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(String(plain)));
 const b = new Uint8Array(iv.length + buf.byteLength); b.set(iv, 0); b.set(new Uint8Array(buf), iv.length);
 let bin = ''; b.forEach(x => bin += String.fromCharCode(x)); return "ENC:" + btoa(bin);
@@ -1738,9 +1741,7 @@ async function squadDecrypt(cipher, code, legacyPin = '') {
 if (!cipher || !String(cipher).startsWith('ENC:')) return cipher || '';
 try {
 const bin = atob(String(cipher).slice(4)), arr = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-for (const v of [2, 1]) { for (const kPin of [legacyPin, '', 'OPEN'].filter((x, i, a) => a.indexOf(x) === i)) {
-try { const k = await squadDeriveKey(code, kPin, v); if (!k) continue; return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: arr.slice(0, 12) }, k, arr.slice(12))); } catch (e) {}
-} }
+for (const v of [2, 1]) { for (const kPin of [legacyPin, '', 'OPEN'].filter((x, i, a) => a.indexOf(x) === i)) { try { const k = await squadDeriveKey(code, kPin, v); if (!k) continue; return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: arr.slice(0, 12) }, k, arr.slice(12))); } catch (e) {} } }
 } catch (e) {}
 return '🔒 (Encrypted)';
 }
