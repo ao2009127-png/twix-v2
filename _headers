@@ -4,15 +4,5 @@
   Cache-Control: no-cache, no-store, must-revalidate
 /admin.html
   Cache-Control: no-cache, no-store, must-revalidate
-  X-Robots-Tag: noindex, nofollow
-/admin
+/
   Cache-Control: no-cache, no-store, must-revalidate
-  X-Robots-Tag: noindex, nofollow
-/manifest.json
-  Cache-Control: no-cache, must-revalidate
-/twix-fx.js
-  Cache-Control: no-cache, must-revalidate
-/twix-animations.css
-  Cache-Control: no-cache, must-revalidate
-/*.png
-  Cache-Control: public, max-age=604800
