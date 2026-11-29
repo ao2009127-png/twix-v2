@@ -98,9 +98,9 @@ html.twix-reduce-motion *, html.twix-reduce-motion *::before, html.twix-reduce-m
 @media print {
 @page { margin: 2mm; }
 body * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-header, footer, nav, .no-print { display: none !important; }
+header, footer, nav, main, .no-print { display: none !important; }
 .fixed { position: static !important; max-height: none !important; overflow: visible !important; background: #fff !important; }
-body:not(.printing-qr) #printable-receipt { position: static !important; width: 78mm !important; direction: rtl; color: #000 !important; background: #fff !important; padding: 3mm !important; font-family: 'Cairo', monospace !important; font-size: 11px !important; }
+#printable-receipt { display: block !important; position: static !important; width: 78mm !important; direction: rtl; color: #000 !important; background: #fff !important; padding: 3mm !important; font-family: 'Cairo', monospace !important; font-size: 11px !important; }
 }
 </style>
 <link rel="stylesheet" href="/twix-animations.css">
