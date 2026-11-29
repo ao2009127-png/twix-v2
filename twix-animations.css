@@ -151,4 +151,6 @@ html.twix-reduce-motion .twix-stagger, html.twix-reduce-motion .twix-page-enter,
 html.twix-app, html.twix-app body, html.twix-admin-app, html.twix-admin-app body { background: #ffffff !important; margin: 0 !important; padding: 0 !important; }
 body:not(.printing-qr) header, body:not(.printing-qr) footer, body:not(.printing-qr) main { display: none !important; }
 body:not(.printing-qr) #printable-receipt, body:not(.printing-qr) #printable-zreport { display: block !important; visibility: visible !important; position: static !important; width: 78mm !important; margin: 0 auto !important; color: #000 !important; background: #fff !important; }
+body.printing-qr header, body.printing-qr footer, body.printing-qr main { display: none !important; }
+body.printing-qr #printable-qr-sheet { display: grid !important; grid-template-columns: repeat(2, 1fr) !important; gap: 10px !important; width: 100% !important; background: #fff !important; color: #000 !important; }
 }
