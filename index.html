@@ -884,18 +884,19 @@ return !cd?.expired ? <span className="text-[10px] font-mono font-black text-ros
 function DirectChatBox({ phone, customerName = '', lang = 'ar', initialDraft = '', onClearDraft, onReplyAdminNotify, onClearBell = null }) {
 const [msgs, setMsgs] = useState([]); const [meta, setMeta] = useState({}); const [text, setText] = useState(initialDraft || '');
 const [media, setMedia] = useState(null); const [replyTo, setReplyTo] = useState(null); const [editTarget, setEditTarget] = useState(null);
-const [searchQ, setSearchQ] = useState(''); const [searchIdx, setSearchIdx] = useState(0); const [showMedia, setShowMedia] = useState(false); const [busy, setBusy] = useState(false); const [tTick, setTTick] = useState(Date.now());
+const [searchQ, setSearchQ] = useState(''); const [searchIdx, setSearchIdx] = useState(0); const [srvHits, setSrvHits] = useState(null); const [showMedia, setShowMedia] = useState(false); const [busy, setBusy] = useState(false); const [tTick, setTTick] = useState(Date.now());
 const { showConfirm, toast } = useTwixUI(); const boxRef = useRef(null); const lastIdRef = useRef(''); const typingRef = useRef(0); const msgRefs = useRef({});
 useEffect(() => { if (initialDraft) { setText(initialDraft); onClearDraft?.(); } }, [initialDraft]);
 useEffect(() => { const iv = setInterval(() => setTTick(Date.now()), 15000); return () => clearInterval(iv); }, []);
 const loadMsgs = async () => { if (!phone) return; try { const d = await twixApi('/direct', { action: 'get' }); setMeta(d.meta || {}); setMsgs(d.msgs || []); onClearBell?.(); } catch (e) {} };
 useEffect(() => {
 loadMsgs();
-const iv = setInterval(() => { if (!document.hidden) loadMsgs(); }, 4500);
-const ch = (sb && phone) ? sb.channel('dc-' + phone).on('postgres_changes', { event: '*', schema: 'public', table: 'direct_messages', filter: 'chat_phone=eq.' + phone }, () => loadMsgs()).subscribe() : null;
+const iv = setInterval(() => { if (!document.hidden) loadMsgs(); }, 6000);
+const ch = (sb && phone) ? sb.channel('twix-cust-' + phone).on('broadcast', { event: 'direct' }, () => loadMsgs()).subscribe() : null;
 return () => { clearInterval(iv); if (ch && sb) sb.removeChannel(ch); };
 }, [phone]);
 useEffect(() => { const tail = msgs[msgs.length - 1]; if (tail && tail.id !== lastIdRef.current) { const el = boxRef.current, nearBot = !el || (el.scrollHeight - el.scrollTop - el.clientHeight) < 120; if (!lastIdRef.current || nearBot) setTimeout(() => el && (el.scrollTop = el.scrollHeight), 40); lastIdRef.current = tail.id; } }, [msgs.length]);
+useEffect(() => { const q = searchQ.trim(); if (!q || q.length < 2) { setSrvHits(null); return; } const t = setTimeout(() => twixApi('/direct', { action: 'search', q }).then(d => setSrvHits(d.msgs || [])).catch(() => {}), 350); return () => clearTimeout(t); }, [searchQ]);
 const pingTyping = (rec = false) => { if (Date.now() - typingRef.current < 2500 && !rec) return; typingRef.current = Date.now(); twixApi('/direct', { action: 'typing', rec }).catch(() => {}); };
 const sendMsg = async ({ audioPath = null, durationSec = 0 } = {}) => {
 const clean = text.trim(); if ((!clean && !media && !audioPath) || busy || !phone) return;
@@ -906,11 +907,10 @@ const pl = { text: clean, imagePath: curM?.kind !== 'video' ? curM?.path : null,
 await twixApi('/direct', { action: 'send', ...pl }); onReplyAdminNotify?.(clean || 'ميديا'); setReplyTo(null); playNotificationSound('click'); await loadMsgs();
 } catch (e) { toast(e?.message || L('تعذر الإرسال.', 'Send failed.', lang), 'err'); } finally { setBusy(false); }
 };
-const hitIds = searchQ.trim() ? msgs.filter(m => (m.text || '').toLowerCase().includes(searchQ.toLowerCase())).map(m => m.id) : [];
+const shown = srvHits !== null ? [...srvHits].reverse() : msgs;
+const hitIds = searchQ.trim() ? shown.filter(m => (m.text || '').toLowerCase().includes(searchQ.toLowerCase())).map(m => m.id) : [];
 const jumpHit = (dir) => { if (!hitIds.length) return; const nxt = (searchIdx + dir + hitIds.length) % hitIds.length; setSearchIdx(nxt); msgRefs.current[hitIds[nxt]]?.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
-const shown = msgs;
-const otherTyping = (Date.now() - Number(meta.typing_admin_at || 0)) < 5000;
-const otherRec = (Date.now() - Number(meta.rec_admin_at || 0)) < 5000;
+const otherTyping = (Date.now() - Number(meta.typing_admin_at || 0)) < 5000, otherRec = (Date.now() - Number(meta.rec_admin_at || 0)) < 5000;
 return (
 <div className="bg-neutral-900 border border-neutral-800 rounded-3xl p-4 space-y-2.5 text-xs">
 <div className="flex flex-wrap justify-between items-center gap-2 border-b border-neutral-800 pb-2"><div><strong className="text-amber-400">{L('💬 شات مباشر مع المدير', '💬 Direct Chat with Manager', lang)}</strong>{(otherRec || otherTyping) && <span className="text-[10px] text-emerald-400 block animate-pulse">{otherRec ? ('🎙️ ' + L('يسجل صوتاً...', 'Recording audio...', lang)) : ('✍️ ' + L('يكتب الآن...', 'Typing...', lang))}</span>}</div><div className="flex items-center gap-1"><input value={searchQ} onChange={e => { setSearchQ(e.target.value); setSearchIdx(0); }} placeholder={L('بحث...', 'Search...', lang)} className="w-24 bg-neutral-950 border border-neutral-800 rounded-lg px-2 py-1 text-[10px] text-white" />{hitIds.length > 0 && <div className="flex items-center gap-0.5 text-[9px] font-mono bg-neutral-950 px-1.5 py-0.5 rounded-lg border border-amber-500/40"><span className="text-amber-300">{searchIdx + 1}/{hitIds.length}</span><button type="button" onClick={() => jumpHit(-1)}>▲</button><button type="button" onClick={() => jumpHit(1)}>▼</button></div>}<button type="button" onClick={() => setShowMedia(!showMedia)} className="px-2 py-1 bg-neutral-800 text-cyan-300 rounded-lg text-[10px] font-bold">🖼️ {msgs.filter(m => m.image_path || m.video_path).length}</button></div></div>
