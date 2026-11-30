@@ -2194,6 +2194,7 @@ if (d.settings?.config) setConfig(d.settings.config); if (d.settings?.pricing) s
 if (d.settings?.runtime) { if (typeof d.settings.runtime.globalFrozen === 'boolean') setGlobalFrozen(d.settings.runtime.globalFrozen); if (typeof d.settings.runtime.screensFrozen === 'boolean') setScreensFrozen(d.settings.runtime.screensFrozen); if (d.settings.runtime.openingFloats) setOpeningFloats(d.settings.runtime.openingFloats); }
 if (Array.isArray(d.settings?.bundles?.list)) setBundles(d.settings.bundles.list); if (Array.isArray(d.settings?.monthly_packs?.list)) setMonthlyPacks(d.settings.monthly_packs.list);
 if (Array.isArray(d.settings?.wheel?.segments)) setWheelSegments(d.settings.wheel.segments); if (Array.isArray(d.settings?.missions?.list)) setMissions(d.settings.missions.list);
+if (d.settings?.ai_pilot) { setAiPilotMode(!!d.settings.ai_pilot.active); setAiPilotPerms(p => ({ ...p, ...d.settings.ai_pilot })); }
 }).catch(() => {});
 };
 useEffect(() => { if (!adminShift) return; loadAdmin(); const iv = setInterval(() => { if (!document.hidden) loadAdmin(); }, 4000); return () => clearInterval(iv); }, [adminShift]);
