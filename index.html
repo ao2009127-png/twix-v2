@@ -2236,7 +2236,7 @@ const [lookupQ, setLookupQ] = useState(''), [searchQ, setSearchQ] = useState('')
 const [replyTo, setReplyTo] = useState(null), [editTarget, setEditTarget] = useState(null), [secMode, setSecMode] = useState(0), [voOpen, setVoOpen] = useState(null), [busy, setBusy] = useState(false), [tTick, setTTick] = useState(Date.now());
 const myPh = currentCustomer.phone, hideSeen = !!custSettings.hideSeen, typRef = useRef(0), boxRef = useRef(null), lastIdRef = useRef(''), loadedPeerRef = useRef(''), msgRefs = useRef({});
 useEffect(() => { const iv = setInterval(() => setTTick(Date.now()), 15000); return () => clearInterval(iv); }, []);
-useEffect(() => { if (preselect?.phone) { setSelPeer(preselect); if (preselect.initTxt) setText(preselect.initTxt); } }, [preselect?.phone, preselect?.initTxt]);
+useEffect(() => { if (preselect?.phone) { setSelPeer({ ...preselect }); if (preselect.initTxt) setText(preselect.initTxt); } }, [preselect?.phone, preselect?.initTxt, preselect?.ts]);
 useEffect(() => {
 const tail = msgs[msgs.length - 1];
 if (tail && tail.id !== lastIdRef.current) {
