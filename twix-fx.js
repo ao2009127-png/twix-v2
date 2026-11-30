@@ -6,6 +6,81 @@ if (document.documentElement.classList.contains('twix-reduce-motion')) return tr
 if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return true;
 return false;
 }
+function isChromiumDesktopOrAndroid() {
+var ua = navigator.userAgent || '';
+if (/iPhone|iPad|iPod|CriOS|FxiOS|Firefox/i.test(ua)) return false;
+if (!window.chrome && !/Chrome|Chromium|Edg|OPR|SamsungBrowser/i.test(ua)) return false;
+return !!(window.CSS && CSS.supports && CSS.supports('backdrop-filter', 'blur(2px)'));
+}
+function buildLiquidLensFilter() {
+if (!isChromiumDesktopOrAndroid() || document.getElementById('twix-svg-defs')) return;
+var size = 128;
+var c = document.createElement('canvas');
+c.width = size;
+c.height = size;
+var ctx = c.getContext('2d');
+if (!ctx) return;
+var img = ctx.createImageData(size, size);
+var data = img.data;
+var rad = 0.2;
+var rim = 0.095;
+for (var y = 0; y < size; y++) {
+var ny = y / (size - 1);
+for (var x = 0; x < size; x++) {
+var nx = x / (size - 1);
+var ax = Math.abs(nx - 0.5) - (0.5 - rad);
+var ay = Math.abs(ny - 0.5) - (0.5 - rad);
+var d = 0;
+var vx = 0;
+var vy = 0;
+if (ax > 0 && ay > 0) {
+var len = Math.hypot(ax, ay) || 0.0001;
+d = Math.max(0, rad - len);
+vx = (nx >= 0.5 ? ax : -ax) / len;
+vy = (ny >= 0.5 ? ay : -ay) / len;
+} else {
+var dx = 0.5 - Math.abs(nx - 0.5);
+var dy = 0.5 - Math.abs(ny - 0.5);
+d = Math.min(dx, dy);
+if (dx < dy) vx = nx >= 0.5 ? 1 : -1;
+else vy = ny >= 0.5 ? 1 : -1;
+}
+var idx = (y * size + x) * 4;
+if (d >= rim) {
+data[idx] = 128;
+data[idx + 1] = 128;
+data[idx + 2] = 128;
+data[idx + 3] = 255;
+} else {
+var mag = Math.pow(1 - d / rim, 2.2);
+data[idx] = Math.max(0, Math.min(255, Math.round(128 - vx * mag * 127)));
+data[idx + 1] = Math.max(0, Math.min(255, Math.round(128 - vy * mag * 127)));
+data[idx + 2] = 128;
+data[idx + 3] = 255;
+}
+}
+}
+ctx.putImageData(img, 0, 0);
+var pngUrl = c.toDataURL('image/png');
+var probe = new Image();
+probe.onload = function () {
+var done = function () {
+if (document.getElementById('twix-svg-defs')) return;
+var ns = 'http://www.w3.org/2000/svg';
+var svg = document.createElementNS(ns, 'svg');
+svg.id = 'twix-svg-defs';
+svg.setAttribute('width', '0');
+svg.setAttribute('height', '0');
+svg.style.cssText = 'position:absolute;width:0;height:0;pointer-events:none;';
+svg.innerHTML = '<defs><filter id="twix-lens" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB"><feImage href="' + pngUrl + '" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="map"/><feDisplacementMap in="SourceGraphic" in2="map" scale="22" xChannelSelector="R" yChannelSelector="G" result="dR"/><feColorMatrix in="dR" type="matrix" values="1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0" result="rCh"/><feDisplacementMap in="SourceGraphic" in2="map" scale="17" xChannelSelector="R" yChannelSelector="G" result="dG"/><feColorMatrix in="dG" type="matrix" values="0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 0" result="gCh"/><feDisplacementMap in="SourceGraphic" in2="map" scale="12" xChannelSelector="R" yChannelSelector="G" result="dB"/><feColorMatrix in="dB" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 1 0" result="bCh"/><feBlend in="rCh" in2="gCh" mode="screen" result="rg"/><feBlend in="rg" in2="bCh" mode="screen"/></filter></defs>';
+document.body.appendChild(svg);
+document.documentElement.classList.add('twix-lens-ready');
+};
+if (probe.decode) probe.decode().then(done).catch(done);
+else done();
+};
+probe.src = pngUrl;
+}
 function isCardSafe(el) {
 if (!el || el.nodeType !== 1) return false;
 var tag = el.tagName;
@@ -20,21 +95,8 @@ var r = el.getBoundingClientRect();
 if (r.width < 85 || r.height < 52 || r.height > window.innerHeight * 0.86) return false;
 return cl.contains('bg-neutral-900') || cl.contains('bg-neutral-950') || cl.contains('border') || cl.contains('bg-gradient-to-r') || cl.contains('bg-gradient-to-b') || cl.contains('bg-gradient-to-br');
 }
-function setupFxLayers() {
+function setupOverlay() {
 if (!document.body) return null;
-var bd = document.getElementById('twix-fx-backdrop');
-if (!bd) {
-bd = document.createElement('div');
-bd.id = 'twix-fx-backdrop';
-bd.setAttribute('aria-hidden', 'true');
-var cv = document.createElement('canvas');
-cv.id = 'twix-fx-canvas';
-bd.appendChild(cv);
-var spot = document.createElement('div');
-spot.className = 'twix-fx-spot';
-bd.appendChild(spot);
-document.body.insertBefore(bd, document.body.firstChild);
-}
 var ov = document.getElementById('twix-fx-overlay');
 if (!ov) {
 ov = document.createElement('div');
@@ -42,104 +104,11 @@ ov.id = 'twix-fx-overlay';
 ov.setAttribute('aria-hidden', 'true');
 document.body.appendChild(ov);
 }
-return { bd: bd, ov: ov, cv: bd.querySelector('#twix-fx-canvas'), spot: bd.querySelector('.twix-fx-spot') };
-}
-function startLiquidCanvas(cv) {
-if (!cv || !cv.getContext) return;
-var ctx = cv.getContext('2d', { alpha: true });
-if (!ctx) return;
-var w = 0;
-var h = 0;
-var ptrX = 0.5;
-var ptrY = 0.35;
-var gyroX = 0;
-var gyroY = 0;
-var t = 0;
-var blobs = [
-{ x: 0.18, y: 0.22, vx: 0.14, vy: 0.11, r: 0.36, c1: 'rgba(251, 191, 36, 0.36)', c2: 'rgba(217, 119, 6, 0)' },
-{ x: 0.82, y: 0.2, vx: -0.12, vy: 0.15, r: 0.34, c1: 'rgba(34, 211, 238, 0.3)', c2: 'rgba(6, 182, 212, 0)' },
-{ x: 0.72, y: 0.8, vx: 0.11, vy: -0.13, r: 0.38, c1: 'rgba(168, 85, 247, 0.3)', c2: 'rgba(147, 51, 234, 0)' },
-{ x: 0.22, y: 0.82, vx: -0.13, vy: -0.1, r: 0.32, c1: 'rgba(16, 185, 129, 0.26)', c2: 'rgba(5, 150, 105, 0)' }
-];
-var motes = [];
-var mCnt = window.innerWidth < 768 ? 10 : 20;
-for (var i = 0; i < mCnt; i++) {
-motes.push({
-x: Math.random(),
-y: Math.random(),
-z: 0.35 + Math.random() * 0.65,
-sp: 0.04 + Math.random() * 0.06,
-ph: Math.random() * 6.28,
-gold: i % 2 === 0
-});
-}
-function resize() {
-var scale = window.innerWidth < 768 ? 0.42 : 0.5;
-w = Math.max(240, Math.floor(window.innerWidth * scale));
-h = Math.max(240, Math.floor(window.innerHeight * scale));
-cv.width = w;
-cv.height = h;
-}
-resize();
-window.addEventListener('resize', resize, { passive: true });
-window.__twixFxPtr = function (nx, ny) {
-ptrX = nx;
-ptrY = ny;
-};
-if (window.DeviceOrientationEvent && typeof window.DeviceOrientationEvent.requestPermission !== 'function') {
-window.addEventListener('deviceorientation', function (e) {
-if (typeof e.gamma === 'number' && typeof e.beta === 'number') {
-gyroX = Math.max(-1, Math.min(1, e.gamma / 35));
-gyroY = Math.max(-1, Math.min(1, (e.beta - 35) / 35));
-}
-}, { passive: true });
-}
-var lastMs = 0;
-function tick(ms) {
-window.requestAnimationFrame(tick);
-if (document.hidden || isReduced()) return;
-if (ms - lastMs < 28) return;
-lastMs = ms;
-if (document.querySelector('[data-twix-call-active]')) return;
-t += 0.014;
-ctx.clearRect(0, 0, w, h);
-ctx.globalCompositeOperation = 'lighter';
-for (var i = 0; i < blobs.length; i++) {
-var b = blobs[i];
-var cx = (b.x + Math.sin(t * b.vx * 3 + i * 1.7) * 0.16 + (ptrX - 0.5) * 0.08 + gyroX * 0.09) * w;
-var cy = (b.y + Math.cos(t * b.vy * 3 + i * 2.1) * 0.16 + (ptrY - 0.5) * 0.08 + gyroY * 0.09) * h;
-var rad = Math.max(w, h) * b.r;
-var g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
-g.addColorStop(0, b.c1);
-g.addColorStop(1, b.c2);
-ctx.fillStyle = g;
-ctx.beginPath();
-ctx.arc(cx, cy, rad, 0, 6.283);
-ctx.fill();
-}
-for (var j = 0; j < motes.length; j++) {
-var m = motes[j];
-m.y -= m.sp * 0.008 * m.z;
-if (m.y < -0.05) {
-m.y = 1.05;
-m.x = Math.random();
-}
-var mx = (m.x + Math.sin(t * 1.4 + m.ph) * 0.025 + gyroX * 0.04 * m.z) * w;
-var my = (m.y + gyroY * 0.04 * m.z) * h;
-var mr = (1.6 + m.z * 2.4);
-ctx.fillStyle = m.gold ? 'rgba(253, 224, 71, 0.55)' : 'rgba(103, 232, 249, 0.45)';
-ctx.beginPath();
-ctx.arc(mx, my, mr, 0, 6.283);
-ctx.fill();
-}
-ctx.globalCompositeOperation = 'source-over';
-}
-window.requestAnimationFrame(tick);
+return ov;
 }
 function init() {
-var layers = setupFxLayers();
-if (!layers) return;
-startLiquidCanvas(layers.cv);
+buildLiquidLensFilter();
+var ov = setupOverlay();
 var activeCard = null;
 var activeBtn = null;
 var rafId = 0;
@@ -170,12 +139,6 @@ function applyPointerFrame() {
 rafId = 0;
 if (!lastEv || document.hidden || isReduced()) return;
 var e = lastEv;
-if (window.__twixFxPtr && window.innerWidth && window.innerHeight) {
-window.__twixFxPtr(e.clientX / window.innerWidth, e.clientY / window.innerHeight);
-}
-if (layers.spot && e.pointerType !== 'touch') {
-layers.spot.style.transform = 'translate3d(' + e.clientX + 'px, ' + e.clientY + 'px, 0)';
-}
 if (e.pointerType === 'touch') return;
 var btn = e.target && e.target.closest ? e.target.closest('button:not(:disabled), a[class*="rounded-"]') : null;
 if (btn !== activeBtn) activeBtn = btn;
@@ -197,20 +160,21 @@ resetCard(target);
 return;
 }
 var hasInputs = !!target.querySelector('input, textarea, select');
-var maxTilt = hasInputs ? 1.6 : 4.8;
+var maxTilt = hasInputs ? 1.4 : 4.2;
 var dx = pos.px - 0.5;
 var dy = 0.5 - pos.py;
 target.style.setProperty('--rx', (dy * maxTilt).toFixed(2) + 'deg');
 target.style.setProperty('--ry', (dx * maxTilt).toFixed(2) + 'deg');
-target.style.setProperty('--sx', (-dx * 16).toFixed(1) + 'px');
-target.style.setProperty('--sy', (dy * 12).toFixed(1) + 'px');
-target.style.setProperty('--lx', (dx * 6).toFixed(1) + 'px');
-target.style.setProperty('--ly', (-dy * 6).toFixed(1) + 'px');
-target.style.setProperty('--tz', hasInputs ? '3px' : '11px');
-target.style.setProperty('--sc', hasInputs ? '1.003' : '1.01');
+target.style.setProperty('--sx', (-dx * 14).toFixed(1) + 'px');
+target.style.setProperty('--sy', (dy * 10).toFixed(1) + 'px');
+target.style.setProperty('--lx', (dx * 5).toFixed(1) + 'px');
+target.style.setProperty('--ly', (-dy * 5).toFixed(1) + 'px');
+target.style.setProperty('--tz', hasInputs ? '3px' : '9px');
+target.style.setProperty('--sc', hasInputs ? '1.002' : '1.008');
 target.classList.add('twix-3d-tilt');
 }
 document.addEventListener('pointermove', function (e) {
+if (e.pointerType === 'touch') return;
 lastEv = e;
 if (!rafId) rafId = window.requestAnimationFrame(applyPointerFrame);
 }, { passive: true });
@@ -236,24 +200,18 @@ activeCard = null;
 }, { passive: true });
 document.addEventListener('pointerdown', function (e) {
 if (isReduced() || document.hidden) return;
-if (window.__twixFxPtr && window.innerWidth && window.innerHeight && typeof e.clientX === 'number') {
-window.__twixFxPtr(e.clientX / window.innerWidth, e.clientY / window.innerHeight);
-}
-if (layers.spot && e.pointerType === 'touch' && typeof e.clientX === 'number') {
-layers.spot.style.transform = 'translate3d(' + e.clientX + 'px, ' + e.clientY + 'px, 0)';
-}
 var btn = e.target && e.target.closest ? e.target.closest('button:not(:disabled), a') : null;
 if (btn && typeof e.clientX === 'number') {
 updateSpecular(btn, e.clientX, e.clientY);
-if (layers.ov) {
+if (ov) {
 var rp = document.createElement('span');
 rp.className = 'twix-fx-ripple';
 rp.style.left = e.clientX + 'px';
 rp.style.top = e.clientY + 'px';
-layers.ov.appendChild(rp);
+ov.appendChild(rp);
 setTimeout(function () {
 if (rp.parentNode) rp.parentNode.removeChild(rp);
-}, 570);
+}, 480);
 }
 }
 var card = e.target && e.target.closest ? e.target.closest('.rounded-3xl, .rounded-2xl') : null;
@@ -292,7 +250,7 @@ if (moTimer) return;
 moTimer = setTimeout(function () {
 moTimer = 0;
 scanCards();
-}, 180);
+}, 220);
 });
 var rootEl = document.getElementById('root') || document.body;
 mo.observe(rootEl, { childList: true, subtree: true });
