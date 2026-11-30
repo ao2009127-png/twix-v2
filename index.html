@@ -1126,7 +1126,7 @@ if (didImgAct && !rep && !d?.generatedImage) return;
 const finalTxt = rep ? (actNote && !rep.includes(actNote) ? (rep + '\n\n' + actNote) : rep) : (actNote || (d?.generatedImage ? '' : (d?.error ? ('⚠️ ' + d.error) : (!navigator.onLine ? offlineFallbackReply(q).text : ('⚠️ السيرفر لم يُرجع رداً مفهوماً: ' + rawTxt.slice(0, 160))))));
 const actP = typeof d?.actionPage === 'string' ? d.actionPage.replace(/^#/, '') : null, actTab = typeof d?.actionTab === 'string' ? d.actionTab : null;
 const drf = (d?.bookingDraft && typeof d.bookingDraft === 'object' && (d.bookingDraft.bookingType || d.bookingDraft.offerId || d.bookingDraft.bundleId || d.bookingDraft.packId || d.bookingDraft.deviceType)) ? { ...d.bookingDraft, date: /^\d{4}-\d{2}-\d{2}$/.test(d.bookingDraft.date || '') ? d.bookingDraft.date : getCairoDateStr(), time: /^\d{2}:\d{2}$/.test(d.bookingDraft.time || '') ? d.bookingDraft.time : '19:00' } : null;
-pushMsg({ sender: 'ai', text: finalTxt, actionPage: actP || null, actionTab, draftSnapshot: drf, generatedImage: d?.generatedImage || null });
+pushMsg({ sender: 'ai', text: finalTxt, actionPage: actP || null, actionTab: actTab, draftSnapshot: drf, generatedImage: d?.generatedImage || null });
 if (drf) setAiBookingDraft(drf);
 }
 } catch (err) {
