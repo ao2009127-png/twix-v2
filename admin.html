@@ -1746,7 +1746,7 @@ return (
 </div>
 );
 }
-function AdminAIModTab({ aiMemory, adminLogs, memories, reviews, suggestions, userReports = [], customerActivityLogs = [], aiChatLogs = [], adminSecret, todayStr, onViewMedia, onRefresh }) {
+function AdminAIModTab({ aiMemory, adminLogs, memories, reviews, suggestions, userReports = [], customerActivityLogs = [], aiChatLogs = [], aiPilotMode = false, setAiPilotMode = null, aiPilotPerms = {}, setAiPilotPerms = null, adminSecret, todayStr, onViewMedia, onRefresh }) {
 const { showAlert, showConfirm, showPrompt, toast } = useTwixUI(), [learnBusy, setLearnBusy] = useState(false);
 const crud = (table, op, pl = {}) => twixApi('/admin', { action: 'crud', table, op, ...pl }, { adminSecret }).then(r => { onRefresh?.(); return r; });
 return (
