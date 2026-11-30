@@ -2221,8 +2221,6 @@ const settleMatchAndReward = async (m, sA, sB) => { const r = await twixApi('/ad
 const openShiftClock = async (sh) => { await twixApi('/admin', { action: 'shift_open', shift: sh }, { adminSecret }); loadAdmin(); toast('✓ تم فتح الشفت'); };
 const closeShiftClock = async (sh, extra = {}) => { const r = await twixApi('/admin', { action: 'shift_close', shift: sh, audit: extra }, { adminSecret }); loadAdmin(); if (r?.report) setZReport({ ...r.report, logoutAfter: !!extra.logoutAfter }); else if (extra.logoutAfter) { setAdminShift(null); setAdmTok(''); setAdminSecret(''); } };
 const toggleAllScreensFreeze = async () => { const r = await twixApi('/admin', { action: 'toggle_screens_freeze' }, { adminSecret }); loadAdmin(); playNotificationSound(r?.screensFrozen ? 'alert' : 'cash'); toast(r?.screensFrozen ? '❄️ تم تجميد وقت الشاشات!' : '▶️ استئناف الشاشات!'); };
-const sPerms = shiftSession?.permissions || (adminShifts.find(s => s.id === adminShift)?.permissions) || {};
-const canDo = (k) => isMaster || sPerms[k] !== false;
 const closeAllAdminModals = () => { setShowWalkIn(false); setShowCashTopup(false); setShowCreateCust(false); setDossierCust(null); setShowNewOffer(false); setShowEditBooking(null); setShowQRScanner(false); setShowQRPrint(false); setShowExpense(false); setShowDebt(false); setShowReport(false); setViewDoc(null); setReceipt(null); setZReport(null); window.dispatchEvent(new Event('twix:ui_cancel')); };
 const buildSmartAdminContext = async (qTxt, chatPh = '', roleOverride = adminShift) => {
 const effM = (roleOverride || adminShift) === 'master';
