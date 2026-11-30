@@ -2297,8 +2297,6 @@ const floatAmt = Number(openingFloats?.[activeShiftKey] || 0), actualDrawerCash 
 const gq = globalSearch.trim(), quickCusts = gq ? allCustomers.filter(c => (c.name || '').includes(gq) || (c.phone || '').includes(gq)).slice(0, 4) : [], quickBks = gq ? allBookings.filter(b => (b.ref || '').includes(gq) || (b.customer_name || '').includes(gq) || (b.phone || '').includes(gq)).slice(0, 4) : [];
 const pVip = vipCardOrders.filter(o => o.status === 'pending').length, pBk = allBookings.filter(b => b.status === 'awaiting_admin_approval' || b.status === 'pending_cancel_approval').length, pTable = inLoungeRequests.filter(r => r.status !== 'done' && r.status !== 'rejected').length, pCmp = complaints.filter(c => c.status === 'open' || c.status === 'in_progress').length;
 const pFin = walletRequests.filter(w => w.status === 'pending').length + allGifts.filter(g => g.status === 'pending_admin').length, pChats = directChats.reduce((s, c) => s + Number(c.unread_for_admin || 0), 0), pCust = allCustomers.filter(c => c.status === 'pending_approval').length, totalPendingAll = pBk + pTable + pVip + pFin + pChats + pCust + pCmp;
-const sPerms = shiftSession?.permissions || (adminShifts.find(s => s.id === adminShift)?.permissions) || {};
-const canDo = (k) => isMaster || sPerms[k] !== false;
 const allShiftTabs = [
 ['overview', '📊 ' + (isMaster ? 'النظرة والدرج' : 'شفتي اليوم'), totalPendingAll, true],
 ['owner', '👑 المالك والشفتات', Object.keys(shiftLogs.activeShifts || {}).length, isMaster],
