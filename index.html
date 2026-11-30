@@ -1096,9 +1096,10 @@ else pushMsg({ sender: 'ai', text: '⚠️ ' + L('تعذر تعديل الصور
 } catch (er) { pushMsg({ sender: 'ai', text: '⚠️ ' + (er?.message || L('تعذر تعديل الصورة.', 'Failed.', lang)) }); } finally { setImgBusy(false); }
 };
 const sendToAI = async ({ text = '', audioBase64 = null, durationSec = 0 } = {}) => {
-const q = (text || aiQuery).trim(), imgSend = aiImgRef.current; if ((!q && !imgSend && !audioBase64) || isLoading) return;
+const q = (text || aiQuery).trim(), imgSend = aiImgRef.current; if ((!q && !imgSend && !audioBase64) || isLoading || abortRef.current) return;
 aiImgRef.current = null; setAiImg(null); setAiQuery('');
-const mId = 'm-' + Date.now(), hist = (curThread.msgs || []).slice(-4).map(m => ({ sender: m.sender, text: String(m.audioTranscript || cleanAIText(m.text)).slice(0, 280) })).filter(m => m.text);
+const fbAr = "تحت أمرك يا صاحبي! قولي عايز تحجز، تكلم صاحبك، أو تصمم صورة 🎨", fbEn = "At your service!";
+const mId = 'm-' + Date.now(), hist = (curThread.msgs || []).filter(m => m.text !== fbAr && m.text !== fbEn).slice(-10).map(m => ({ sender: m.sender, text: String(m.audioTranscript || cleanAIText(m.text)).slice(0, 600) })).filter(m => m.text);
 pushMsg({ id: mId, sender: 'user', text: q || (audioBase64 ? '' : '📸'), image: imgSend, audioBase64, durationSec }); setIsLoading(true);
 const ac = new AbortController(); abortRef.current = ac;
 const activeDevs = devices.filter(d => d.status !== 'maintenance');
@@ -1106,22 +1107,33 @@ const publicContext = { loungeName: config.loungeName, city: config.cityLocation
 const lvlObj = currentCustomer ? calculateInfiniteLevel(currentCustomer.xp || 50, currentCustomer.hours_played ?? currentCustomer.hoursPlayed ?? 0, lang) : null;
 const customerContext = currentCustomer ? { name: currentCustomer.name, phone: currentCustomer.phone, wallet: currentCustomer.wallet_balance ?? 0, xp: currentCustomer.xp || 50, lvl: lvlObj?.level || 1, rank: lvlObj?.title || '', hrs: currentCustomer.hours_played ?? 0, favGame: currentCustomer.fav_game || '', favDrink: currentCustomer.fav_drink || '', wheelReady, refCode: currentCustomer.my_referral_code || '', ps5H: currentCustomer.prepaid_ps5_hours ?? 0, ps4H: currentCustomer.prepaid_ps4_hours ?? 0, debt: Number(currentCustomer.unpaid_debt ?? 0), vipStatus: myVipCard?.status || 'active', squads: (mySquadsList || []).map(s => ({ code: s.code, name: s.squad_name })), recentBookings: myBookings.slice(0, 4).map(b => ({ ref: b.ref, date: b.date, time: b.time, status: b.status, cost: b.total_cost ?? b.totalCost })), gifts: myGifts.slice(0, 3).map(g => ({ title: g.title, status: g.status })), settings: custSettings } : { wheelReady, settings: custSettings };
 try {
-const isTwixQ = !q || !!imgSend || /حجز|احجز|شاش|سعر|عرض|باقة|حفلة|ماتش|توقع|تحدي|بطول|عجلة|طاولة|كافتيريا|مشروب|حساب|رصيد|شلة|خاص|صديق|كارت|تذكرة|مكالم|فيديو|رياكت|twix|book|price|offer|bundle|party|match|screen|squad|call/i.test(q);
+const isTwixQ = !q || !!imgSend || /حجز|احجز|شاش|سعر|عرض|باقة|حفلة|ماتش|توقع|تحدي|بطول|عجلة|طاولة|كافتيريا|مشروب|حساب|رصيد|شلة|خاص|صديق|كارت|تذكرة|مكالم|فيديو|رياكت|ps5|ps4|فيفا|بيس|بكرة|الساعة|ميعاد|ملتي|فردي|twix|book|price|offer|bundle|party|match|screen|squad|call/i.test(q);
 const tok = getCustTok(), hdrs = { 'Content-Type': 'application/json', 'X-Twix-Fp': getDeviceFingerprint().fp, ...(tok ? { Authorization: 'Bearer ' + tok } : {}) };
 const res = await fetch(AI_WORKER_URL, { method: 'POST', headers: hdrs, signal: ac.signal, body: JSON.stringify({ message: q, history: hist, threadId: curThread.id, imageBase64: imgSend, audioBase64, publicContext: isTwixQ ? publicContext : { loungeName: config.loungeName, lang }, customerContext: isTwixQ ? customerContext : (currentCustomer ? { name: currentCustomer.name } : {}), allowPersonalChat: true, strictAdminIsolation: true, lang }) });
-const d = await res.json().catch(() => ({}));
+const rawTxt = await res.text();
+let d = {};
+try { d = JSON.parse(rawTxt); } catch (e) { if (rawTxt && res.ok) d = { reply: rawTxt }; }
 if (typeof d?.tokensRemaining === 'number') setAiTokens(d.tokensRemaining);
-if (!res.ok) pushMsg({ sender: 'ai', text: d?.error || offlineFallbackReply(q).text, ...(d?.error ? {} : { actionPage: offlineFallbackReply(q).actionPage }) });
-else {
+if (!res.ok) {
+if (!navigator.onLine) { const fb = offlineFallbackReply(q); pushMsg({ sender: 'ai', text: fb.text, actionPage: fb.actionPage || null, draftSnapshot: fb.draftSnapshot || null }); }
+else pushMsg({ sender: 'ai', text: d?.error || d?.message || ('⚠️ خطأ من السيرفر (' + res.status + '): ' + rawTxt.slice(0, 140)) });
+} else {
 if (audioBase64 && d?.transcribedText) setThreads(p => p.map(t => t.id === curThread.id ? { ...t, msgs: t.msgs.map(m => m.id === mId ? { ...m, audioTranscript: d.transcribedText } : m) } : t));
+const didImgAct = d?.custAction?.type === 'GENERATE_IMAGE' || d?.custAction?.type === 'EDIT_IMAGE';
 const actNote = d?.custAction ? await execCustAct(d.custAction) : '';
-const rep = cleanAIText(d?.reply ?? d?.text ?? d?.message) || actNote || offlineFallbackReply(q).text;
+const rep = cleanAIText(d?.reply ?? d?.text ?? d?.message ?? d?.response ?? d?.answer ?? d?.output ?? d?.choices?.[0]?.message?.content);
+if (didImgAct && !rep && !d?.generatedImage) return;
+const finalTxt = rep ? (actNote && !rep.includes(actNote) ? (rep + '\n\n' + actNote) : rep) : (actNote || (d?.generatedImage ? '' : (d?.error ? ('⚠️ ' + d.error) : (!navigator.onLine ? offlineFallbackReply(q).text : ('⚠️ السيرفر لم يُرجع رداً مفهوماً: ' + rawTxt.slice(0, 160))))));
 const actP = typeof d?.actionPage === 'string' ? d.actionPage.replace(/^#/, '') : null, actTab = typeof d?.actionTab === 'string' ? d.actionTab : null;
 const drf = (d?.bookingDraft && typeof d.bookingDraft === 'object' && (d.bookingDraft.bookingType || d.bookingDraft.offerId || d.bookingDraft.bundleId || d.bookingDraft.packId || d.bookingDraft.deviceType)) ? { ...d.bookingDraft, date: /^\d{4}-\d{2}-\d{2}$/.test(d.bookingDraft.date || '') ? d.bookingDraft.date : getCairoDateStr(), time: /^\d{2}:\d{2}$/.test(d.bookingDraft.time || '') ? d.bookingDraft.time : '19:00' } : null;
-pushMsg({ sender: 'ai', text: actNote && !rep.includes(actNote) ? (rep + '\n\n' + actNote) : rep, actionPage: actP || null, actionTab, draftSnapshot: drf, generatedImage: d?.generatedImage || null });
+pushMsg({ sender: 'ai', text: finalTxt, actionPage: actP || null, actionTab, draftSnapshot: drf, generatedImage: d?.generatedImage || null });
 if (drf) setAiBookingDraft(drf);
 }
-} catch (err) { if (err?.name === 'AbortError') pushMsg({ sender: 'ai', text: L('⏹️ تم إيقاف الرد.', '⏹️ Stopped.', lang) }); else pushMsg({ sender: 'ai', ...offlineFallbackReply(q) }); } finally { abortRef.current = null; setIsLoading(false); }
+} catch (err) {
+if (err?.name === 'AbortError') pushMsg({ sender: 'ai', text: L('⏹️ تم إيقاف الرد.', '⏹️ Stopped.', lang) });
+else if (!navigator.onLine) pushMsg({ sender: 'ai', ...offlineFallbackReply(q) });
+else pushMsg({ sender: 'ai', text: '⚠️ ' + L('فشل الاتصال بالـ AI: ', 'AI fetch error: ', lang) + (err?.message || 'Network Error') });
+} finally { abortRef.current = null; setIsLoading(false); }
 };
 sendRef.current = sendToAI;
 const chips = [
