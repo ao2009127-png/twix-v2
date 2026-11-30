@@ -1524,7 +1524,8 @@ return (
 );
 }
 function BundlesPage({ navigate, config, bundles, monthlyPacks, pricing, devices, snacksMenu = [], liveSessions = [], setPendingBooking, currentCustomer, custSettings = {}, lang }) {
-const { showAlert, toast } = useTwixUI(); const [tab, setTab] = useState('monthly'); const [selectedDevType, setSelectedDevType] = useState('PS5');
+const { showAlert, toast } = useTwixUI(); const [tab, setTab] = useState(() => sessionStorage.getItem('twix_pending_tab_bundles') || 'monthly'); const [selectedDevType, setSelectedDevType] = useState('PS5');
+useEffect(() => { try { sessionStorage.removeItem('twix_pending_tab_bundles'); } catch (e) {} const h = e => { if (e.detail?.page === 'bundles' && e.detail?.tab) setTab(e.detail.tab); }; window.addEventListener('twix:nav_tab', h); return () => window.removeEventListener('twix:nav_tab', h); }, []);
 const [guestName, setGuestName] = useState(currentCustomer?.name || ''), [guestPhone, setGuestPhone] = useState(currentCustomer?.phone || '');
 const [date, setDate] = useState(() => getCairoDateStr()), [time, setTime] = useState('18:00'), [bSnacks, setBSnacks] = useState({}), [bSugars, setBSugars] = useState({});
 const [promoCode, setPromoCode] = useState(''), [appliedPromo, setAppliedPromo] = useState(null), [daySchedule, setDaySchedule] = useState([]), [busy, setBusy] = useState(false);
