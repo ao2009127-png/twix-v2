@@ -2539,6 +2539,23 @@ const loadComplaints = () => { if (!currentCustomer?.phone) return; twixApi('/co
 useEffect(() => { setVipCardObj(myVipCard); }, [myVipCard]); useEffect(() => { setComplaints(myComplaints); }, [myComplaints]);
 useEffect(() => { if (tab === 'vip_card') loadVipState(); if (tab === 'complaints') loadComplaints(); }, [tab, currentCustomer?.phone]);
 useEffect(() => { if (initialTab) setTab(initialTab); }, [initialTab]);
+useEffect(() => {
+const runModal = (m) => {
+if (!m || !currentCustomer) return;
+if (m === 'close') { setShowTopup(false); setShowGiftModal(false); setShowEdit(false); setShowBuyVip(false); setShowRefQR(false); setShowOtp(false); setReschedBk(null); setRateBk(null); return; }
+if (m === 'topup') setShowTopup(true);
+else if (m === 'gift') setShowGiftModal(true);
+else if (m === 'ref_qr') setShowRefQR(true);
+else if (m === 'otp') { twixApi('/auth/otp-send', {}).then(r => { setOtpSentMsg(r?.msg || L('تم إرسال طلب التوثيق! تواصل مع الإدارة أو أدخل الكود.', 'OTP requested!', lang)); setShowOtp(true); }).catch(er => showAlert(er?.message || 'Error')); }
+else if (m === 'edit') { const cWa = currentCustomer.whatsapp_phone || currentCustomer.whatsappPhone || currentCustomer.phone; setEdName(currentCustomer.name); setEdWa(cWa); setEdCurPass(''); setEdPass(''); setEdBirth(currentCustomer.birth_date || currentCustomer.birthDate || ''); setEdAva(null); setEdIdDoc(null); setShowEdit(true); }
+else if (m === 'vip_buy') { const cWal = Number(currentCustomer.wallet_balance ?? currentCustomer.walletBalance ?? 0), vp = Number(config.vipCardPrice ?? 120); setVipPrintName(currentCustomer.name); setVipSender(currentCustomer.phone); setVipPay(cWal >= vp && vp > 0 ? 'wallet_full' : 'cash_lounge'); setVipHybridWal(Math.min(cWal, Math.max(1, Math.floor(vp / 2)))); setShowBuyVip(true); }
+};
+const pend = sessionStorage.getItem('twix_pending_acc_modal');
+if (pend) { try { sessionStorage.removeItem('twix_pending_acc_modal'); } catch (e) {} setTimeout(() => runModal(pend), 40); }
+const h = e => runModal(e.detail);
+window.addEventListener('twix:acc_modal', h);
+return () => window.removeEventListener('twix:acc_modal', h);
+}, [currentCustomer?.phone]);
 useEffect(() => { if (chatInitDraft) { setChatDraft(chatInitDraft); setTab('chat'); onClearChatDraft && onClearChatDraft(); } }, [chatInitDraft]);
 if (!currentCustomer) return <AccountAuthView config={config} setCurrentCustomer={setCurrentCustomer} navigate={navigate} lang={lang} />;
 const isRated = (b) => !!localStorage.getItem('twix_rated_bk_' + b.ref) || (reviews || []).some(r => (r.comment || '').includes('[' + b.ref + ']'));
