@@ -244,12 +244,18 @@ return { perm: typeof Notification !== 'undefined' ? Notification.permission : '
 const cleanAIText = (raw) => {
 let s = raw;
 for (let i = 0; i < 4; i++) {
-if (s && typeof s === 'object') { const o = Array.isArray(s) ? s[0] : s; s = o?.reply ?? o?.text ?? o?.message ?? ''; continue; }
-if (typeof s === 'string' && s.trim().startsWith('{')) { try { const j = JSON.parse(s.trim()); s = j.reply ?? j.text ?? j.message ?? s; if (typeof s === 'string') break; continue; } catch (e) { break; } }
+if (s && typeof s === 'object') { const o = Array.isArray(s) ? s[0] : s; s = o?.reply ?? o?.text ?? o?.message ?? o?.response ?? o?.answer ?? o?.content ?? o?.output ?? o?.choices?.[0]?.message?.content ?? ''; continue; }
+if (typeof s === 'string') {
+let t = s.trim();
+const fm = t.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+if (fm) t = fm[1].trim();
+if (t.startsWith('{') || t.startsWith('[')) { try { const j = JSON.parse(t); const nxt = Array.isArray(j) ? j[0] : j; const ext = nxt?.reply ?? nxt?.text ?? nxt?.message ?? nxt?.response ?? nxt?.answer ?? nxt?.content ?? nxt?.output; if (ext !== undefined && ext !== null && ext !== s) { s = ext; continue; } } catch (e) {} }
+s = t;
+}
 break;
 }
 if (typeof s !== 'string') return '';
-const out = s.replace(/\\n/g, '\n').replace(/```[\s\S]*?```/g, '').replace(/\*\*|##/g, '').trim();
+const out = s.replace(/\\n/g, '\n').replace(/```[a-z]*\n?/gi, '').replace(/```/g, '').replace(/\*\*|##/g, '').trim();
 return out === '[object Object]' ? '' : out;
 };
 const scrubAIThreads = (arr, defArr) => {
