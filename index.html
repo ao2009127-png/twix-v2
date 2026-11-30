@@ -1113,6 +1113,16 @@ if (t === 'SHARE_RANK_WHATSAPP') { const lv = calculateInfiniteLevel(currentCust
 if (t === 'GENERATE_WRAPPED') { const lv = calculateInfiniteLevel(currentCustomer.xp || 50, currentCustomer.hours_played ?? 0, lang); renderWrappedCardCanvas({ cust: currentCustomer, lvl: lv, config, bookingsCount: myBookings.length }); return L('✨ تم تنزيل Wrapped!', '✨ Saved!', lang); }
 } catch (er) { return '⚠️ ' + (er?.message || 'Error'); } return '';
 };
+const scanVisibleUI = () => {
+const btns = [], inps = [];
+document.querySelectorAll('header button, main button, main select, main input, main textarea, .fixed button, .fixed input, .fixed select').forEach(el => {
+if (el.closest('[data-twix-ai="1"]') || el.disabled || el.offsetParent === null) return;
+const tag = el.tagName.toLowerCase();
+if (tag === 'button') { const tx = (el.innerText || el.title || '').replace(/\s+/g, ' ').trim(); if (tx && btns.length < 28 && !btns.includes(tx)) btns.push(tx.slice(0, 40)); }
+else if (el.type !== 'password' && el.type !== 'file' && inps.length < 12) { const ph = (el.placeholder || el.name || el.type || '').trim(); if (ph) inps.push(ph.slice(0, 35)); }
+});
+return { buttons: btns, inputs: inps };
+};
 const sendToAI = async ({ text = '', audioBase64 = null, durationSec = 0 } = {}) => {
 const q = (text || aiQuery).trim(), imgSend = aiImgRef.current; if ((!q && !imgSend && !audioBase64) || isLoading || abortRef.current) return;
 aiImgRef.current = null; setAiImg(null); setAiQuery('');
@@ -1127,7 +1137,7 @@ const customerContext = currentCustomer ? { name: currentCustomer.name, phone: c
 try {
 const isTwixQ = !q || !!imgSend || /حجز|احجز|شاش|سعر|عرض|باقة|حفلة|ماتش|توقع|تحدي|بطول|عجلة|طاولة|كافتيريا|مشروب|حساب|رصيد|شلة|خاص|صديق|كارت|تذكرة|مكالم|فيديو|رياكت|ps5|ps4|فيفا|بيس|بكرة|الساعة|ميعاد|ملتي|فردي|twix|book|price|offer|bundle|party|match|screen|squad|call/i.test(q);
 const tok = getCustTok(), hdrs = { 'Content-Type': 'application/json', 'X-Twix-Fp': getDeviceFingerprint().fp, ...(tok ? { Authorization: 'Bearer ' + tok } : {}) };
-const res = await fetch(AI_WORKER_URL, { method: 'POST', headers: hdrs, signal: ac.signal, body: JSON.stringify({ message: q, history: hist, threadId: curThread.id, imageBase64: imgSend, audioBase64, publicContext: isTwixQ ? publicContext : { loungeName: config.loungeName, lang }, customerContext: isTwixQ ? customerContext : (currentCustomer ? { name: currentCustomer.name } : {}), allowPersonalChat: true, strictAdminIsolation: true, lang }) });
+const res = await fetch(AI_WORKER_URL, { method: 'POST', headers: hdrs, signal: ac.signal, body: JSON.stringify({ message: q, history: hist, threadId: curThread.id, imageBase64: imgSend, audioBase64, publicContext: isTwixQ ? { ...publicContext, visibleUI: scanVisibleUI() } : { loungeName: config.loungeName, lang, visibleUI: scanVisibleUI() }, customerContext: isTwixQ ? customerContext : (currentCustomer ? { name: currentCustomer.name } : {}), allowPersonalChat: true, strictAdminIsolation: true, lang }) });
 const rawTxt = await res.text();
 let d = {};
 try { d = JSON.parse(rawTxt); } catch (e) { if (rawTxt && res.ok) d = { reply: rawTxt }; }
