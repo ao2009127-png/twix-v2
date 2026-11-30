@@ -2310,7 +2310,8 @@ return (
 );
 }
 function ReviewsPage({ reviews, currentCustomer, onRefresh = null, lang }) {
-const { showAlert, toast } = useTwixUI(); const [tab, setTab] = useState('reviews');
+const { showAlert, toast } = useTwixUI(); const [tab, setTab] = useState(() => sessionStorage.getItem('twix_pending_tab_reviews') || 'reviews');
+useEffect(() => { try { sessionStorage.removeItem('twix_pending_tab_reviews'); } catch (e) {} const h = e => { if (e.detail?.page === 'reviews' && e.detail?.tab) setTab(e.detail.tab); }; window.addEventListener('twix:nav_tab', h); return () => window.removeEventListener('twix:nav_tab', h); }, []);
 const [author, setAuthor] = useState(currentCustomer?.name || ''); const [stars, setStars] = useState(5);
 const [comment, setComment] = useState(''); const [wish, setWish] = useState(''); const [busy, setBusy] = useState(false);
 const addRev = async (e) => {
