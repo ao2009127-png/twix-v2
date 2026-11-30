@@ -1723,7 +1723,8 @@ return (
 }
 
 function AdminChatsAndCRMTab({ tabMode, directChats, allCustomers, allBookings, config, gq, todayStr, isMaster, adminSecret, onRefresh, setDossierCust, setShowCreateCust, setShowCashTopup, approveCustomer, onAskAIForChat, onViewMedia }) {
-const { showPrompt, toast, showAlert } = useTwixUI(); const [selPhone, setSelPhone] = useState(directChats[0]?.phone || ''), [crmFilter, setCrmFilter] = useState('all');
+const { showPrompt, toast, showAlert } = useTwixUI(); const [selPhone, setSelPhone] = useState(() => sessionStorage.getItem('twix_adm_sel_chat') || directChats[0]?.phone || ''), [crmFilter, setCrmFilter] = useState('all');
+useEffect(() => { const p = sessionStorage.getItem('twix_adm_sel_chat'); if (p) { setSelPhone(p); try { sessionStorage.removeItem('twix_adm_sel_chat'); } catch (e) {} } const h = e => { if (e.detail) setSelPhone(e.detail); }; window.addEventListener('twix:adm_open_chat', h); return () => window.removeEventListener('twix:adm_open_chat', h); }, []);
 if (tabMode === 'chats') return (
 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
 <div className="bg-neutral-900 border border-neutral-800 p-3 rounded-3xl space-y-2 max-h-[70vh] overflow-y-auto no-scrollbar">
