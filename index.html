@@ -1008,7 +1008,11 @@ const { hw } = getDeviceFingerprint(), lastSpin = Math.max(Number(currentCustome
 const busyIds = new Set([...(liveSessions || []).map(s => s.deviceId || s.device_id), ...devices.filter(d => d.status !== 'available').map(d => d.id)]), freeDevs = devices.filter(d => !busyIds.has(d.id));
 const openAIPage = (targetPage, snap = null, actionTab = null) => {
 setPanelMode(null);
-if (actionTab) window.dispatchEvent(new CustomEvent('twix:nav_tab', { detail: { page: targetPage, tab: actionTab } }));
+if (actionTab) {
+if (targetPage === 'account') { setAccountInitTab?.(''); setTimeout(() => setAccountInitTab?.(actionTab), 0); }
+else if (targetPage === 'squad_hub' && actionTab === 'peer') { safeSetStorage('twix_pending_peer', {}, sessionStorage); window.dispatchEvent(new Event('twix:squad')); }
+else { safeSetStorage('twix_pending_tab_' + targetPage, actionTab, sessionStorage); window.dispatchEvent(new CustomEvent('twix:nav_tab', { detail: { page: targetPage, tab: actionTab } })); }
+}
 if (targetPage === 'booking' && snap) {
 if (snap.bookingType === 'offer' || snap.offerId || snap.offerTitle) { const mOff = (offers || []).find(o => o.active !== false && (o.id === snap.offerId || (snap.offerTitle && (o.title || '').includes(snap.offerTitle)))) || (offers || []).find(o => o.active !== false); if (mOff && setSelectedOffer) { setSelectedOffer(mOff); navigate('booking'); return; } }
 setSelectedOffer && setSelectedOffer(null);
