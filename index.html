@@ -2153,9 +2153,9 @@ useEffect(() => {
 if (!currentCustomer?.phone) return;
 const applyNav = () => {
 const p = safeJSONParse('twix_pending_squad', null, sessionStorage);
-if (p?.code) { invTokRef.current = p.inviteToken || ''; if (p.autoJoin) setAutoJoinCall(true); setActiveCode(normCode(p.code)); setHubTab('chat'); try { sessionStorage.removeItem('twix_pending_squad'); } catch (e) {} }
+if (p?.code) { invTokRef.current = p.inviteToken || ''; if (p.autoJoin) setAutoJoinCall(p.autoJoin); setActiveCode(normCode(p.code)); setHubTab('chat'); try { sessionStorage.removeItem('twix_pending_squad'); } catch (e) {} }
 const pp = safeJSONParse('twix_pending_peer', null, sessionStorage);
-if (pp) { if (pp.phone) setPeerPre(pp); setHubTab('peer'); if (pp.autoJoin) setAutoJoinCall(true); exitRoom(); try { sessionStorage.removeItem('twix_pending_peer'); } catch (e) {} }
+if (pp) { if (pp.phone) setPeerPre(pp); setHubTab('peer'); if (pp.autoJoin) setAutoJoinCall(pp.autoJoin); exitRoom(); try { sessionStorage.removeItem('twix_pending_peer'); } catch (e) {} }
 };
 applyNav(); window.addEventListener('twix:squad', applyNav); return () => window.removeEventListener('twix:squad', applyNav);
 }, [currentCustomer?.phone]);
