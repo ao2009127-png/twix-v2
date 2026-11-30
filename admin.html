@@ -1942,7 +1942,7 @@ return (
 }
 function AdminAIChatModal({ adminSecret, adminShift, buildCtx, execCtx, chatTargetPhone, onClose }) {
 const { showAlert, showDoubleConfirm, toast } = useTwixUI();
-const defT = [{ id: 'a1', title: 'جلسة الإدارة', msgs: [{ sender: 'ai', text: 'أهلاً بك! أمرني بأي استفسار أو مهمة وهنفذها فوراً حسب صلاحياتك.' }] }];
+const defT = [{ id: 'a1', title: 'جلسة الإدارة', msgs: [{ sender: 'ai', text: 'أهلاً بك! أمرني بأي استفسار عام أو مهمة إدارية وهنفذها فوراً حسب صلاحياتك.' }] }];
 const thKey = 'twix_admin_ai_threads_' + (adminShift || 'shift');
 const [threads, setThreads] = useState(() => scrubAIThreads(safeJSONParse(thKey, defT), defT));
 const [tid, setTid] = useState(() => threads[0]?.id || 'a1'), [showH, setShowH] = useState(false);
@@ -1952,29 +1952,51 @@ useEffect(() => { const cl = threads.slice(0, 20).map(t => ({ ...t, msgs: (t.msg
 const curT = threads.find(t => t.id === tid) || threads[0] || defT[0];
 const push = (m) => setThreads(p => p.map(t => t.id === curT.id ? { ...t, title: t.msgs.length <= 1 && m.sender === 'user' ? (m.text || 'أمر').slice(0, 24) : t.title, msgs: [...t.msgs, m] } : t));
 useEffect(() => { if (chatTargetPhone) setQ("اقرأ آخر محادثة العميل " + chatTargetPhone + " واقترحلي رد."); }, [chatTargetPhone]);
-const stopAI = () => { try { abortRef.current?.abort(); } catch (e) {} setLoading(false); };
+const stopAI = () => { try { abortRef.current?.abort(); } catch (e) {} abortRef.current = null; setLoading(false); };
+const scanAdminVisibleUI = () => {
+const btns = [], inps = [];
+document.querySelectorAll('button, input, textarea, select').forEach(el => {
+if (el.closest('[data-twix-ai="1"]') || el.disabled || el.offsetParent === null) return;
+const tag = el.tagName.toLowerCase();
+if (tag === 'button') { const tx = (el.innerText || el.title || '').replace(/\s+/g, ' ').trim(); if (tx && btns.length < 36 && !btns.includes(tx)) btns.push(tx.slice(0, 40)); }
+else if (el.type !== 'password' && el.type !== 'file' && inps.length < 15) { const ph = (el.placeholder || el.name || el.type || '').trim(); if (ph) inps.push(ph.slice(0, 35)); }
+});
+return { buttons: btns, inputs: inps };
+};
+const uiHooks = {
+closeAI: onClose,
+minAI: onClose,
+newChat: () => { const id = "a-" + Date.now(); setThreads(p => [{ id, title: 'جلسة جديدة', msgs: [{ sender: 'ai', text: 'تحت أمرك!' }] }, ...p]); setTid(id); setShowH(false); },
+delChat: async () => { if (!(await showDoubleConfirm('حذف جلسة الـ AI هذه؟'))) return false; if (threads.length <= 1) { const id = "a-" + Date.now(); setThreads([{ id, title: 'جلسة جديدة', msgs: [{ sender: 'ai', text: 'تم مسح الجلسة!' }] }]); setTid(id); } else { const nxt = threads.filter(x => x.id !== curT.id); setThreads(nxt); setTid(nxt[0].id); } return true; },
+toggleHist: (op) => setShowH(typeof op === 'boolean' ? op : (h => !h))
+};
 const send = async ({ text = '', audioBase64 = null, durationSec = 0 } = {}) => {
-const txt = (text || q).trim(), im = imgRef.current; if ((!txt && !im && !audioBase64) || loading) return;
+const txt = (text || q).trim(), im = imgRef.current; if ((!txt && !im && !audioBase64) || loading || abortRef.current) return;
 imgRef.current = null; setImg(null); setQ('');
-const mId = 'm-' + Date.now(), hist = (curT.msgs || []).slice(-8).map(m => ({ sender: m.sender, text: m.audioTranscript || cleanAIText(m.text) })).filter(m => m.text);
+const mId = 'm-' + Date.now(), hist = (curT.msgs || []).slice(-10).map(m => ({ sender: m.sender, text: String(m.audioTranscript || cleanAIText(m.text)).slice(0, 600) })).filter(m => m.text);
 push({ id: mId, sender: 'user', text: txt || (audioBase64 ? '' : '📸'), image: im, audioBase64, durationSec }); setLoading(true);
 const ac = new AbortController(); abortRef.current = ac;
 try {
 const ctx = await buildCtx(txt, chatTargetPhone, adminShift);
-const r = await fetch(AI_WORKER_URL + "/admin-chat", { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Twix-Admin': getAdmTok() || adminSecret }, signal: ac.signal, body: JSON.stringify({ adminSecret, message: txt, history: hist, imageBase64: im, audioBase64, threadId: curT.id, loungeContext: ctx }) });
-const d = await r.json().catch(() => ({}));
-if (!r.ok) push({ sender: 'ai', text: d?.reply || ("⚠️ خطأ (" + r.status + ")") });
+const r = await fetch(AI_WORKER_URL + "/admin-chat", { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Twix-Admin': getAdmTok() || adminSecret }, signal: ac.signal, body: JSON.stringify({ adminSecret, message: txt, history: hist, imageBase64: im, audioBase64, threadId: curT.id, loungeContext: { ...ctx, visibleUI: scanAdminVisibleUI() } }) });
+const rawTxt = await r.text();
+let d = {};
+try { d = JSON.parse(rawTxt); } catch (e) { if (rawTxt && r.ok) d = { reply: rawTxt }; }
+if (!r.ok) push({ sender: 'ai', text: d?.error || d?.reply || ("⚠️ خطأ من السيرفر (" + r.status + "): " + rawTxt.slice(0, 120)) });
 else {
 if (audioBase64 && d?.transcribedText) setThreads(p => p.map(t => t.id === curT.id ? { ...t, msgs: t.msgs.map(m => m.id === mId ? { ...m, audioTranscript: d.transcribedText } : m) } : t));
-let ex = ''; if (Array.isArray(d?.actions) && d.actions.length) { const rl = await execCtx.executeAIActions(d.actions); if (rl.length) ex = '\n\n📌 التنفيذ:\n' + rl.join('\n'); }
-push({ sender: 'ai', text: (cleanAIText(d?.reply ?? d?.text ?? d?.message) || 'تم.') + ex });
+let rl = []; if (Array.isArray(d?.actions) && d.actions.length) rl = await execCtx.executeAIActions(d.actions, uiHooks);
+const actBlocked = rl.some(x => /^(❌|🔒|⚠️|✕ تم التراجع)/.test(x));
+const repTxt = cleanAIText(d?.reply ?? d?.text ?? d?.message ?? d?.response) || '';
+const finalMsg = actBlocked ? ('⚠️ نتيجة التنفيذ:\n' + rl.join('\n')) : ((repTxt || 'تم.') + (rl.length ? '\n\n📌 التنفيذ:\n' + rl.join('\n') : ''));
+push({ sender: 'ai', text: finalMsg });
 }
-} catch (e) { if (e?.name === 'AbortError') push({ sender: 'ai', text: '⏹️ تم إيقاف الرد.' }); else push({ sender: 'ai', text: '⚠️ تعذر الاتصال بالسيرفر.' }); } finally { abortRef.current = null; setLoading(false); }
+} catch (e) { if (e?.name === 'AbortError') push({ sender: 'ai', text: '⏹️ تم إيقاف الرد.' }); else push({ sender: 'ai', text: '⚠️ تعذر الاتصال بالسيرفر: ' + (e?.message || 'Network Error') }); } finally { abortRef.current = null; setLoading(false); }
 };
 sendRef.current = send;
 return (
-<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 text-xs"><div className="bg-neutral-900 border-2 border-amber-500/60 rounded-3xl p-5 max-w-md w-full space-y-2.5 shadow-2xl">
-<div className="flex justify-between items-center border-b border-neutral-800 pb-2"><div className="flex items-center gap-1.5"><span className="text-amber-400 font-black">🤖 AI الإدارة</span><span className="px-2 py-0.5 rounded-full text-[9px] font-black bg-purple-600 text-white">{adminShift === 'master' ? '👑 مالك' : '👤 شِفت'}</span></div><div className="flex gap-1"><button onClick={() => setShowH(!showH)} className="text-[10px] bg-neutral-800 text-cyan-300 px-2 py-0.5 rounded-lg">📜 ({threads.length})</button><button onClick={() => { const id = "a-" + Date.now(); setThreads(p => [{ id, title: 'جلسة جديدة', msgs: [{ sender: 'ai', text: 'تحت أمرك!' }] }, ...p]); setTid(id); setShowH(false); }} className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-lg">+</button><button onClick={onClose} className="text-neutral-400 font-bold px-1">✕</button></div></div>
+<div data-twix-ai="1" className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 text-xs"><div className="bg-neutral-900 border-2 border-amber-500/60 rounded-3xl p-5 max-w-md w-full space-y-2.5 shadow-2xl">
+<div className="flex justify-between items-center border-b border-neutral-800 pb-2"><div className="flex items-center gap-1.5"><span className="text-amber-400 font-black">🤖 AI الإدارة</span><span className="px-2 py-0.5 rounded-full text-[9px] font-black bg-purple-600 text-white">{adminShift === 'master' ? '👑 مالك' : '👤 شِفت'}</span></div><div className="flex gap-1"><button onClick={() => setShowH(!showH)} className="text-[10px] bg-neutral-800 text-cyan-300 px-2 py-0.5 rounded-lg">📜 ({threads.length})</button><button onClick={uiHooks.newChat} className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-lg">+</button><button onClick={onClose} className="text-neutral-400 font-bold px-1">✕</button></div></div>
 {showH && <div className="max-h-24 overflow-y-auto space-y-1 bg-neutral-950 p-2 rounded-xl">{threads.map(t => <div key={t.id} className="flex gap-1 items-center"><button onClick={() => { setTid(t.id); setShowH(false); }} className={"flex-1 text-right p-1 rounded text-[10px] truncate " + (t.id === curT.id ? 'bg-amber-500 text-black font-black' : 'text-neutral-300')}>{t.title}</button>{threads.length > 1 && <button onClick={async () => { if (await showDoubleConfirm('حذف جلسة الـ AI هذه؟')) { const nxt = threads.filter(x => x.id !== t.id); setThreads(nxt); if (t.id === curT.id) setTid(nxt[0].id); } }} className="text-rose-400 px-1 text-[10px]">🗑️</button>}</div>)}</div>}
 <div className="flex gap-1 overflow-x-auto no-scrollbar pb-0.5">{[['📊 ملخص الشفت', 'اديني ملخص سريع للشاشات الشغالة والدرج والطلبات المعلقة'], ['📦 نواقص الكافتيريا', 'إيه نواقص الكافتيريا اللي مخزونها قليل دلوقتي؟'], ['🛎️ المعلق والانتظار', 'مين في الانتظار وإيه طلبات الطاولة المعلقة؟'], ['💳 الشكك المستحق', 'مين عليه شكك مستحق النهاردة؟']].map(([lbl, pr], idx) => <button key={idx} type="button" disabled={loading} onClick={() => send({ text: pr })} className="px-2 py-1 rounded-xl bg-neutral-950 border border-amber-500/30 text-amber-300 text-[10px] font-bold shrink-0">{lbl}</button>)}</div>
 <div className="h-52 overflow-y-auto space-y-2 p-2 bg-neutral-950 rounded-2xl border border-neutral-800 no-scrollbar">{(curT.msgs || []).map((c, i) => <div key={i} className={"p-2.5 rounded-xl text-[11px] whitespace-pre-line space-y-1 " + (c.sender === 'ai' ? 'bg-neutral-900 text-neutral-200 border border-neutral-800' : 'bg-amber-500 text-black font-bold mr-auto')}>{c.image && <img src={c.image} className="max-h-24 rounded-lg" />}{c.audioBase64 && <AudioPlayerBubble src={c.audioBase64} durationSec={c.durationSec} dark={c.sender === 'ai'} />}<div>{typeof c.text === 'string' ? c.text : cleanAIText(c.text)}</div></div>)}{loading && <div className="p-2 rounded-xl text-[11px] bg-neutral-900 text-amber-400 animate-pulse">⏳ جاري التحليل والتنفيذ...</div>}</div>
@@ -1984,88 +2006,141 @@ return (
 );
 }
 function makeAdminActionsExecutor({ aiRole, adminSecret, execCtx, onRefresh }) {
-const { todayStr, activeShiftKey, devices = [], snacksMenu = [], allCustomers = [], allBookings = [], completedSales = [], sessions = [], offers = [], coupons = [], tournaments = [], matches = [], debts = [], walletRequests = [], allGifts = [], inLoungeRequests = [], handlers, config = {} } = execCtx;
+const { todayStr, activeShiftKey, sPerms = {}, devices = [], snacksMenu = [], allCustomers = [], allBookings = [], completedSales = [], sessions = [], offers = [], coupons = [], tournaments = [], matches = [], debts = [], walletRequests = [], allGifts = [], inLoungeRequests = [], vipCardOrders = [], complaints = [], handlers, config = {} } = execCtx;
 const api = (action, body = {}) => twixApi('/admin', { action, ...body }, { adminSecret });
 const crud = (table, op, pl = {}) => api('crud', { table, op, ...pl });
+const can = (k) => aiRole === 'master' || sPerms[k] !== false;
 const findC = (p) => { const ph = cleanPhone(p.phone || p.customerPhone || ''); return (ph && allCustomers.find(c => c.phone === ph)) || (p.customerName && allCustomers.find(c => (c.name || '').includes(p.customerName.trim()))) || null; };
 const findB = (p) => allBookings.find(b => b.id === p.bookingId || b.ref === p.ref || (p.phone && b.phone === cleanPhone(p.phone)));
 const findS = (p) => sessions.find(s => s.id === p.sessionId || s.device_id === p.deviceId || (p.deviceName && (s.dev_name || '').includes(p.deviceName))) || sessions[0];
-const SHIFT_ALLOWED = new Set(['PRINT_RECEIPT', 'CONFIRM_BOOKING', 'CHECKIN_BOOKING', 'REJECT_BOOKING', 'CONTROL_TIMER', 'SWAP_BOOKING_SCREEN', 'MARK_NO_SHOW', 'START_WALKIN_SESSION', 'SNACK_WALKIN_SESSION', 'FINISH_WALKIN_SESSION', 'CAFETERIA_SALE', 'APPROVE_WALLET_REQUEST', 'CLAIM_GIFT', 'ADD_DEBT', 'PAY_DEBT', 'RESOLVE_TABLE_REQUEST', 'SEND_DIRECT_CHAT', 'ADD_EXPENSE', 'TV_ANNOUNCE']);
-return async (actions = []) => {
+const SHIFT_PERM_MAP = { PRINT_RECEIPT:'floor', TV_ANNOUNCE:'floor', NAVIGATE_TAB:'ai_chat', OPEN_MODAL:'ai_chat', OPEN_DOSSIER:'crm_view', OPEN_DIRECT_CHAT:'chats', CLOSE_ACTIVE_UI:'ai_chat', CLOSE_AI_PANEL:'ai_chat', MINIMIZE_AI:'ai_chat', NEW_AI_CHAT:'ai_chat', DELETE_AI_THREAD:'ai_chat', TOGGLE_AI_HISTORY:'ai_chat', UI_CLICK:'ai_chat', UI_SET_INPUT:'ai_chat', RELOAD_ADMIN:'ai_chat', LOGOUT_ADMIN:'ai_chat', OPEN_WHATSAPP:'chats', CONFIRM_BOOKING:'bookings', CHECKIN_BOOKING:'bookings', REJECT_BOOKING:'bookings', CONTROL_TIMER:'bookings', SWAP_BOOKING_SCREEN:'bookings', MARK_NO_SHOW:'bookings', WAITLIST_BLAST:'bookings', START_WALKIN_SESSION:'floor', PAUSE_WALKIN_SESSION:'floor', SWITCH_WALKIN_MODE:'floor', SNACK_WALKIN_SESSION:'floor', FINISH_WALKIN_SESSION:'floor', EXPORT_CSV:'floor', CAFETERIA_SALE:'cafeteria', APPROVE_WALLET_REQUEST:'wallet_review', REJECT_WALLET_REQUEST:'wallet_review', APPROVE_GIFT:'gifts_review', REJECT_GIFT:'gifts_review', CLAIM_GIFT:'gifts_review', ADD_DEBT:'debts', PAY_DEBT:'debts', ADD_EXPENSE:'expenses', RESOLVE_TABLE_REQUEST:'table', SEND_DIRECT_CHAT:'chats', VIP_CARD_OP:'vip_pos', RESOLVE_VIP_ORDER:'vip_pos', RESOLVE_COMPLAINT:'complaints', CLOSE_SHIFT:'shift_close' };
+return async (actions = [], uiHooks = {}) => {
 const res = [];
 for (const act of actions) {
-const t = act?.type, p = act?.payload || {};
-if (aiRole !== 'master' && !SHIFT_ALLOWED.has(t)) { res.push('🔒 الأمر (' + t + ') متاح للمالك فقط!'); continue; }
+const t = String(act?.type || '').toUpperCase(), p = act?.payload || {};
+const reqP = SHIFT_PERM_MAP[t];
+if (aiRole !== 'master' && (!reqP || !can(reqP))) { res.push('🔒 الأمر (' + t + ') غير متاح لصلاحيات الشِفت!'); continue; }
 try {
-if (t === 'PRINT_RECEIPT') {
+if (t === 'NAVIGATE_TAB' && p.tab) {
+const tp = { owner:'_master', arena:'_master', channel:'_master', ai_mod:'_master', settings:'_master', floor:'floor', bookings:'bookings', vip_cards:'vip_pos', complaints:'complaints', table:'table', chats:'chats', crm:'crm_view' };
+const need = tp[p.tab];
+if (aiRole !== 'master' && (need === '_master' || (need && !can(need)) || (p.tab === 'finance' && !can('wallet_review') && !can('gifts_review') && !can('shift_close')))) { res.push('🔒 تبويب (' + p.tab + ') للمالك أو صلاحية غير مفعلة!'); continue; }
+execCtx.setAdminTab?.(p.tab); uiHooks.closeAI?.(); res.push('✓ تم فتح تبويب: ' + p.tab);
+}
+else if (t === 'OPEN_MODAL' && p.modal) {
+if (p.modal === 'close') { execCtx.closeAllAdminModals?.(); res.push('✕ تم إغلاق النوافذ.'); continue; }
+const mp = { walkin:['floor',()=>execCtx.setShowWalkIn?.(true)], cash_topup:['crm_view',()=>execCtx.setShowCashTopup?.(true)], create_cust:['crm_view',()=>execCtx.setShowCreateCust?.(true)], new_offer:['_master',()=>execCtx.setShowNewOffer?.(true)], qr_scan:['qr_scan',()=>execCtx.setShowQRScanner?.(true)], qr_print:['qr_print',()=>execCtx.setShowQRPrint?.(true)], expense:['expenses',()=>execCtx.setShowExpense?.(true)], debt:['debts',()=>execCtx.setShowDebt?.(true)], report:['floor',()=>execCtx.setShowReport?.(true)] };
+const hit = mp[p.modal]; if (!hit) { res.push('❌ نافذة غير معروفة'); continue; }
+if (aiRole !== 'master' && (hit[0] === '_master' || !can(hit[0]))) { res.push('🔒 هذه النافذة غير متاحة لصلاحيات الشفت.'); continue; }
+uiHooks.closeAI?.(); hit[1](); res.push('✓ تم فتح النافذة.');
+}
+else if (t === 'OPEN_DOSSIER') { const c = findC(p); if (!c) res.push('❌ العميل غير موجود'); else { uiHooks.closeAI?.(); execCtx.setDossierCust?.(c); res.push('📁 تم فتح ملف ' + c.name); } }
+else if (t === 'OPEN_DIRECT_CHAT') { const c = findC(p), ph = c?.phone || cleanPhone(p.phone); if (!ph) res.push('❌ حدد رقم أو اسم العميل'); else { safeSetStorage('twix_adm_sel_chat', ph, sessionStorage); execCtx.setAdminTab?.('chats'); window.dispatchEvent(new CustomEvent('twix:adm_open_chat', { detail: ph })); uiHooks.closeAI?.(); res.push('💬 تم فتح شات ' + (c?.name || ph)); } }
+else if (t === 'OPEN_WHATSAPP') { const c = findC(p), ph = c?.whatsapp_phone || c?.phone || cleanPhone(p.phone) || config.whatsappNumber; window.open(getWhatsAppUrl(ph, 'general', { text: p.text || '' }, 'ar'), '_blank', 'noopener,noreferrer'); res.push('📲 تم فتح واتساب!'); }
+else if (t === 'CLOSE_ACTIVE_UI') { execCtx.closeAllAdminModals?.(); if (p.closePanel) uiHooks.closeAI?.(); res.push('✕ تم الإغلاق والإلغاء.'); }
+else if (t === 'CLOSE_AI_PANEL' || t === 'MINIMIZE_AI') { uiHooks.closeAI?.(); }
+else if (t === 'NEW_AI_CHAT') { uiHooks.newChat?.(); }
+else if (t === 'DELETE_AI_THREAD') { const ok = await uiHooks.delChat?.(); if (ok === false) res.push('✕ تم التراجع.'); }
+else if (t === 'TOGGLE_AI_HISTORY') { uiHooks.toggleHist?.(p.open); }
+else if (t === 'RELOAD_ADMIN') { execCtx.loadAdmin?.(); res.push('🔄 تم تحديث بيانات لوحة الإدارة!'); }
+else if (t === 'LOGOUT_ADMIN') { if (!(await execCtx.showDoubleConfirm?.('تأكيد تسجيل الخروج من لوحة الإدارة؟'))) { res.push('✕ تم التراجع.'); continue; } execCtx.setAdminShift?.(null); execCtx.setAdmTok?.(''); execCtx.setAdminSecret?.(''); }
+else if (t === 'UI_CLICK' && p.text) {
+const qTx = String(p.text).trim().toLowerCase();
+const btns = Array.from(document.querySelectorAll('button, a')).filter(el => !el.closest('[data-twix-ai="1"]') && !el.disabled && el.offsetParent !== null);
+const hit = btns.find(el => (el.innerText || el.title || '').toLowerCase().trim() === qTx) || btns.find(el => (el.innerText || el.title || '').toLowerCase().includes(qTx));
+if (!hit) { res.push('❌ لم أجد الزرار المطلوب في الشاشة الحالية.'); continue; }
+const lbl = (hit.innerText || hit.title || '').trim();
+if (/حذف|حظر|تصفير|تسليم الشفت|إنهاء|رفض|delete|ban|logout/i.test(lbl) && !(await execCtx.showDoubleConfirm?.('تأكيد الضغط على: ' + lbl + '؟'))) { res.push('✕ تم التراجع.'); continue; }
+hit.click(); res.push('✓ تم الضغط على: ' + lbl);
+}
+else if (t === 'UI_SET_INPUT' && p.value !== undefined) {
+const qPh = String(p.placeholder || p.field || '').trim().toLowerCase();
+const inps = Array.from(document.querySelectorAll('input, textarea, select')).filter(el => !el.closest('[data-twix-ai="1"]') && !el.disabled && !el.readOnly && el.type !== 'password' && el.type !== 'file' && el.offsetParent !== null);
+const hit = (qPh ? inps.find(el => (el.placeholder || el.name || '').toLowerCase().includes(qPh)) : null) || inps[0];
+if (!hit) { res.push('❌ لم أجد الخانة المطلوبة.'); continue; }
+if (hit.type === 'checkbox') { hit.click(); res.push('✓ تم التحديد.'); continue; }
+const proto = hit.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : (hit.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype);
+const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+if (setter) setter.call(hit, String(p.value)); else hit.value = String(p.value);
+hit.dispatchEvent(new Event(hit.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
+res.push('✓ تم تعبئة الخانة.');
+}
+else if (t === 'PRINT_RECEIPT') {
 const qRef = String(p.ref || p.id || '').toUpperCase();
 let targetSale = qRef ? completedSales.find(s => String(s.ref || '').toUpperCase() === qRef || String(s.id || '').toUpperCase() === qRef) : null;
 if (!targetSale && (p.customerName || p.phone)) { const ph = cleanPhone(p.phone); targetSale = completedSales.find(s => (ph && s.customer_phone === ph) || (p.customerName && String(s.customer_name || '').includes(p.customerName))); }
 if (!targetSale && p.devName) targetSale = completedSales.find(s => String(s.dev_name || '').includes(p.devName));
 if (!targetSale) targetSale = completedSales[0];
-if (targetSale) { execCtx.setReceipt(targetSale); playNotificationSound('cash'); res.push('🖨️ تم فتح وطباعة بون: ' + (targetSale.ref || targetSale.customer_name)); }
+if (targetSale) { execCtx.setReceipt(targetSale); playNotificationSound('cash'); res.push('🖨️ تم فتح بون: ' + (targetSale.ref || targetSale.customer_name)); }
 else res.push('❌ لم يتم العثور على البون المطلوب.');
 }
-else if (t === 'TV_ANNOUNCE') {
-await api('tv_feed', { text: String(p.text || ''), clear: !!p.clear });
-res.push(p.clear ? '📺 تم مسح شريط التلفزيون' : ('📺 ظهر على شاشة الصالة: ' + p.text));
+else if (t === 'SET_AI_PILOT') {
+const nxtP = { ...(execCtx.aiPilotPerms || {}), ...(typeof p.autoExpireOffers === 'boolean' ? { autoExpireOffers: p.autoExpireOffers } : {}), ...(typeof p.autoBirthdayGift === 'boolean' ? { autoBirthdayGift: p.autoBirthdayGift } : {}), ...(typeof p.autoWaitlistNotify === 'boolean' ? { autoWaitlistNotify: p.autoWaitlistNotify } : {}), ...(typeof p.autoLowStockAlert === 'boolean' ? { autoLowStockAlert: p.autoLowStockAlert } : {}) };
+const actVal = typeof p.active === 'boolean' ? p.active : true;
+await crud('site_settings', 'upsert', { data: { key: 'ai_pilot', data: { ...nxtP, active: actVal }, updated_at: new Date().toISOString() } });
+execCtx.setAiPilotMode?.(actVal); execCtx.setAiPilotPerms?.(nxtP);
+res.push(actVal ? '🟢 تم تحديث وتشغيل AI Pilot بنجاح!' : '⚪ تم إيقاف AI Pilot');
 }
-else if (t === 'UPDATE_CONFIG') {
-const nextConfig = { ...config, ...p };
-await crud('site_settings', 'upsert', { data: { key: 'config', data: nextConfig, updated_at: new Date().toISOString() } });
-res.push('⚙️ تم تحديث إعدادات الصالة بنجاح' + (p.logoUrl ? ' وتغيير اللوجو!' : '!'));
-}
-else if (t === 'POST_CHANNEL' && p.text) { await twixApi('/channel', { action: 'post', text: p.text, pinned: !!p.pinned, adminSecret }); res.push('📢 تم النشر في القناة الرسمية بنجاح!'); }
+else if (t === 'EXPORT_CSV') { const rows = [["Ref", "Device", "Customer", "Cost", "Source", "Date", "Time"], ...completedSales.map(s => [s.ref || s.id, s.dev_name, s.customer_name, s.total_cost, s.source, s.date, s.time])]; saveImageUrl(URL.createObjectURL(new Blob(["\uFEFF" + rows.map(r => r.map(v => '"' + String(v || '').replace(/"/g, '""') + '"').join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' })), "TWIX-Sales-" + todayStr + ".csv"); res.push('📥 تم تحميل تقرير المبيعات CSV!'); }
+else if (t === 'EXPORT_BACKUP') { const dump = { exportedAt: new Date().toISOString(), config, pricing, devices, snacksMenu, customers: allCustomers, bookings: allBookings, sales: completedSales, expenses: execCtx.expenses || [], debts }; saveImageUrl(URL.createObjectURL(new Blob([JSON.stringify(dump, null, 2)], { type: 'application/json' })), "TWIX-Backup-" + todayStr + ".json"); res.push('💾 تم تحميل النسخة الاحتياطية JSON!'); }
+else if (t === 'TV_ANNOUNCE') { await api('tv_feed', { text: String(p.text || ''), clear: !!p.clear }); res.push(p.clear ? '📺 تم مسح شريط التلفزيون' : ('📺 ظهر على الـ TV: ' + p.text)); }
+else if (t === 'UPDATE_CONFIG') { await crud('site_settings', 'upsert', { data: { key: 'config', data: { ...config, ...p }, updated_at: new Date().toISOString() } }); res.push('⚙️ تم تحديث إعدادات الصالة بنجاح!'); }
+else if (t === 'POST_CHANNEL' && p.text) { await twixApi('/channel', { action: 'post', text: p.text, pinned: !!p.pinned, adminSecret }, { adminSecret }); res.push('📢 تم النشر في القناة الرسمية!'); }
 else if (t === 'PUBLISH_OFFER' && p.title) { await crud('offers', 'insert', { data: { id: 'off-' + Date.now(), title: p.title, title_en: p.titleEn || p.title, detail: p.detail || '', price: Number(p.price || 100), old_price: Number(p.oldPrice || 0), device_type: p.deviceType || 'PS5', mode: p.mode || 'single', duration: Number(p.duration || 60), active: true, date: todayStr } }); res.push('🔥 تم نشر العرض: ' + p.title); }
 else if (t === 'CONFIRM_BOOKING' || t === 'CHECKIN_BOOKING') { const b = findB(p); res.push(b ? (await handlers.confirmBooking(b, { checkInNow: t === 'CHECKIN_BOOKING' })).msg : '❌ الحجز غير موجود'); }
-else if (t === 'REJECT_BOOKING') { const b = findB(p); if (b) { await handlers.rejectBooking(b, { refundCashToWallet: !!p.refundCashToWallet, reason: p.reason || '' }); res.push('✅ إلغاء ' + b.ref); } }
-else if (t === 'CONTROL_TIMER') { const b = findB(p); if (b) { await handlers.controlTimer(b, p.action, Number(p.deltaMins || 0), !!p.addFee); res.push('✅ عداد ' + b.ref); } }
-else if (t === 'SWAP_BOOKING_SCREEN') { const b = findB(p), nd = devices.find(d => d.id === p.newDevId || (p.deviceName && d.name.includes(p.deviceName))); if (b && nd) { await api('swap_screen', { id: b.id, newDevId: nd.id }); res.push('✅ نقل ' + b.ref + ' ← ' + nd.name); } }
-else if (t === 'MARK_NO_SHOW') { const b = findB(p); if (b) { await api('no_show', { id: b.id }); res.push('🚫 غياب ' + b.ref); } }
-else if (t === 'START_WALKIN_SESSION') { const dev = devices.find(d => d.status === 'available' && (d.id === p.deviceId || (p.deviceName && d.name.includes(p.deviceName)))) || devices.find(d => d.status === 'available'); if (dev) { await api('walkin_start', { deviceId: dev.id, customerName: p.customerName || 'زبون صالة', phone: p.phone || '', mode: p.mode === 'multi' ? 'multi' : 'single', targetMins: Number(p.targetMins || 0) }); res.push('✅ تشغيل ' + dev.name); } else res.push('❌ لا شاشات متاحة'); }
-else if (t === 'SNACK_WALKIN_SESSION') { const ses = findS(p), sn = snacksMenu.find(x => x.id === p.snackId || (p.snackName && x.name.includes(p.snackName))); if (ses && sn) { await execCtx.addSnackToSes(ses, sn.id); res.push('✅ إضافة ' + sn.name); } }
-else if (t === 'FINISH_WALKIN_SESSION') { const ses = findS(p); if (ses) { const { totalMins, playCost } = execCtx.calcSessionPlayCost(ses, Date.now()), full = playCost + Number(ses.snacks_cost || 0); await execCtx.finishSes(ses, full, totalMins, p.ctrl || 'سليمة', 0, { cash: full, wallet: 0, debt: 0 }); res.push('🧾 تقفيل ' + ses.dev_name); } }
-else if (t === 'CAFETERIA_SALE') { const sn = snacksMenu.find(x => x.id === p.snackId || (p.snackName && x.name.includes(p.snackName))); if (sn) { const r = await api('cafeteria_sale', { items: [{ id: sn.id, qty: Number(p.qty || 1) }], customerName: p.customerName || 'عميل كافتيريا' }); if (r?.sale) execCtx.setReceipt?.(r.sale); res.push('🍔 بون ' + sn.name); } }
-else if (t === 'RESTOCK_SNACK') { const sn = snacksMenu.find(x => x.id === p.snackId || (p.snackName && x.name.includes(p.snackName))); if (sn) { await crud('snacks', 'update', { query: 'id=eq.' + encodeURIComponent(sn.id), data: { stock: Number(sn.stock || 0) + Number(p.qty || 10), available: true } }); res.push('📦 توريد ' + sn.name); } }
+else if (t === 'REJECT_BOOKING') { const b = findB(p); if (!b) res.push('❌ الحجز غير موجود'); else { await handlers.rejectBooking(b, { refundCashToWallet: !!p.refundCashToWallet, reason: p.reason || '' }); res.push('✅ إلغاء ' + b.ref); } }
+else if (t === 'CONTROL_TIMER') { const b = findB(p); if (!b) res.push('❌ الحجز غير موجود'); else { await handlers.controlTimer(b, p.action, Number(p.deltaMins || 0), !!p.addFee); res.push('✅ عداد ' + b.ref); } }
+else if (t === 'SWAP_BOOKING_SCREEN') { const b = findB(p), nd = devices.find(d => d.id === p.newDevId || (p.deviceName && d.name.includes(p.deviceName))); if (!b || !nd) res.push('❌ الحجز أو الشاشة غير موجود'); else { await api('swap_screen', { id: b.id, newDevId: nd.id }); res.push('✅ نقل ' + b.ref + ' ← ' + nd.name); } }
+else if (t === 'MARK_NO_SHOW') { const b = findB(p); if (!b) res.push('❌ الحجز غير موجود'); else { await api('no_show', { id: b.id }); res.push('🚫 غياب ' + b.ref); } }
+else if (t === 'WAITLIST_BLAST') { const r = await api('waitlist_blast'); res.push('🔔 تم إشعار ' + (r?.count || 0) + ' في قائمة الانتظار!'); }
+else if (t === 'START_WALKIN_SESSION') { const dev = devices.find(d => d.status === 'available' && (d.id === p.deviceId || (p.deviceName && d.name.includes(p.deviceName)))) || devices.find(d => d.status === 'available'); if (dev) { await api('walkin_start', { deviceId: dev.id, customerName: p.customerName || 'زبون صالة', phone: cleanPhone(p.phone), mode: p.mode === 'multi' ? 'multi' : 'single', targetMins: Number(p.targetMins || 0) }); res.push('✅ تشغيل ' + dev.name); } else res.push('❌ لا شاشات متاحة'); }
+else if (t === 'PAUSE_WALKIN_SESSION') { const ses = findS(p); if (!ses) res.push('❌ لا توجد جلسة صالة شغالة'); else { await api('walkin_switch', { id: ses.id, op: 'pause' }); res.push('⏸️ تم إيقاف/استئناف ' + ses.dev_name); } }
+else if (t === 'SWITCH_WALKIN_MODE') { const ses = findS(p); if (!ses) res.push('❌ لا توجد جلسة'); else { const nd = p.newDevId || (p.deviceName ? devices.find(d => d.status === 'available' && d.name.includes(p.deviceName))?.id : null); await execCtx.switchWalkInSegment(ses, { newMode: p.newMode, newDevId: nd }); res.push('🔄 تم تبديل ' + ses.dev_name); } }
+else if (t === 'SNACK_WALKIN_SESSION') { const ses = findS(p), sn = snacksMenu.find(x => x.id === p.snackId || (p.snackName && x.name.includes(p.snackName))); if (!ses || !sn) res.push('❌ الجلسة أو الصنف غير موجود'); else { await execCtx.addSnackToSes(ses, sn.id); res.push('✅ إضافة ' + sn.name); } }
+else if (t === 'FINISH_WALKIN_SESSION') { const ses = findS(p); if (!ses) res.push('❌ الجلسة غير موجودة'); else { const { totalMins, playCost } = execCtx.calcSessionPlayCost(ses, Date.now()), full = playCost + Number(ses.snacks_cost || 0); await execCtx.finishSes(ses, full, totalMins, p.ctrl || 'سليمة', 0, { cash: full, wallet: 0, debt: 0 }); res.push('🧾 تقفيل ' + ses.dev_name); } }
+else if (t === 'CAFETERIA_SALE') { const list = Array.isArray(p.items) ? p.items.map(it => { const sn = snacksMenu.find(x => x.id === it.snackId || (it.snackName && x.name.includes(it.snackName))); return sn ? { id: sn.id, qty: Math.max(1, Number(it.qty || 1)), sugar: it.sugar || 'medium' } : null; }).filter(Boolean) : (() => { const sn = snacksMenu.find(x => x.id === p.snackId || (p.snackName && x.name.includes(p.snackName))); return sn ? [{ id: sn.id, qty: Math.max(1, Number(p.qty || 1)) }] : []; })(); if (!list.length) res.push('❌ الصنف غير موجود'); else { const r = await api('cafeteria_sale', { items: list, customerName: p.customerName || 'عميل كافتيريا', customerPhone: cleanPhone(p.customerPhone), paymentMethod: p.paymentMethod || 'cash' }); if (r?.sale) execCtx.setReceipt?.(r.sale); res.push('🍔 تم إصدار بون الكافتيريا'); } }
+else if (t === 'RESTOCK_SNACK') { const sn = snacksMenu.find(x => x.id === p.snackId || (p.snackName && x.name.includes(p.snackName))); if (!sn) res.push('❌ الصنف غير موجود'); else { await crud('snacks', 'update', { query: 'id=eq.' + encodeURIComponent(sn.id), data: { stock: Number(sn.stock || 0) + Number(p.qty || 10), available: true } }); res.push('📦 توريد ' + sn.name); } }
 else if (t === 'ADD_SNACK' && p.name) { await crud('snacks', 'insert', { data: { id: 'snk-' + Date.now(), name: p.name, price: Number(p.price || 20), cost_price: Number(p.costPrice || 10), stock: Number(p.stock || 20), icon: p.icon || '🍔', available: true, sort_order: snacksMenu.length + 1 } }); res.push('🍔 صنف جديد: ' + p.name); }
 else if (t === 'ADD_DEVICE' && p.name) { await crud('devices', 'insert', { data: { id: 'd-' + Date.now(), name: p.name, type: p.type || 'PS5', zone: p.zone || 'VIP Lounge', status: 'available', sort_order: devices.length + 1, controllers: [{ id: 'c1', label: '#1', status: 'ok' }, { id: 'c2', label: '#2', status: 'ok' }], games: p.games || ['EA FC 25'] } }); res.push('🖥️ شاشة جديدة: ' + p.name); }
-else if (t === 'TOGGLE_DEVICE_MAINTENANCE') { const d = devices.find(x => x.id === p.deviceId || (p.deviceName && x.name.includes(p.deviceName))); if (d) { const st = d.status === 'maintenance' ? 'available' : 'maintenance'; await crud('devices', 'update', { query: 'id=eq.' + encodeURIComponent(d.id), data: { status: st } }); res.push('🔧 ' + d.name + ' -> ' + st); } }
-else if (t === 'EDIT_DEVICE_GAMES') { const d = devices.find(x => x.id === p.deviceId || (p.deviceName && x.name.includes(p.deviceName))); if (d && Array.isArray(p.games)) { await crud('devices', 'update', { query: 'id=eq.' + encodeURIComponent(d.id), data: { games: p.games } }); res.push('🕹️ ألعاب ' + d.name); } }
-else if (t === 'SEND_DIRECT_CHAT') { const ph = findC(p)?.phone || cleanPhone(p.phone); if (ph) { await api('direct_chat_send', { phone: ph, text: p.message }); res.push('✅ رد الشات للعميل'); } }
-else if (t === 'CASH_TOPUP') { const tc = findC(p); if (tc) { await api('cash_topup', { phone: tc.phone, amount: Number(p.amount || 0) }); res.push('✅ شحن كاش ' + tc.name); } }
-else if (t === 'APPROVE_CUSTOMER') { const tc = findC(p); if (tc) { await api('cust_approve', { phone: tc.phone }); res.push('✅ تفعيل العميل ' + tc.name); } }
-else if (t === 'BAN_CUSTOMER') { const tc = findC(p); if (tc) { await api('dossier_edit', { phone: tc.phone, upd: { status: 'banned', ban_reason: p.reason || 'مخالفة' } }); res.push('🚫 حظر ' + tc.name); } }
-else if (t === 'UNBAN_CUSTOMER') { const tc = findC(p); if (tc) { await api('dossier_edit', { phone: tc.phone, upd: { status: 'active', ban_reason: '' } }); res.push('🔓 فك حظر ' + tc.name); } }
-else if (t === 'UPDATE_CUST_PERMS') { const tc = findC(p); if (tc) { await api('cust_permissions', { phone: tc.phone, permissions: p.permissions, aiTokens: p.aiTokens }); res.push('🛡️ صلاحيات ' + tc.name); } }
+else if (t === 'TOGGLE_DEVICE_MAINTENANCE') { const d = devices.find(x => x.id === p.deviceId || (p.deviceName && x.name.includes(p.deviceName))); if (!d) res.push('❌ الشاشة غير موجودة'); else { const st = d.status === 'maintenance' ? 'available' : 'maintenance'; await crud('devices', 'update', { query: 'id=eq.' + encodeURIComponent(d.id), data: { status: st } }); res.push('🔧 ' + d.name + ' -> ' + st); } }
+else if (t === 'EDIT_DEVICE_GAMES') { const d = devices.find(x => x.id === p.deviceId || (p.deviceName && x.name.includes(p.deviceName))); if (!d || !Array.isArray(p.games)) res.push('❌ حدد الشاشة والألعاب'); else { await crud('devices', 'update', { query: 'id=eq.' + encodeURIComponent(d.id), data: { games: p.games } }); res.push('🕹️ ألعاب ' + d.name); } }
+else if (t === 'SEND_DIRECT_CHAT') { const ph = findC(p)?.phone || cleanPhone(p.phone); if (!ph || !p.message) res.push('❌ حدد العميل والرسالة'); else { await api('direct_chat_send', { phone: ph, text: p.message }); res.push('✅ رد الشات للعميل'); } }
+else if (t === 'CASH_TOPUP') { const tc = findC(p); if (!tc || !p.amount) res.push('❌ حدد العميل والمبلغ'); else { await api('cash_topup', { phone: tc.phone, amount: Number(p.amount) }); res.push('✅ شحن كاش ' + tc.name); } }
+else if (t === 'APPROVE_CUSTOMER') { const tc = findC(p); if (!tc) res.push('❌ العميل غير موجود'); else { await api('cust_approve', { phone: tc.phone }); res.push('✅ تفعيل العميل ' + tc.name); } }
+else if (t === 'BAN_CUSTOMER') { const tc = findC(p); if (!tc) res.push('❌ العميل غير موجود'); else { await api('dossier_edit', { phone: tc.phone, upd: { status: 'banned', ban_reason: p.reason || 'مخالفة' } }); res.push('🚫 حظر ' + tc.name); } }
+else if (t === 'UNBAN_CUSTOMER') { const tc = findC(p); if (!tc) res.push('❌ العميل غير موجود'); else { await api('dossier_edit', { phone: tc.phone, upd: { status: 'active', ban_reason: '' } }); res.push('🔓 فك حظر ' + tc.name); } }
+else if (t === 'UPDATE_CUST_PERMS') { const tc = findC(p); if (!tc) res.push('❌ العميل غير موجود'); else { await api('cust_permissions', { phone: tc.phone, permissions: p.permissions, aiTokens: p.aiTokens }); res.push('🛡️ صلاحيات ' + tc.name); } }
+else if (t === 'OTP_CONFIRM') { const tc = findC(p); if (!tc) res.push('❌ العميل غير موجود'); else { await api('otp_admin_confirm', { phone: tc.phone }); res.push('📲 توثيق رقم ' + tc.name); } }
+else if (t === 'VERIFY_BIRTHDAY') { const tc = findC(p); if (!tc) res.push('❌ العميل غير موجود'); else { const ok = p.approve !== false; await api('dossier_edit', { phone: tc.phone, upd: ok ? { birth_verified: true, birth_doc_pending: false } : { birth_date: '', birth_doc_pending: false } }); res.push(ok ? ('🎂 تم توثيق ميلاد ' + tc.name) : ('✕ تم رفض توثيق ميلاد ' + tc.name)); } }
 else if (t === 'VIP_CARD_OP') { await api('vip_card_op', p); res.push('💳 كارت VIP: ' + (p.op || '')); }
-else if (t === 'RESOLVE_VIP_ORDER') { await api('vip_order_resolve', p); res.push('💳 اعتماد كارت VIP: ' + (p.op || '')); }
-else if (t === 'RESOLVE_COMPLAINT') { await api('complaint_resolve', p); res.push('📣 حل شكوى: ' + p.id); }
-else if (t === 'OTP_CONFIRM') { const tc = findC(p); if (tc) { await api('otp_admin_confirm', { phone: tc.phone }); res.push('📲 توثيق رقم ' + tc.name); } }
+else if (t === 'RESOLVE_VIP_ORDER') { const oid = p.id || vipCardOrders.find(o => o.status === 'pending' || o.status === 'preparing')?.id; if (!oid) res.push('❌ لا يوجد طلب كارت VIP معلق'); else { await api('vip_order_resolve', { ...p, id: oid }); res.push('💳 تم تحديث طلب الكارت: ' + (p.op || 'approve')); } }
+else if (t === 'RESOLVE_COMPLAINT') { const cid = p.id || complaints.find(c => c.status === 'open' || c.status === 'in_progress')?.id; if (!cid) res.push('❌ لا توجد شكوى مفتوحة'); else { await api('complaint_resolve', { ...p, id: cid, status: p.status || 'resolved' }); res.push('📣 تم حل/إغلاق الشكوى!'); } }
 else if (t === 'ADD_EXPENSE' && p.title) { await crud('expenses', 'insert', { data: { id: 'exp-' + Date.now(), title: p.title, amount: Number(p.amount || 0), shift_id: activeShiftKey, date: todayStr } }); res.push('✅ مصروف ' + p.amount + 'ج'); }
 else if (t === 'ADD_DEBT') { await crud('debts', 'insert', { data: { id: 'dbt-' + Date.now(), customer_name: p.customerName || 'عميل', phone: cleanPhone(p.phone), amount: Number(p.amount || 0), note: p.note || 'شكك AI', due_date: p.dueDate || todayStr, paid: false, shift_id: activeShiftKey, date: todayStr } }); res.push('✅ شكك ' + p.amount + 'ج'); }
-else if (t === 'PAY_DEBT') { const db = debts.find(x => !x.paid && (x.id === p.debtId || (p.phone && x.phone === cleanPhone(p.phone)))); if (db) { await api('debt_pay', { id: db.id }); res.push('✅ سداد شكك'); } }
+else if (t === 'PAY_DEBT') { const db = debts.find(x => !x.paid && (x.id === p.debtId || (p.phone && x.phone === cleanPhone(p.phone)))); if (!db) res.push('❌ لا يوجد شكك مفتوح'); else { await api('debt_pay', { id: db.id }); res.push('✅ سداد شكك'); } }
 else if (t === 'ADD_EXTERNAL_INCOME' && p.source) { await crud('external_incomes', 'insert', { data: { id: 'ext-' + Date.now(), amount: Number(p.amount || 0), source: p.source, method: p.method || 'cash', add_to_drawer: !!p.addToDrawer, shift_id: activeShiftKey, date: todayStr, time: getCairoTimeStr() } }); res.push('💼 إيراد خارجي ' + p.amount + 'ج'); }
-else if (t === 'RESOLVE_TABLE_REQUEST') { const rq = inLoungeRequests.find(x => x.status !== 'done' && x.status !== 'rejected'); if (rq) { await api('table_resolve', { id: rq.id, op: p.op || 'done' }); res.push('🛎️ طلب الطاولة'); } }
-else if (t === 'APPROVE_WALLET_REQUEST') { await api('wallet_review', { id: p.requestId || p.id, approve: true }); res.push('💳 اعتماد شحن المحفظة'); }
-else if (t === 'REJECT_WALLET_REQUEST') { await api('wallet_review', { id: p.requestId || p.id, approve: false }); res.push('✕ رفض شحن المحفظة'); }
-else if (t === 'APPROVE_GIFT') { const g = allGifts.find(x => x.id === p.giftId || x.id === p.id); if (g) { await handlers.approveGift(g, p.date || todayStr, p.time || '18:00'); res.push('🎁 اعتماد الهدية'); } }
+else if (t === 'RESOLVE_TABLE_REQUEST') { const rq = inLoungeRequests.find(x => (x.id === p.id || !p.id) && x.status !== 'done' && x.status !== 'rejected'); if (!rq) res.push('❌ لا يوجد طلب طاولة معلق'); else { await api('table_resolve', { id: rq.id, op: p.op || 'done', reason: p.reason || '' }); res.push('🛎️ تم تنفيذ طلب الطاولة'); } }
+else if (t === 'APPROVE_WALLET_REQUEST' || t === 'REJECT_WALLET_REQUEST') { const wid = p.requestId || p.id || walletRequests.find(w => w.status === 'pending')?.id; if (!wid) res.push('❌ لا يوجد طلب شحن معلق'); else { await api('wallet_review', { id: wid, approve: t === 'APPROVE_WALLET_REQUEST' }); res.push(t === 'APPROVE_WALLET_REQUEST' ? '💳 اعتماد شحن المحفظة' : '✕ رفض شحن المحفظة'); } }
+else if (t === 'APPROVE_GIFT' || t === 'REJECT_GIFT') { const gid = p.giftId || p.id || allGifts.find(g => g.status === 'pending_admin')?.id; if (!gid) res.push('❌ لا توجد هدية معلقة'); else { await api('gift_review', { id: gid, approve: t === 'APPROVE_GIFT', date: p.date || todayStr, time: p.time || '18:00' }); res.push(t === 'APPROVE_GIFT' ? '🎁 اعتماد الهدية' : '✕ رفض الهدية'); } }
+else if (t === 'CLAIM_GIFT') { const g = allGifts.find(x => (x.id === p.giftId || x.id === p.id || !p.id) && x.status === 'approved_scheduled'); if (!g) res.push('❌ لا توجد هدية معتمدة بانتظار التسليم'); else { await crud('gifts', 'update', { query: 'id=eq.' + encodeURIComponent(g.id), data: { status: 'claimed' } }); res.push('✅ تم تسليم الهدية للعميل!'); } }
 else if (t === 'CLOSE_SHIFT') { await execCtx.closeShiftClock(aiRole === 'master' ? (p.shift || activeShiftKey) : aiRole); res.push('⏹️ إغلاق الشفت وتوليد Z-Report'); }
 else if (t === 'OPEN_SHIFT') { await execCtx.openShiftClock(p.shift || 'shift_1'); res.push('▶️ فتح الشفت'); }
 else if (t === 'CREATE_SHIFT' || t === 'UPDATE_SHIFT') { await api('shifts_crud', { op: 'upsert', ...p }); res.push('👑 ضبط ملف الشفت'); }
-else if (t === 'DELETE_SHIFT') { await api('shifts_crud', { op: 'delete', id: p.id }); res.push('🗑️ حذف الشفت'); }
-else if (t === 'TOGGLE_HAPPY_HOUR') { await api('crud', { table: 'site_settings', op: 'upsert', data: { key: 'config', data: { ...config, happyHour: { active: !!p.active, discountPercent: Number(p.discountPercent || 15), startHour: 12, endHour: 16 } }, updated_at: new Date().toISOString() } }); res.push('⏰ Happy Hour: ' + (p.active ? 'شغال' : 'موقف')); }
-else if (t === 'TOGGLE_MAINTENANCE_CLOSED') { await api('crud', { table: 'site_settings', op: 'upsert', data: { key: 'config', data: { ...config, maintenanceClosed: { active: !!p.active, message: p.message || config.maintenanceClosed?.message || 'الصيانة جارية' } }, updated_at: new Date().toISOString() } }); res.push('🚧 قفل الحجز للصيانة: ' + (p.active ? 'مفعل' : 'ملغي')); }
+else if (t === 'DELETE_SHIFT' && p.id) { await api('shifts_crud', { op: 'delete', id: p.id }); res.push('🗑️ حذف الشفت'); }
+else if (t === 'DELETE_ROW' && p.table && p.id) { if (!(await execCtx.showDoubleConfirm?.('تأكيد حذف هذا السجل من ' + p.table + '؟'))) { res.push('✕ تم التراجع.'); continue; } await crud(p.table, 'delete', { query: 'id=eq.' + encodeURIComponent(p.id) }); res.push('🗑️ تم الحذف من ' + p.table); }
+else if (t === 'TOGGLE_HAPPY_HOUR') { await crud('site_settings', 'upsert', { data: { key: 'config', data: { ...config, happyHour: { active: !!p.active, discountPercent: Number(p.discountPercent || 15), startHour: 12, endHour: 16 } }, updated_at: new Date().toISOString() } }); res.push('⏰ Happy Hour: ' + (p.active ? 'شغال' : 'موقف')); }
+else if (t === 'TOGGLE_MAINTENANCE_CLOSED') { await crud('site_settings', 'upsert', { data: { key: 'config', data: { ...config, maintenanceClosed: { active: !!p.active, message: p.message || config.maintenanceClosed?.message || 'الصيانة جارية' } }, updated_at: new Date().toISOString() } }); res.push('🚧 قفل الحجز للصيانة: ' + (p.active ? 'مفعل' : 'ملغي')); }
 else if (t === 'TOGGLE_FREEZE') { await api('toggle_global_freeze'); res.push('❄️ تجميد الصالة'); }
 else if (t === 'TOGGLE_SCREENS_FREEZE') { await execCtx.toggleAllScreensFreeze(); res.push('❄️ تجميد وقت الشاشات'); }
 else if (t === 'CREATE_TOURNAMENT' && p.title) { await crud('tournaments', 'insert', { data: { id: 'tr-' + Date.now(), title: p.title, game: p.game || 'EA FC 25', entry_fee: Number(p.entryFee || 0), prize_text: p.prizeText || '500ج', max_players: Number(p.maxPlayers || 16), approved_players: [], pending_players: [], status: 'open' } }); res.push('🏆 تم إنشاء بطولة: ' + p.title); }
 else if (t === 'CREATE_MATCH' && p.teamA && p.teamB) { await crud('matches', 'insert', { data: { id: 'm-' + Date.now(), team_a: p.teamA, team_b: p.teamB, time: p.time || '9:00 م', status: 'open', score_a: 0, score_b: 0, predictions: {} } }); res.push('⚽ مباراة: ' + p.teamA + ' ضد ' + p.teamB); }
-else if (t === 'SETTLE_MATCH') { const m = matches.find(x => x.status === 'open'); if (m) { const w = await execCtx.settleMatchAndReward(m, Number(p.scoreA || 0), Number(p.scoreB || 0)); res.push('⚽ اعتماد المباراة (' + w + ' فائز)'); } }
+else if (t === 'SETTLE_MATCH') { const m = matches.find(x => x.status === 'open'); if (!m) res.push('❌ لا توجد مباراة مفتوحة'); else { const w = await execCtx.settleMatchAndReward(m, Number(p.scoreA || 0), Number(p.scoreB || 0)); res.push('⚽ اعتماد المباراة (' + w + ' فائز)'); } }
 else if (t === 'RESET_PRED_LEAGUE') { await api('pred_league_op', { op: 'reset' }); res.push('🔄 تصفير دوري التوقعات'); }
 else if (t === 'ADD_HALL_RECORD' && p.title) { await crud('hall_of_fame', 'insert', { data: { id: 'hf-' + Date.now(), title: p.title, score: String(p.score || ''), holder: p.holder || '', date: todayStr } }); res.push('🌟 رقم قياسي: ' + p.title); }
-else if (t === 'REPLY_REVIEW') { const rv = execCtx.reviews?.[0]; if (rv) { await crud('reviews', 'update', { query: 'id=eq.' + encodeURIComponent(rv.id), data: { admin_reply: p.reply || 'منور الصالة يا بطل!' } }); res.push('⭐ رد على التقييم'); } }
+else if (t === 'REPLY_REVIEW') { const rv = execCtx.reviews?.[0]; if (!rv) res.push('❌ لا توجد تقييمات'); else { await crud('reviews', 'update', { query: 'id=eq.' + encodeURIComponent(rv.id), data: { admin_reply: p.reply || 'منور الصالة يا بطل!' } }); res.push('⭐ رد على التقييم'); } }
 else if (t === 'LEARN_MEMORY' && p.lesson) { await crud('ai_memory', 'insert', { data: { id: 'mem-' + Date.now(), lesson: p.lesson, auto_learned: false } }); res.push('🧠 حفظ قاعدة إدارية'); }
 else if (t === 'SEND_NOTIFICATION') { await api('send_notification', { title: p.title, message: p.message, url: p.url }); res.push('🔔 تم إرسال الإشعار العام!'); }
-else res.push('⚠️ أمر غير مدعوم: ' + t);
+else res.push('⚠️ أمر غير مدعوم أو بياناته ناقصة: ' + t);
 } catch (e) { res.push('❌ ' + t + ': ' + (e?.message || 'خطأ')); }
 }
 onRefresh?.(); return res;
