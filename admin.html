@@ -2221,6 +2221,9 @@ const settleMatchAndReward = async (m, sA, sB) => { const r = await twixApi('/ad
 const openShiftClock = async (sh) => { await twixApi('/admin', { action: 'shift_open', shift: sh }, { adminSecret }); loadAdmin(); toast('✓ تم فتح الشفت'); };
 const closeShiftClock = async (sh, extra = {}) => { const r = await twixApi('/admin', { action: 'shift_close', shift: sh, audit: extra }, { adminSecret }); loadAdmin(); if (r?.report) setZReport({ ...r.report, logoutAfter: !!extra.logoutAfter }); else if (extra.logoutAfter) { setAdminShift(null); setAdmTok(''); setAdminSecret(''); } };
 const toggleAllScreensFreeze = async () => { const r = await twixApi('/admin', { action: 'toggle_screens_freeze' }, { adminSecret }); loadAdmin(); playNotificationSound(r?.screensFrozen ? 'alert' : 'cash'); toast(r?.screensFrozen ? '❄️ تم تجميد وقت الشاشات!' : '▶️ استئناف الشاشات!'); };
+const sPerms = shiftSession?.permissions || (adminShifts.find(s => s.id === adminShift)?.permissions) || {};
+const canDo = (k) => isMaster || sPerms[k] !== false;
+const closeAllAdminModals = () => { setShowWalkIn(false); setShowCashTopup(false); setShowCreateCust(false); setDossierCust(null); setShowNewOffer(false); setShowEditBooking(null); setShowQRScanner(false); setShowQRPrint(false); setShowExpense(false); setShowDebt(false); setShowReport(false); setViewDoc(null); setReceipt(null); setZReport(null); window.dispatchEvent(new Event('twix:ui_cancel')); };
 const buildSmartAdminContext = async (qTxt, chatPh = '', roleOverride = adminShift) => {
 const effM = (roleOverride || adminShift) === 'master';
 const cs = completedSales.filter(s => (s.shift_id || 'shift_1') === activeShiftKey && s.date === todayStr);
@@ -2229,9 +2232,36 @@ const topR = cs.filter(s => s.category === 'topup_debt').reduce((a, s) => a + Nu
 const onR = allBookings.filter(b => (b.status === 'confirmed' || b.status === 'cancelled_emergency') && b.date === todayStr).reduce((a, b) => a + Number(b.total_cost || 0), 0);
 const expT = expenses.filter(e => (e.shift_id || 'shift_1') === activeShiftKey && e.date === todayStr).reduce((a, e) => a + Number(e.amount || 0), 0);
 const flA = Number(openingFloats?.[activeShiftKey] || 0);
-return { today: todayStr, activeShift: roleOverride || adminShift, isMaster: effM, globalFrozen, screensFrozen, pricing, todayShiftDrawer: { inStoreRev: inR, topupCashRev: topR, onlineRev: onR, totExp: expT, floatAmt: flA, shiftCashDrawer: flA + inR + topR - expT }, devices: devices.map(d => ({ id: d.id, nm: d.name, tp: d.type, st: d.status })), liveSessions: sessions.map(s => ({ id: s.id, dev: s.dev_name, cust: s.customer_name })), snacks: snacksMenu.map(s => ({ id: s.id, nm: s.name, pr: s.price, stk: s.stock })), pendingBookings: allBookings.filter(b => b.status === 'awaiting_admin_approval').slice(0, 10).map(b => ({ ref: b.ref, nm: b.customer_name, ph: b.phone, tot: b.total_cost })) };
+const qLow = String(qTxt || '').trim().toLowerCase();
+const matchedCusts = (qLow || chatPh) ? allCustomers.filter(c => (chatPh && c.phone === chatPh) || (qLow && ((c.name || '').toLowerCase().includes(qLow) || (c.phone || '').includes(qLow) || qLow.includes(c.phone || '___')))).slice(0, 8) : allCustomers.slice(0, 15);
+let targetCustomerChat = null;
+const phChat = chatPh || matchedCusts.find(c => qLow.includes(c.phone) || (c.name && qLow.includes(c.name.split(' ')[0].toLowerCase())))?.phone || '';
+if (phChat && (effM || canDo('chats'))) { try { const dc = await twixApi('/admin', { action: 'direct_chat_get', phone: phChat }, { adminSecret }); targetCustomerChat = { phone: phChat, msgs: (dc?.msgs || []).slice(-10).map(m => ({ by: m.sender_role, text: m.text, time: m.time })) }; } catch (e) {} }
+return {
+today: todayStr, activeShift: roleOverride || adminShift, activeTab: adminTab, isMaster: effM, permissions: effM ? 'MASTER_ALL' : sPerms,
+globalFrozen, screensFrozen, aiPilotMode, pricing,
+todayShiftDrawer: { inStoreRev: inR, topupCashRev: topR, onlineRev: onR, totExp: expT, floatAmt: flA, shiftCashDrawer: flA + inR + topR - expT },
+devices: devices.map(d => ({ id: d.id, nm: d.name, tp: d.type, st: d.status, games: d.games })),
+liveSessions: sessions.map(s => ({ id: s.id, devId: s.device_id, dev: s.dev_name, cust: s.customer_name, ph: s.customer_phone, mode: s.mode, paused: !!s.is_paused })),
+snacks: snacksMenu.map(s => ({ id: s.id, nm: s.name, pr: s.price, stk: s.stock, avail: s.available !== false })),
+pendingBookings: allBookings.filter(b => ['awaiting_admin_approval','pending_cancel_approval'].includes(b.status)).slice(0, 12).map(b => ({ id: b.id, ref: b.ref, nm: b.customer_name, ph: b.phone, date: b.date, time: b.time, tot: b.total_cost, st: b.status })),
+activeBookings: allBookings.filter(b => b.status === 'confirmed' && !b.is_pack_order && b.date >= todayStr).slice(0, 12).map(b => ({ id: b.id, ref: b.ref, nm: b.customer_name, ph: b.phone, time: b.time, timer: b.timer_status })),
+recentSales: (effM ? completedSales : cs).slice(0, 12).map(s => ({ ref: s.ref || s.id, cust: s.customer_name, ph: s.customer_phone, dev: s.dev_name, tot: s.total_cost, date: s.date })),
+pendingTableReqs: (effM || canDo('table')) ? inLoungeRequests.filter(r => r.status !== 'done' && r.status !== 'rejected').slice(0, 10).map(r => ({ id: r.id, scr: r.screen_name, cust: r.customer_name, tp: r.type, det: r.detail })) : [],
+pendingWallets: (effM || canDo('wallet_review')) ? walletRequests.filter(w => w.status === 'pending').slice(0, 8).map(w => ({ id: w.id, nm: w.customer_name, ph: w.customer_phone, amt: w.amount })) : [],
+pendingGifts: (effM || canDo('gifts_review')) ? allGifts.filter(g => g.status === 'pending_admin' || g.status === 'approved_scheduled').slice(0, 8).map(g => ({ id: g.id, nm: g.customer_name, ph: g.customer_phone, ttl: g.title, st: g.status })) : [],
+pendingVipOrders: (effM || canDo('vip_pos')) ? vipCardOrders.filter(o => o.status === 'pending' || o.status === 'preparing').slice(0, 8).map(o => ({ id: o.id, nm: o.printed_name || o.customer_name, ph: o.customer_phone, st: o.status })) : [],
+openComplaints: (effM || canDo('complaints')) ? complaints.filter(c => c.status === 'open' || c.status === 'in_progress').slice(0, 8).map(c => ({ id: c.id, nm: c.customer_name, ph: c.customer_phone, cat: c.category, txt: c.text })) : [],
+unpaidDebts: (effM || canDo('debts')) ? debts.filter(d => !d.paid).slice(0, 10).map(d => ({ id: d.id, nm: d.customer_name, ph: d.phone, amt: d.amount, due: d.due_date || d.date })) : [],
+pendingCustomers: (effM || canDo('crm_view')) ? allCustomers.filter(c => c.status === 'pending_approval').slice(0, 10).map(c => ({ nm: c.name, ph: c.phone })) : [],
+unreadChats: (effM || canDo('chats')) ? directChats.filter(c => Number(c.unread_for_admin || 0) > 0).slice(0, 8).map(c => ({ ph: c.phone, nm: c.customer_name, last: c.last_msg, cnt: c.unread_for_admin })) : [],
+waitlist: adminWaitlist.filter(w => w.status === 'waiting').slice(0, 8).map(w => ({ id: w.id, nm: w.customer_name, ph: w.phone, dev: w.device_type, tm: w.preferred_time })),
+customers: (effM || canDo('crm_view')) ? matchedCusts.map(c => ({ nm: c.name, ph: c.phone, wal: c.wallet_balance || 0, ps5: c.prepaid_ps5_hours || 0, ps4: c.prepaid_ps4_hours || 0, st: c.status, debt: c.unpaid_debt || 0 })) : [],
+targetCustomerChat,
+...(effM ? { offers: offers.slice(0, 8).map(o => ({ id: o.id, ttl: o.title, pr: o.price, act: o.active !== false })), tournaments: tournaments.slice(0, 5).map(t => ({ id: t.id, ttl: t.title, st: t.status })), openMatches: matches.filter(m => m.status === 'open').map(m => ({ id: m.id, a: m.team_a, b: m.team_b })), tvFeed } : {})
 };
-const execActions = makeAdminActionsExecutor({ aiRole: adminShift, adminSecret, execCtx: { todayStr, activeShiftKey, devices, snacksMenu, allCustomers, allBookings, sessions, offers, coupons, tournaments, matches, debts, walletRequests, allGifts, inLoungeRequests, handlers, calcSessionPlayCost, finishSes, addSnackToSes, switchWalkInSegment, closeShiftClock, setReceipt }, onRefresh: loadAdmin });
+};
+const execActions = makeAdminActionsExecutor({ aiRole: adminShift, adminSecret, execCtx: { todayStr, activeShiftKey, sPerms, devices, snacksMenu, allCustomers, allBookings, completedSales, sessions, offers, coupons, tournaments, matches, debts, expenses, externalIncomes, walletRequests, allGifts, inLoungeRequests, vipCardOrders, complaints, adminShifts, directChats, handlers, config, calcSessionPlayCost, finishSes, addSnackToSes, switchWalkInSegment, settleMatchAndReward, closeShiftClock, openShiftClock, toggleAllScreensFreeze, setReceipt, setAdminTab, setDossierCust, setShowWalkIn, setShowCashTopup, setShowCreateCust, setShowNewOffer, setShowEditBooking, setShowQRScanner, setShowQRPrint, setShowExpense, setShowDebt, setShowReport, setShowAIChat, setAdminShift, setAdmTok, setAdminSecret, closeAllAdminModals, loadAdmin, aiPilotPerms, setAiPilotMode, setAiPilotPerms, showDoubleConfirm, showAlert, toast, reviews }, onRefresh: loadAdmin });
 if (!adminShift) return (
 <div className="max-w-sm mx-auto py-16 px-4 space-y-4 text-xs text-center">
 <div className="w-16 h-16 bg-amber-500/10 border-2 border-amber-500/40 rounded-3xl flex items-center justify-center mx-auto text-3xl">🔐</div>
