@@ -1115,6 +1115,32 @@ if (t === 'GENERATE_WRAPPED') { const lv = calculateInfiniteLevel(currentCustome
 return L('⚠️ هذا الإجراء غير مدعوم حالياً (' + t + ').', '⚠️ Unsupported action (' + t + ').', lang);
 } catch (er) { return '⚠️ ' + (er?.message || 'Error'); }
 };
+const stopAI = () => { try { abortRef.current?.abort(); } catch (e) {} abortRef.current = null; setIsLoading(false); };
+const genAIImage = async (customPr = '') => {
+const pr = (customPr || aiQuery).trim(); if (!pr || imgBusy || isLoading) { toast(L('اكتب وصف الصورة في الخانة أولاً!', 'Enter prompt first!', lang), 'err'); return; }
+if (!currentCustomer) { toast(L('سجل دخولك لتوليد وتعديل الصور!', 'Sign in first!', lang), 'err'); return; }
+setImgBusy(true); setAiQuery(''); pushMsg({ id: 'm-' + Date.now(), sender: 'user', text: '🎨 ' + pr });
+try {
+const d = await twixApi('/ai/generate-image', { prompt: pr }, { timeoutMs: 65000 });
+if (typeof d?.tokensRemaining === 'number') setAiTokens(d.tokensRemaining);
+if (d?.url) { pushMsg({ sender: 'ai', text: L('✨ تم توليد الصورة بالـ AI:', '✨ Image generated:', lang), generatedImage: d.url }); playNotificationSound('cash'); }
+else pushMsg({ sender: 'ai', text: L('⚠️ تعذر توليد الصورة الآن.', '⚠️ Unavailable.', lang) });
+} catch (er) { pushMsg({ sender: 'ai', text: '⚠️ ' + (er?.message || L('تعذر توليد الصورة.', 'Failed.', lang)) }); } finally { setImgBusy(false); }
+};
+const editAIImage = async () => {
+const src = aiImgRef.current; if (!src || imgBusy || isLoading) return;
+if (!currentCustomer) { toast(L('سجل دخولك لتعديل الصور!', 'Sign in first!', lang), 'err'); return; }
+const pr = aiQuery.trim() || L('حسّن الإضاءة والألوان بشكل احترافي', 'Enhance professionally', lang);
+setImgBusy(true); aiImgRef.current = null; setAiImg(null); setAiQuery('');
+pushMsg({ id: 'm-' + Date.now(), sender: 'user', text: '✨ ' + pr, image: src });
+try {
+const smallB64 = await resizeImageDataUrl(src, 480);
+const d = await twixApi('/ai/edit-media', { prompt: pr, imageBase64: smallB64, withOverlay: false }, { timeoutMs: 65000 });
+if (typeof d?.tokensRemaining === 'number') setAiTokens(d.tokensRemaining);
+if (d?.url) { pushMsg({ sender: 'ai', text: L('✨ تم تعديل الصورة بالـ AI:', '✨ Image edited:', lang), generatedImage: d.url }); playNotificationSound('cash'); }
+else pushMsg({ sender: 'ai', text: '⚠️ ' + L('تعذر تعديل الصورة.', 'Edit failed.', lang) });
+} catch (er) { pushMsg({ sender: 'ai', text: '⚠️ ' + (er?.message || L('تعذر تعديل الصورة.', 'Failed.', lang)) }); } finally { setImgBusy(false); }
+};
 const scanVisibleUI = () => {
 const btns = [], inps = [];
 document.querySelectorAll('header button, main button, main select, main input, main textarea, .fixed button, .fixed input, .fixed select').forEach(el => {
