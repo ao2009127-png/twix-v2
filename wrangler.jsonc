@@ -1,7 +1,2 @@
-{
-"name": "twix-lounge",
-"compatibility_date": "2026-11-17",
-"assets": {
-"directory": "."
-}
-}
+// wrangler.jsonc
+"name": "twixair",
