@@ -2874,7 +2874,7 @@ if (Array.isArray(d.memories)) setMemories(d.memories);
 if (Array.isArray(d.reviews)) setReviews(d.reviews);
 }).catch(() => {});
 refreshPublicRef.current = () => { loadLive(); loadComm(); };
-loadLive(); loadComm(); const liveIv = setInterval(() => { if (!document.hidden) { loadLive(); loadComm(); } }, 20000);
+loadLive(); loadComm(); const liveIv = setInterval(() => { if (!document.hidden) { loadLive(); loadComm(); } }, 60000);
 if (!sb) return () => clearInterval(liveIv);
 const ch = sb.channel('public-site-sync')
 .on('postgres_changes', { event: '*', schema: 'public', table: 'site_settings' }, () => loadLive())
