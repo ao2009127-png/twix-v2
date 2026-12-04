@@ -2206,7 +2206,17 @@ if (Array.isArray(d.settings?.wheel?.segments)) setWheelSegments(d.settings.whee
 if (d.settings?.ai_pilot) { setAiPilotMode(!!d.settings.ai_pilot.active); setAiPilotPerms(p => ({ ...p, ...d.settings.ai_pilot })); }
 }).catch(() => {});
 };
-useEffect(() => { if (!adminShift) return; loadAdmin(); const iv = setInterval(() => { if (!document.hidden) loadAdmin(); }, 4000); return () => clearInterval(iv); }, [adminShift]);
+useEffect(() => {
+if (!adminShift) return;
+loadAdmin();
+const iv = setInterval(() => { if (!document.hidden) loadAdmin(); }, 30000);
+const onVis = () => { if (!document.hidden) loadAdmin(); };
+document.addEventListener('visibilitychange', onVis);
+let deb = 0;
+const bump = () => { clearTimeout(deb); deb = setTimeout(() => { if (!document.hidden) loadAdmin(); }, 1200); };
+const ch = sb ? sb.channel('admin-smart-sync').on('postgres_changes', { event: '*', schema: 'public', table: 'bookings' }, bump).on('postgres_changes', { event: '*', schema: 'public', table: 'in_lounge_requests' }, bump).on('postgres_changes', { event: '*', schema: 'public', table: 'wallet_requests' }, bump).subscribe() : null;
+return () => { clearInterval(iv); clearTimeout(deb); document.removeEventListener('visibilitychange', onVis); if (ch && sb) sb.removeChannel(ch); };
+}, [adminShift]);
 const rawH = createAdminHandlers({ adminShift, adminSecret });
 const handlers = { ...rawH, confirmBooking: (b, o) => rawH.confirmBooking(b, o).then(r => { loadAdmin(); return r; }), rejectBooking: (b, o) => rawH.rejectBooking(b, o).then(r => { loadAdmin(); return r; }), controlTimer: (b, a, d, f) => rawH.controlTimer(b, a, d, f).then(r => { loadAdmin(); return r; }), approveGift: (g, d, t, v) => rawH.approveGift(g, d, t, v).then(r => { loadAdmin(); return r; }) };
 const calcSessionPlayCost = (ses, nowMs) => {
