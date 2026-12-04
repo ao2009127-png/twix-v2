@@ -2172,7 +2172,7 @@ const [shiftLogs, setShiftLogs] = useState({ activeShifts: {}, history: [] }), [
 const [aiPilotPerms, setAiPilotPerms] = useState({ autoExpireOffers: true, autoBirthdayGift: true, autoWaitlistNotify: true, autoLowStockAlert: true });
 const [showWalkIn, setShowWalkIn] = useState(false), [showCashTopup, setShowCashTopup] = useState(false), [showCreateCust, setShowCreateCust] = useState(false), [dossierCust, setDossierCust] = useState(null), [showNewOffer, setShowNewOffer] = useState(false), [showEditBooking, setShowEditBooking] = useState(null), [showQRScanner, setShowQRScanner] = useState(false), [showQRPrint, setShowQRPrint] = useState(false), [showExpense, setShowExpense] = useState(false), [showDebt, setShowDebt] = useState(false), [showReport, setShowReport] = useState(false), [showAIChat, setShowAIChat] = useState(false), [aiChatPhone, setAiChatPhone] = useState(''), [viewDoc, setViewDoc] = useState(null), [receipt, setReceipt] = useState(null), [zReport, setZReport] = useState(null);
 const isMaster = adminShift === 'master', activeShiftKey = adminShift || 'shift_1', todayStr = getCairoDateStr();
-useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+useEffect(() => { const t = setInterval(() => { if (!document.hidden) setNow(Date.now()); }, 15000); return () => clearInterval(t); }, []);
 useEffect(() => {
 if (!shiftSession?.ends_at_ms) return;
 const diff = Math.max(0, Math.floor((Number(shiftSession.ends_at_ms) - now) / 1000));
