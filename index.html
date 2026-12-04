@@ -898,7 +898,7 @@ useEffect(() => { const iv = setInterval(() => setTTick(Date.now()), 15000); ret
 const loadMsgs = async () => { if (!phone) return; try { const d = await twixApi('/direct', { action: 'get' }); setMeta(d.meta || {}); setMsgs(d.msgs || []); onClearBell?.(); } catch (e) {} };
 useEffect(() => {
 loadMsgs();
-const iv = setInterval(() => { if (!document.hidden) loadMsgs(); }, 6000);
+const iv = setInterval(() => { if (!document.hidden) loadMsgs(); }, 30000);
 const ch = (sb && phone) ? sb.channel('twix-cust-' + phone).on('broadcast', { event: 'direct' }, () => loadMsgs()).subscribe() : null;
 return () => { clearInterval(iv); if (ch && sb) sb.removeChannel(ch); };
 }, [phone]);
