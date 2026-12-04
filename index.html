@@ -2909,10 +2909,11 @@ if (Array.isArray(d.notifications)) setMyNotifications(d.notifications); if (Arr
 setDirectUnread(Number(d.directUnread || 0)); setPeerUnread(Number(d.peerUnread || 0));
 if (d.pushAlias) osSyncLogin(d.pushAlias);
 }).catch(err => { if (alive && err?.status === 401) { showAlert(L('🔒 انتهت الجلسة أو تم تحديث الحساب، سجل الدخول مجدداً.', '🔒 Session expired, sign in again.', lang)); setCurrentCustomer(null); } });
-syncMe(); const iv = setInterval(() => { if (!document.hidden) syncMe(); }, 12000);
-const onFoc = () => { if (!document.hidden) syncMe(); }; window.addEventListener('focus', onFoc);
-const ch = (sb && currentCustomer.phone) ? sb.channel('cust-sync-' + currentCustomer.phone).on('postgres_changes', { event: '*', schema: 'public', table: 'customer_notifications', filter: 'customer_phone=eq.' + currentCustomer.phone }, () => syncMe()).on('postgres_changes', { event: '*', schema: 'public', table: 'direct_chats', filter: 'phone=eq.' + currentCustomer.phone }, () => syncMe()).on('postgres_changes', { event: '*', schema: 'public', table: 'bookings', filter: 'phone=eq.' + currentCustomer.phone }, () => syncMe()).subscribe() : null;
-return () => { alive = false; clearInterval(iv); window.removeEventListener('focus', onFoc); if (ch && sb) sb.removeChannel(ch); };
+let syncDeb = 0; const dSync = () => { clearTimeout(syncDeb); syncDeb = setTimeout(() => { if (alive && !document.hidden) syncMe(); }, 500); };
+syncMe(); const iv = setInterval(() => { if (!document.hidden) syncMe(); }, 45000);
+const onFoc = () => { if (!document.hidden) dSync(); }; window.addEventListener('focus', onFoc);
+const ch = (sb && currentCustomer.phone) ? sb.channel('cust-sync-' + currentCustomer.phone).on('postgres_changes', { event: '*', schema: 'public', table: 'customer_notifications', filter: 'customer_phone=eq.' + currentCustomer.phone }, dSync).on('postgres_changes', { event: '*', schema: 'public', table: 'direct_chats', filter: 'phone=eq.' + currentCustomer.phone }, dSync).on('postgres_changes', { event: '*', schema: 'public', table: 'bookings', filter: 'phone=eq.' + currentCustomer.phone }, dSync).subscribe() : null;
+return () => { alive = false; clearInterval(iv); clearTimeout(syncDeb); window.removeEventListener('focus', onFoc); if (ch && sb) sb.removeChannel(ch); };
 }, [currentCustomer?.phone]);
 const totalDevices = devices.filter(d => d.status !== 'maintenance').length || devices.length;
 const runningBkDevIds = new Set();
