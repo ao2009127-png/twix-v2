@@ -2302,7 +2302,7 @@ if (res.shiftSession) setShiftSession(res.shiftSession); osSyncLogin(res.pushAli
 const curSales = completedSales.filter(s => (s.shift_id || 'shift_1') === activeShiftKey && s.date === todayStr);
 const inStoreRev = curSales.filter(s => s.category !== 'topup_debt').reduce((a, s) => a + Number(s.total_cost || 0), 0);
 const topupCashRev = curSales.filter(s => s.category === 'topup_debt').reduce((a, s) => a + Number(s.total_cost || 0), 0);
-const onlineRev = allBookings.filter(b => (b.status === 'confirmed' || b.status === 'cancelled_emergency') && b.date === todayStr).reduce((a, b) => a + Number(b.total_cost || 0), 0);
+const onlineRev = allBookings.filter(b => (b.status === 'confirmed' || b.status === 'cancelled_emergency') && b.date === todayStr).reduce((a, b) => a + (b.status === 'cancelled_emergency' ? Number(b.emergency_used_cost ?? 0) : Number(b.remaining_cash_to_transfer ?? b.total_cost ?? 0)), 0);
 const extToday = externalIncomes.filter(x => (x.shift_id || 'shift_1') === activeShiftKey && x.date === todayStr), extTotalRev = extToday.reduce((a, x) => a + Number(x.amount || 0), 0), extDrawerCash = extToday.filter(x => x.add_to_drawer).reduce((a, x) => a + Number(x.amount || 0), 0);
 const totExp = expenses.filter(e => (e.shift_id || 'shift_1') === activeShiftKey && e.date === todayStr).reduce((a, e) => a + Number(e.amount || 0), 0);
 const floatAmt = Number(openingFloats?.[activeShiftKey] || 0), actualDrawerCash = floatAmt + inStoreRev + topupCashRev + extDrawerCash - totExp;
