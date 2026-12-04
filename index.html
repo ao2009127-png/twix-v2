@@ -456,9 +456,9 @@ if (previewUrl) setTimeout(() => URL.revokeObjectURL(previewUrl), 4000);
 };
 const handleFile = async (e) => {
 const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
-if (f.type.startsWith('video/')) { if (!allowVideo) return window.__twixAlert?.('مسموح بالصور فقط هنا.'); if (f.size > 20971520) return window.__twixAlert?.('حجم الفيديو أكبر من 20 ميجا.'); return uploadBlob(f, true, URL.createObjectURL(f)); }
+if (f.type.startsWith('video/')) { if (!allowVideo) return window.__twixAlert?.('مسموح بالصور فقط هنا.'); if (f.size > 3145728) return window.__twixAlert?.('الحد الأقصى للفيديو 3 ميجا للحفاظ على سرعة التطبيق.'); return uploadBlob(f, true, URL.createObjectURL(f)); }
 if (useCrop && !asBase64) return setCropFile(f);
-try { const blob = await compressImageFile(f, maxDim, keepPng); await uploadBlob(blob, false, URL.createObjectURL(blob)); } catch (err) { window.__twixAlert?.(err?.message || 'تعذر ضغط الصورة.'); }
+try { const effDim = String(folder || '').startsWith('receipts') ? Math.min(maxDim, 480) : maxDim; const blob = await compressImageFile(f, effDim, keepPng); await uploadBlob(blob, false, URL.createObjectURL(blob)); } catch (err) { window.__twixAlert?.(err?.message || 'تعذر ضغط الصورة.'); }
 };
 return (<><input ref={ref} type="file" accept={allowVideo ? 'image/*,video/*' : 'image/*'} className="hidden" onChange={handleFile} />
 <div className="flex gap-1 items-center"><button type="button" disabled={disabled || pct >= 0} onClick={() => ref.current && (ref.current.value = '', ref.current.click())} className={className || 'w-full py-2.5 px-3 bg-neutral-950 border border-dashed border-amber-500/50 text-amber-300 font-bold rounded-xl text-[11px]'}>{pct >= 0 ? ('⏳ ' + pct + '%') : label}</button>{pct >= 0 && <button type="button" onClick={() => xhrRef.current?.abort()} className="px-2.5 py-2 bg-rose-600 text-white rounded-xl font-black text-[10px]">✕</button>}</div>
