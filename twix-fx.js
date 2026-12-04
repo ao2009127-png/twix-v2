@@ -6,81 +6,6 @@ if (document.documentElement.classList.contains('twix-reduce-motion')) return tr
 if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return true;
 return false;
 }
-function isChromiumDesktopOrAndroid() {
-var ua = navigator.userAgent || '';
-if (/iPhone|iPad|iPod|CriOS|FxiOS|Firefox/i.test(ua)) return false;
-if (!window.chrome && !/Chrome|Chromium|Edg|OPR|SamsungBrowser/i.test(ua)) return false;
-return !!(window.CSS && CSS.supports && CSS.supports('backdrop-filter', 'blur(2px)'));
-}
-function buildLiquidLensFilter() {
-if (!isChromiumDesktopOrAndroid() || document.getElementById('twix-svg-defs')) return;
-var size = 128;
-var c = document.createElement('canvas');
-c.width = size;
-c.height = size;
-var ctx = c.getContext('2d');
-if (!ctx) return;
-var img = ctx.createImageData(size, size);
-var data = img.data;
-var rad = 0.2;
-var rim = 0.095;
-for (var y = 0; y < size; y++) {
-var ny = y / (size - 1);
-for (var x = 0; x < size; x++) {
-var nx = x / (size - 1);
-var ax = Math.abs(nx - 0.5) - (0.5 - rad);
-var ay = Math.abs(ny - 0.5) - (0.5 - rad);
-var d = 0;
-var vx = 0;
-var vy = 0;
-if (ax > 0 && ay > 0) {
-var len = Math.hypot(ax, ay) || 0.0001;
-d = Math.max(0, rad - len);
-vx = (nx >= 0.5 ? ax : -ax) / len;
-vy = (ny >= 0.5 ? ay : -ay) / len;
-} else {
-var dx = 0.5 - Math.abs(nx - 0.5);
-var dy = 0.5 - Math.abs(ny - 0.5);
-d = Math.min(dx, dy);
-if (dx < dy) vx = nx >= 0.5 ? 1 : -1;
-else vy = ny >= 0.5 ? 1 : -1;
-}
-var idx = (y * size + x) * 4;
-if (d >= rim) {
-data[idx] = 128;
-data[idx + 1] = 128;
-data[idx + 2] = 128;
-data[idx + 3] = 255;
-} else {
-var mag = Math.pow(1 - d / rim, 2.2);
-data[idx] = Math.max(0, Math.min(255, Math.round(128 - vx * mag * 127)));
-data[idx + 1] = Math.max(0, Math.min(255, Math.round(128 - vy * mag * 127)));
-data[idx + 2] = 128;
-data[idx + 3] = 255;
-}
-}
-}
-ctx.putImageData(img, 0, 0);
-var pngUrl = c.toDataURL('image/png');
-var probe = new Image();
-probe.onload = function () {
-var done = function () {
-if (document.getElementById('twix-svg-defs')) return;
-var ns = 'http://www.w3.org/2000/svg';
-var svg = document.createElementNS(ns, 'svg');
-svg.id = 'twix-svg-defs';
-svg.setAttribute('width', '0');
-svg.setAttribute('height', '0');
-svg.style.cssText = 'position:absolute;width:0;height:0;pointer-events:none;';
-svg.innerHTML = '<defs><filter id="twix-lens" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB"><feImage href="' + pngUrl + '" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="map"/><feDisplacementMap in="SourceGraphic" in2="map" scale="22" xChannelSelector="R" yChannelSelector="G" result="dR"/><feColorMatrix in="dR" type="matrix" values="1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0" result="rCh"/><feDisplacementMap in="SourceGraphic" in2="map" scale="17" xChannelSelector="R" yChannelSelector="G" result="dG"/><feColorMatrix in="dG" type="matrix" values="0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 0" result="gCh"/><feDisplacementMap in="SourceGraphic" in2="map" scale="12" xChannelSelector="R" yChannelSelector="G" result="dB"/><feColorMatrix in="dB" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 1 0" result="bCh"/><feBlend in="rCh" in2="gCh" mode="screen" result="rg"/><feBlend in="rg" in2="bCh" mode="screen"/></filter></defs>';
-document.body.appendChild(svg);
-document.documentElement.classList.add('twix-lens-ready');
-};
-if (probe.decode) probe.decode().then(done).catch(done);
-else done();
-};
-probe.src = pngUrl;
-}
 function isCardSafe(el) {
 if (!el || el.nodeType !== 1) return false;
 var tag = el.tagName;
@@ -92,11 +17,18 @@ if (el.id === 'root' || el.id === 'printable-receipt' || el.id === 'printable-qr
 if (el.closest('[data-twix-ai="1"], [data-twix-call-active], .twix-wheel-container, .overflow-y-auto')) return false;
 if (el.querySelector('.fixed, video, canvas, audio, [style*="transform"]')) return false;
 var r = el.getBoundingClientRect();
-if (r.width < 85 || r.height < 52 || r.height > window.innerHeight * 0.86) return false;
+if (r.width < 75 || r.height < 45 || r.height > window.innerHeight * 0.9) return false;
 return cl.contains('bg-neutral-900') || cl.contains('bg-neutral-950') || cl.contains('border') || cl.contains('bg-gradient-to-r') || cl.contains('bg-gradient-to-b') || cl.contains('bg-gradient-to-br');
 }
-function setupOverlay() {
+function setupLayers() {
 if (!document.body) return null;
+var cv = document.getElementById('twix-fx-caustics');
+if (!cv) {
+cv = document.createElement('canvas');
+cv.id = 'twix-fx-caustics';
+cv.setAttribute('aria-hidden', 'true');
+document.body.insertBefore(cv, document.body.firstChild);
+}
 var ov = document.getElementById('twix-fx-overlay');
 if (!ov) {
 ov = document.createElement('div');
@@ -104,11 +36,68 @@ ov.id = 'twix-fx-overlay';
 ov.setAttribute('aria-hidden', 'true');
 document.body.appendChild(ov);
 }
-return ov;
+return { cv: cv, ov: ov };
+}
+function startCaustics(cv) {
+if (!cv || !cv.getContext) return;
+var ctx = cv.getContext('2d', { alpha: true });
+if (!ctx) return;
+var w = 0;
+var h = 0;
+var t = 0;
+var lastDraw = 0;
+function resize() {
+var sc = window.innerWidth < 768 ? 0.35 : 0.5;
+w = Math.max(160, Math.floor(window.innerWidth * sc));
+h = Math.max(160, Math.floor(window.innerHeight * sc));
+cv.width = w;
+cv.height = h;
+}
+resize();
+window.addEventListener('resize', resize, { passive: true });
+function render(now) {
+window.requestAnimationFrame(render);
+if (document.hidden || isReduced()) return;
+if (now - lastDraw < 33) return;
+lastDraw = now;
+if (document.querySelector('[data-twix-call-active]')) return;
+t += 0.018;
+ctx.clearRect(0, 0, w, h);
+ctx.globalCompositeOperation = 'screen';
+var count = window.innerWidth < 768 ? 6 : 11;
+var cx = w * 0.5;
+var cy = h * 0.88;
+for (var i = 0; i < count; i++) {
+var angle = (i / count) * Math.PI - (Math.PI * 0.5);
+var wave = Math.sin(t * 1.5 + i * 0.8) * 0.12;
+var rX = w * (0.35 + (i % 3) * 0.08);
+var rY = h * (0.16 + (i % 2) * 0.06);
+ctx.save();
+ctx.translate(cx, cy);
+ctx.rotate(angle + wave);
+ctx.beginPath();
+ctx.ellipse(0, 0, rX, rY, 0, 0, Math.PI * 2);
+if (i % 3 === 0) {
+ctx.strokeStyle = 'rgba(34, 211, 238, 0.12)';
+ctx.lineWidth = 1.4;
+} else if (i % 3 === 1) {
+ctx.strokeStyle = 'rgba(251, 191, 36, 0.12)';
+ctx.lineWidth = 1.2;
+} else {
+ctx.strokeStyle = 'rgba(233, 213, 255, 0.1)';
+ctx.lineWidth = 1.0;
+}
+ctx.stroke();
+ctx.restore();
+}
+ctx.globalCompositeOperation = 'source-over';
+}
+window.requestAnimationFrame(render);
 }
 function init() {
-buildLiquidLensFilter();
-var ov = setupOverlay();
+var layers = setupLayers();
+if (!layers) return;
+startCaustics(layers.cv);
 var activeCard = null;
 var activeBtn = null;
 var rafId = 0;
@@ -135,7 +124,7 @@ el.style.setProperty('--mx', (px * 100).toFixed(1) + '%');
 el.style.setProperty('--my', (py * 100).toFixed(1) + '%');
 return { px: px, py: py };
 }
-function applyPointerFrame() {
+function applyFrame() {
 rafId = 0;
 if (!lastEv || document.hidden || isReduced()) return;
 var e = lastEv;
@@ -160,7 +149,7 @@ resetCard(target);
 return;
 }
 var hasInputs = !!target.querySelector('input, textarea, select');
-var maxTilt = hasInputs ? 1.4 : 4.2;
+var maxTilt = hasInputs ? 1.4 : 3.8;
 var dx = pos.px - 0.5;
 var dy = 0.5 - pos.py;
 target.style.setProperty('--rx', (dy * maxTilt).toFixed(2) + 'deg');
@@ -169,14 +158,13 @@ target.style.setProperty('--sx', (-dx * 14).toFixed(1) + 'px');
 target.style.setProperty('--sy', (dy * 10).toFixed(1) + 'px');
 target.style.setProperty('--lx', (dx * 5).toFixed(1) + 'px');
 target.style.setProperty('--ly', (-dy * 5).toFixed(1) + 'px');
-target.style.setProperty('--tz', hasInputs ? '3px' : '9px');
-target.style.setProperty('--sc', hasInputs ? '1.002' : '1.008');
+target.style.setProperty('--tz', hasInputs ? '3px' : '10px');
+target.style.setProperty('--sc', hasInputs ? '1.002' : '1.007');
 target.classList.add('twix-3d-tilt');
 }
 document.addEventListener('pointermove', function (e) {
-if (e.pointerType === 'touch') return;
 lastEv = e;
-if (!rafId) rafId = window.requestAnimationFrame(applyPointerFrame);
+if (!rafId) rafId = window.requestAnimationFrame(applyFrame);
 }, { passive: true });
 document.addEventListener('pointerleave', function () {
 if (activeCard) {
@@ -203,15 +191,15 @@ if (isReduced() || document.hidden) return;
 var btn = e.target && e.target.closest ? e.target.closest('button:not(:disabled), a') : null;
 if (btn && typeof e.clientX === 'number') {
 updateSpecular(btn, e.clientX, e.clientY);
-if (ov) {
+if (layers.ov) {
 var rp = document.createElement('span');
 rp.className = 'twix-fx-ripple';
 rp.style.left = e.clientX + 'px';
 rp.style.top = e.clientY + 'px';
-ov.appendChild(rp);
+layers.ov.appendChild(rp);
 setTimeout(function () {
 if (rp.parentNode) rp.parentNode.removeChild(rp);
-}, 480);
+}, 520);
 }
 }
 var card = e.target && e.target.closest ? e.target.closest('.rounded-3xl, .rounded-2xl') : null;
