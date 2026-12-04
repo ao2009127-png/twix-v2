@@ -2192,7 +2192,7 @@ exitRoom();
 useEffect(() => {
 if (!activeCode || !currentCustomer || needPin) return;
 loadRoom(activeCode, '', false);
-const iv = setInterval(() => { if (!document.hidden) loadRoom(activeCode, '', true); }, 5000);
+const iv = setInterval(() => { if (!document.hidden) loadRoom(activeCode, '', true); }, 25000);
 const ch = sb ? sb.channel('sq-' + activeCode).on('postgres_changes', { event: '*', schema: 'public', table: 'squad_messages', filter: 'squad_code=eq.' + activeCode }, () => loadRoom(activeCode, '', true, true)).on('postgres_changes', { event: '*', schema: 'public', table: 'squad_calls', filter: 'squad_code=eq.' + activeCode }, () => loadRoom(activeCode, '', true, true)).subscribe() : null;
 return () => { clearInterval(iv); if (ch && sb) sb.removeChannel(ch); };
 }, [activeCode, currentCustomer?.phone, custSettings.hideOnline, needPin]);
