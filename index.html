@@ -386,10 +386,13 @@ xhr.onabort = () => { if (xhrOut) xhrOut.current = null; twixApi('/media/delete'
 xhr.send(fileBlob);
 }));
 }
+const __twixMediaCache = {};
 async function getPrivateMediaUrl(path, customerPhone = '') {
 if (!path) return null;
 if (/^https?:\/\//i.test(path) || String(path).startsWith('data:')) return path;
-try { const d = await twixApi('/signed-url', { path, bucket: 'twix-private', customerPhone }); return d?.signedUrl || null; } catch (e) { return null; }
+const ck = path + '|' + customerPhone, hit = __twixMediaCache[ck];
+if (hit && hit.exp > Date.now()) return hit.url;
+try { const d = await twixApi('/signed-url', { path, bucket: 'twix-private', customerPhone }); if (d?.signedUrl) { if (Object.keys(__twixMediaCache).length > 200) Object.keys(__twixMediaCache).slice(0, 80).forEach(k => delete __twixMediaCache[k]); __twixMediaCache[ck] = { url: d.signedUrl, exp: Date.now() + 1200000 }; return d.signedUrl; } return null; } catch (e) { return null; }
 }
 function PrivateImg({ src, phone = '', className = '', zoomable = true, onLoaded = null }) {
 const [url, setUrl] = useState(''); const retriedRef = useRef(false);
