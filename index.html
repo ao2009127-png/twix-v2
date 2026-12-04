@@ -2051,8 +2051,10 @@ return;
 if (alive) setRinging(null);
 } catch (e) {}
 };
-checkCalls(); const iv = setInterval(checkCalls, 6000);
-return () => { alive = false; clearInterval(iv); };
+checkCalls(); const iv = setInterval(checkCalls, 45000);
+let deb = 0; const onCallEvt = () => { clearTimeout(deb); deb = setTimeout(checkCalls, 400); };
+const ch = sb ? sb.channel('calls-watch-' + currentCustomer.phone).on('postgres_changes', { event: '*', schema: 'public', table: 'peer_calls' }, onCallEvt).on('postgres_changes', { event: '*', schema: 'public', table: 'squad_calls' }, onCallEvt).subscribe() : null;
+return () => { alive = false; clearInterval(iv); clearTimeout(deb); if (ch && sb) sb.removeChannel(ch); };
 }, [currentCustomer?.phone, mySquadsList?.length]);
 if (!ringing || page === 'squad_hub') return null;
 const rejectCall = async () => {
