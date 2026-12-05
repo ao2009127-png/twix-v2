@@ -262,26 +262,34 @@ const cl = (Array.isArray(arr) ? arr : []).map(t => ({ ...t, msgs: (t?.msgs || [
 return cl.length ? cl : defArr;
 };
 if (sb) { try { const patchB = (b) => { let p = Object.getPrototypeOf(b); while (p && p !== Object.prototype) { if (p.then && !p.catch) { p.catch = function(fn) { return this.then(null, fn); }; } p = Object.getPrototypeOf(p); } }; patchB(sb.from('_').select()); patchB(sb.from('_').update({})); patchB(sb.from('_').delete()); patchB(sb.rpc('_')); } catch (e) {} }
-const getCairoDateStr = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+const __fmtCairoDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' });
+const __fmtCairoHour = new Intl.DateTimeFormat('en-US', { timeZone: 'Africa/Cairo', hour: '2-digit', hourCycle: 'h23' });
+const __fmtCairoParts = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const __slotMsCache = new Map();
+const getCairoDateStr = (d = new Date()) => __fmtCairoDate.format(d);
 const getCairoTimeStr = (d = new Date(), lang = 'ar') => new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'ar-EG', { timeZone: 'Africa/Cairo', hour: 'numeric', minute: '2-digit', hour12: true }).format(d);
 const getCairoWeekKey = (d = new Date()) => { const dt = new Date(getCairoDateStr(d) + "T12:00:00Z"); dt.setUTCDate(dt.getUTCDate() - ((dt.getUTCDay() + 1) % 7)); return dt.toISOString().slice(0, 10); };
 const getCairoMonthKey = (d = new Date()) => getCairoDateStr(d).slice(0, 7);
-const getCairoHour = (d = new Date()) => Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Africa/Cairo', hour: '2-digit', hourCycle: 'h23' }).format(d));
+const getCairoHour = (d = new Date()) => Number(__fmtCairoHour.format(d));
 const getPrevDateStr = (dateStr) => { const d = new Date(dateStr + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
 const getNextDateStr = (dateStr) => { const d = new Date(dateStr + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
 const formatHour12 = (h, lang = 'ar') => { const h24 = ((Number(h) % 24) + 24) % 24, h12 = h24 % 12 || 12, isPM = h24 >= 12; return lang === 'en' ? (h12 + ":00 " + (isPM ? 'PM' : 'AM')) : (h12 + ":00 " + (h24 === 12 ? 'ظ' : (isPM ? 'م' : 'ص'))); };
 const formatTime12 = (tStr, lang = 'ar') => { if (!tStr || !String(tStr).includes(':')) return tStr || ''; const [hh, mm] = String(tStr).split(':'), h24 = ((Number(hh) % 24) + 24) % 24, h12 = h24 % 12 || 12, isPM = h24 >= 12, mPad = String(mm || '00').slice(0, 2).padStart(2, '0'); return lang === 'en' ? (h12 + ":" + mPad + " " + (isPM ? 'PM' : 'AM')) : (h12 + ":" + mPad + " " + (h24 === 12 ? 'ظ' : (isPM ? 'م' : 'ص'))); };
 const parseCairoSlotMs = (dateStr, timeStr) => {
 if (!dateStr || !timeStr) return 0;
+const ck = dateStr + '|' + timeStr;
+if (__slotMsCache.has(ck)) return __slotMsCache.get(ck);
 const [hh, mm] = String(timeStr).split(':'), tNorm = String(hh || '00').padStart(2, '0') + ":" + String(mm || '00').padStart(2, '0');
 const utcGuess = Date.parse(dateStr + "T" + tNorm + ":00Z"); if (isNaN(utcGuess)) return 0;
 const getOff = (ms) => {
-const pts = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(ms));
+const pts = __fmtCairoParts.formatToParts(new Date(ms));
 const g = (t) => pts.find(p => p.type === t)?.value || "00";
 return Date.parse(g("year") + "-" + g("month") + "-" + g("day") + "T" + g("hour") + ":" + g("minute") + ":00Z") - ms;
 };
-const off1 = getOff(utcGuess), off2 = getOff(utcGuess - off1);
-return utcGuess - off2;
+const res = utcGuess - getOff(utcGuess - getOff(utcGuess));
+if (__slotMsCache.size > 1500) __slotMsCache.clear();
+__slotMsCache.set(ck, res);
+return res;
 };
 const safeJSONParse = (k, f, store = localStorage) => { try { const r = store.getItem(k); if (!r) return f; const p = JSON.parse(r); return (p === null || p === undefined) ? f : p; } catch (e) { return f; } };
 const safeSetStorage = (k, v, store = localStorage) => { try { store.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); } catch (e) {} };
