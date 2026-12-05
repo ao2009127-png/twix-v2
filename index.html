@@ -678,9 +678,10 @@ function generateQRDataUrl(text) {
 try { if (window.qrcode) { const qr = window.qrcode(0, 'M'); qr.addData(String(text || 'TWIX')); qr.make(); return qr.createDataURL(6, 3); } } catch (e) {}
 return "https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=" + encodeURIComponent(String(text || 'TWIX'));
 }
-function QRImg({ text, size = 140, className = '' }) {
-return <div className="twix-qr-scanner relative block w-fit mx-auto rounded-2xl overflow-hidden"><img src={generateQRDataUrl(text)} width={size} height={size} alt="QR" className={"bg-white p-2 rounded-2xl mx-auto border-2 border-amber-500/40 " + className} /></div>;
-}
+const QRImg = React.memo(function QRImg({ text, size = 140, className = '' }) {
+const src = React.useMemo(() => generateQRDataUrl(text), [text]);
+return <div className="relative block w-fit mx-auto rounded-2xl overflow-hidden"><img src={src} width={size} height={size} alt="QR" className={"bg-white p-2 rounded-2xl mx-auto border-2 border-amber-500/40 " + className} /></div>;
+});
 function renderQRCardCanvas({ qrUrl, title, subtitle, config }) {
 return new Promise((resolve) => {
 const c = document.createElement('canvas'); c.width = 600; c.height = 800; const ctx = c.getContext('2d');
