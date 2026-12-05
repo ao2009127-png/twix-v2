@@ -882,12 +882,130 @@ playNotificationSound('cash'); return r;
 };
 return { updateCustomerPhoneAndMigrate, confirmBooking, rejectBooking, controlTimer, approveGift };
 }
-function AdminQRScannerModal({ allBookings, allCustomers = [], confirmBooking, todayStr, adminSecret = '', onBookingsSync = null, onOpenCustomer = null, onSetReceipt = null, onRefresh = null, onClose, lang }) {
+function CashierCustomerCard({ cust, allBookings = [], vipCardOrders = [], debts = [], allGifts = [], sessions = [], todayStr, adminSecret = '', isMaster = true, canDo = () => true, confirmBooking, onUpdateCust, onRefresh, onOpenDossier, onOpenChat, onViewMedia, onSetReceipt, onRescan = null }) {
 const { showAlert, toast, showConfirm } = useTwixUI();
+const [busy, setBusy] = useState(false), [autoMsg, setAutoMsg] = useState('');
+const [chargeAmt, setChargeAmt] = useState(''), [deductAmt, setDeductAmt] = useState(''), [deductReason, setDeductReason] = useState('حساب لعب وكافتيريا');
+const [cardStatus, setCardStatus] = useState(null);
+useEffect(() => {
+let alive = true; setCardStatus(null); setAutoMsg(''); setChargeAmt(''); setDeductAmt('');
+twixApi('/admin', { action: 'vip_card_op', op: 'pos_lookup', query: cust.phone }, { adminSecret }).then(r => { if (alive && r?.card) setCardStatus(r.card); }).catch(() => {});
+return () => { alive = false; };
+}, [cust.phone]);
+const custAllBks = (allBookings || []).filter(b => b.phone === cust.phone);
+const trust = computeTrustScore(cust, custAllBks);
+const lvl = calculateInfiniteLevel(cust.xp || 0, cust.hours_played || 0, 'ar');
+const custDebts = (debts || []).filter(d => !d.paid && d.phone === cust.phone);
+const totalDebt = custDebts.reduce((s, d) => s + Number(d.amount || 0), 0);
+const liveSes = (sessions || []).find(s => (s.customer_phone || s.customerPhone) === cust.phone);
+const custBks = custAllBks.filter(b => b.date >= todayStr && ['awaiting_admin_approval', 'confirmed'].includes(b.status) && !b.checked_in && b.timer_status !== 'finished');
+const custGifts = (allGifts || []).filter(g => (g.customer_phone || g.customerPhone) === cust.phone && ['pending_admin', 'approved_scheduled'].includes(g.status));
+const ordCard = (vipCardOrders || []).find(o => o.customer_phone === cust.phone && o.status === 'approved');
+const vipCode = String(cardStatus?.card_code || ordCard?.card_code || getCustomerVipCode(cust)).toUpperCase();
+const cardState = cardStatus?.status || 'active';
+const allowPos = isMaster || canDo('vip_pos'), allowCrm = isMaster || canDo('crm_view');
+const handleQuickCharge = async (e) => {
+e.preventDefault(); const amt = Number(chargeAmt || 0);
+if (amt <= 0 || busy) return;
+setBusy(true);
+try {
+await twixApi('/admin', { action: 'cash_topup', phone: cust.phone, amount: amt }, { adminSecret });
+onUpdateCust?.(p => p ? { ...p, wallet_balance: Number(p.wallet_balance || 0) + amt } : p);
+onRefresh?.(); setChargeAmt(''); playNotificationSound('cash'); toast('✅ تم شحن ' + amt + 'ج في كارت العميل كاش!');
+} catch (er) { showAlert(er?.message || 'تعذر الشحن'); } finally { setBusy(false); }
+};
+const handleQuickDeduct = async (e) => {
+e.preventDefault(); const amt = Number(deductAmt || 0);
+if (amt <= 0 || busy) return;
+if (cust.status === 'banned') return showAlert('🚫 حساب العميل محظور!');
+if (cardState !== 'active') return showAlert('❄️ هذا الكارت مجمّد أو ملغي لا يمكن الخصم منه!');
+const curBal = Number(cust.wallet_balance || 0);
+if (curBal < amt) return showAlert('⚠️ رصيد الكارت الحالي (' + curBal + 'ج) لا يكفي لخصم ' + amt + 'ج!');
+if (!(await showConfirm('تأكيد خصم ' + amt + 'ج من كارت ' + cust.name + '؟', 'خصم من كارت VIP', true))) return;
+setBusy(true);
+try {
+const reason = deductReason.trim() || 'دفع حساب عبر كارت TWIX VIP';
+await twixApi('/admin', { action: 'dossier_edit', phone: cust.phone, walDelta: -amt, reason }, { adminSecret });
+const newBal = curBal - amt;
+onUpdateCust?.(p => p ? { ...p, wallet_balance: newBal } : p);
+onRefresh?.(); setDeductAmt(''); playNotificationSound('cash'); toast('💳 تم سحب ' + amt + 'ج من كارت العميل بنجاح!');
+onSetReceipt?.({ ref: 'VIP-' + Date.now().toString(36).toUpperCase().slice(-5), devName: '💳 دفع عبر كارت TWIX VIP', customerName: cust.name, durationMins: 0, totalCost: amt, date: todayStr, time: getCairoTimeStr(), snacksSummary: reason + ' (المتبقي في الكارت: ' + newBal + ' ج.م)' });
+} catch (er) { showAlert(er?.message || 'تعذر الخصم'); } finally { setBusy(false); }
+};
+const handlePayDebt = async (d) => {
+if (busy || !(await showConfirm('تحصيل شكك ' + d.amount + 'ج كاش للدرج؟'))) return;
+setBusy(true);
+try { await twixApi('/admin', { action: 'debt_pay', id: d.id }, { adminSecret }); onRefresh?.(); playNotificationSound('cash'); toast('✓ تم سداد الشكك!'); }
+catch (er) { showAlert(er?.message || 'تعذر السداد'); } finally { setBusy(false); }
+};
+const handleGiftAction = async (g) => {
+if (busy) return; setBusy(true);
+try {
+if (g.status === 'approved_scheduled') { await twixApi('/admin', { action: 'crud', table: 'gifts', op: 'update', query: 'id=eq.' + encodeURIComponent(g.id), data: { status: 'claimed' } }, { adminSecret }); toast('✅ تم تسليم الهدية!'); }
+else { await twixApi('/admin', { action: 'gift_review', id: g.id, approve: true, date: todayStr, time: '18:00', validDays: 7 }, { adminSecret }); toast('✓ تم اعتماد الهدية!'); }
+onRefresh?.(); playNotificationSound('cash');
+} catch (er) { showAlert(er?.message || 'خطأ'); } finally { setBusy(false); }
+};
+return (
+<div className="p-3.5 bg-neutral-950 rounded-2xl border-2 border-amber-500 space-y-2.5 text-right text-xs">
+<div className="flex justify-between items-start gap-2">
+<div className="flex items-center gap-2.5 min-w-0">
+{(cust.avatar_url || cust.avatarUrl) && <img src={cust.avatar_url || cust.avatarUrl} onClick={() => window.__twixLightbox?.(cust.avatar_url || cust.avatarUrl)} className="w-12 h-12 rounded-full object-cover border-2 border-amber-500 shrink-0 cursor-zoom-in" />}
+<div className="min-w-0">
+<strong className="text-amber-400 text-sm block truncate">💳 {cust.name}</strong>
+<span className="font-mono text-[10px] text-cyan-300 block truncate">{vipCode} | {lvl.badge} Lv.{lvl.level}</span>
+<span className="font-mono text-[10px] text-neutral-400">📞 {cust.phone} {cust.whatsapp_phone && cust.whatsapp_phone !== cust.phone ? ('• 💬 ' + cust.whatsapp_phone) : ''}</span>
+</div>
+</div>
+<div className="flex flex-col items-end gap-1 shrink-0">
+<span className={"px-2 py-0.5 rounded-full text-[9px] font-black " + (cust.status === 'banned' ? 'bg-rose-600 text-white' : (cust.status === 'pending_approval' ? 'bg-amber-500 text-black' : 'bg-emerald-500/20 text-emerald-300'))}>{trStatus(cust.status || 'active', 'ar')}</span>
+{cardState !== 'active' && <span className="px-2 py-0.5 rounded-full text-[9px] font-black bg-rose-600 text-white">❄️ كارت {trStatus(cardState, 'ar')}</span>}
+</div>
+</div>
+{cust.status === 'banned' && <div className="p-2 bg-rose-950/70 border border-rose-500 rounded-xl text-rose-200 font-black text-[11px]">🚫 حساب محظور: {cust.ban_reason || 'مخالفة اللوائح'}</div>}
+<div className="p-3 bg-gradient-to-r from-neutral-900 to-black rounded-xl border border-amber-500/50 grid grid-cols-3 gap-2 text-center">
+<div><span className="text-neutral-400 block text-[9px]">رصيد الفيزا</span><strong className="text-emerald-400 font-mono text-lg font-black">{cust.wallet_balance || 0}ج</strong></div>
+<div><span className="text-neutral-400 block text-[9px]">ساعات شهرية</span><strong className="text-purple-300 font-mono text-[11px] block">PS5: {cust.prepaid_ps5_hours || 0}س</strong><strong className="text-cyan-300 font-mono text-[11px]">PS4: {cust.prepaid_ps4_hours || 0}س</strong></div>
+<div><span className="text-neutral-400 block text-[9px]">الالتزام وساعاته</span><strong className={"font-mono text-sm font-black " + (trust.score >= 75 ? 'text-emerald-400' : 'text-rose-400')}>{trust.score}%</strong><span className="block text-[9px] text-neutral-400 font-mono">{Number(cust.hours_played || 0).toFixed(1)}س لعب</span></div>
+</div>
+<div className="p-2 bg-neutral-900 rounded-xl border border-neutral-800 space-y-1 text-[10px]">
+<div className="flex flex-wrap justify-between gap-1 text-neutral-300">
+<span>📊 حضر: <strong>{trust.attended}</strong> • تأخير: <strong>{trust.late}</strong> • غياب: <strong className={trust.noShows ? 'text-rose-400' : ''}>{trust.noShows}</strong></span>
+{cust.birth_verified && <span className="text-pink-300 font-bold">🎂 ميلاد موثق</span>}
+</div>
+{(cust.fav_game || cust.fav_drink) && <div className="text-cyan-200">🎮 {cust.fav_game || '—'} | ☕ {cust.fav_drink || '—'}</div>}
+{cust.trust_note && <div className="p-1.5 bg-amber-500/10 border border-amber-500/30 rounded-lg text-amber-200 font-bold">📝 ملاحظة الإدارة: {cust.trust_note}</div>}
+</div>
+{totalDebt > 0 && <div className="p-2.5 bg-rose-950/40 border border-rose-500 rounded-xl space-y-1.5">
+<div className="flex justify-between items-center"><strong className="text-rose-300 text-[11px]">🚨 عليه شكك غير مدفوع: {totalDebt} ج.م</strong></div>
+{custDebts.map(d => <div key={d.id} className="flex justify-between items-center bg-black/40 p-1.5 rounded-lg text-[10px]"><span>{d.note || 'شكك'} ({d.amount}ج • {d.due_date || d.date})</span>{(isMaster || canDo('debts')) && <button type="button" disabled={busy} onClick={() => handlePayDebt(d)} className="px-2 py-0.5 bg-emerald-500 text-black font-black rounded">سداد ✓</button>}</div>)}
+</div>}
+{liveSes && <div className="p-2 bg-emerald-500/15 border border-emerald-500/40 rounded-xl text-[10px] text-emerald-200 font-bold">🎮 جالس الآن في الصالة: {liveSes.dev_name || liveSes.devName} ({liveSes.mode === 'multi' ? 'ملتي' : 'فردي'})</div>}
+{custGifts.length > 0 && <div className="p-2 bg-pink-500/15 border border-pink-500/40 rounded-xl space-y-1">{custGifts.map(g => <div key={g.id} className="flex justify-between items-center text-[10px]"><span className="text-pink-200 font-bold">🎁 {g.title} ({trStatus(g.status, 'ar')})</span>{(isMaster || canDo('gifts_review')) && <button type="button" disabled={busy} onClick={() => handleGiftAction(g)} className="px-2 py-0.5 bg-pink-500 text-black font-black rounded">{g.status === 'approved_scheduled' ? '✅ تسليم' : '✓ اعتماد'}</button>}</div>)}</div>}
+{custBks.length > 0 && <div className="space-y-1.5">{custBks.slice(0, 3).map(b => <div key={b.id} className="p-2 bg-emerald-500/15 border border-emerald-500/40 rounded-xl space-y-1 text-[10px]"><div className="flex justify-between"><strong className="text-emerald-300">📅 {b.ref} ({b.date === todayStr ? 'اليوم' : b.date} • {formatTime12(b.time, 'ar')})</strong><span className="font-mono text-amber-300">{b.total_cost}ج</span></div><div className="text-neutral-300">{b.devices_summary}</div>{b.date === todayStr && (isMaster || canDo('bookings')) && !autoMsg && <button type="button" disabled={busy} onClick={async () => { setBusy(true); try { const r = await confirmBooking(b, { checkInNow: true }); setAutoMsg(r?.msg || 'تم التفعيل ✅'); toast('✅ تم تفعيل الحجز!'); } catch (e) { showAlert(e.message); } finally { setBusy(false); } }} className="w-full py-1.5 bg-emerald-500 text-black font-black rounded-lg">{busy ? '⏳' : '✅ تفعيل وبدء الحجز الآن'}</button>}</div>)}{autoMsg && <div className="text-emerald-200 font-black text-center p-1.5 bg-emerald-500/20 rounded-xl">✅ {autoMsg}</div>}</div>}
+{allowPos && cust.status !== 'banned' && cardState === 'active' && <form onSubmit={handleQuickDeduct} className="p-2.5 bg-rose-950/20 border border-rose-500/50 rounded-xl space-y-1.5">
+<strong className="text-rose-300 text-[10px] block">➖ خصم / سحب حساب من الكارت (POS):</strong>
+<div className="flex gap-1.5"><input required type="number" min={1} max={Math.max(1, Number(cust.wallet_balance || 0))} value={deductAmt} onChange={e => setDeductAmt(e.target.value)} placeholder="المبلغ (ج)" className="w-24 bg-neutral-900 p-1.5 rounded-lg text-rose-300 font-mono font-bold text-center" /><input value={deductReason} onChange={e => setDeductReason(e.target.value)} placeholder="البيان..." className="flex-1 bg-neutral-900 p-1.5 rounded-lg text-white text-[10px]" /><button disabled={busy || !deductAmt || Number(cust.wallet_balance || 0) < Number(deductAmt)} className="px-3 bg-rose-600 hover:bg-rose-500 text-white font-black rounded-lg text-[10px] shrink-0">{busy ? '⏳' : 'خصم وبون 🖨️'}</button></div>
+</form>}
+{allowCrm && <form onSubmit={handleQuickCharge} className="p-2.5 bg-emerald-950/20 border border-emerald-500/50 rounded-xl space-y-1.5">
+<strong className="text-emerald-300 text-[10px] block">➕ شحن رصيد كاش في الكارت (يدخل الدرج):</strong>
+<div className="flex gap-1.5"><input required type="number" min={5} value={chargeAmt} onChange={e => setChargeAmt(e.target.value)} placeholder="المبلغ (ج)" className="flex-1 bg-neutral-900 p-1.5 rounded-lg text-emerald-400 font-mono font-bold text-center" /><button disabled={busy || !chargeAmt} className="px-4 bg-emerald-500 text-black font-black rounded-lg text-[10px] shrink-0">{busy ? '⏳' : 'شحن كاش 💰'}</button></div>
+</form>}
+<div className="flex flex-wrap gap-1.5 pt-1">
+{allowCrm && onOpenDossier && <button type="button" onClick={() => onOpenDossier(cust)} className="flex-1 py-2 bg-neutral-800 text-amber-300 font-bold rounded-xl text-[10px]">📁 الملف الكامل</button>}
+{(isMaster || canDo('chats')) && onOpenChat && <button type="button" onClick={() => onOpenChat(cust.phone)} className="px-3 py-2 bg-neutral-800 text-cyan-300 font-bold rounded-xl text-[10px]">💬 شات</button>}
+{onViewMedia && <button type="button" onClick={() => onViewMedia('', cust.phone)} className="px-3 py-2 bg-neutral-800 text-purple-300 font-bold rounded-xl text-[10px]">🪪 البطاقة</button>}
+<a href={getWhatsAppUrl(cust.whatsapp_phone || cust.phone, 'general', {}, 'ar')} target="_blank" rel="noopener noreferrer" className="px-3 py-2 bg-emerald-600/30 text-emerald-300 font-bold rounded-xl text-[10px]">واتساب</a>
+{onRescan && <button type="button" onClick={onRescan} className="w-full py-2 bg-neutral-800 text-white rounded-xl font-bold text-[10px]">📷 مسح كارت أو كود آخر</button>}
+</div>
+</div>
+);
+}
+function AdminQRScannerModal({ allBookings, allCustomers = [], vipCardOrders = [], debts = [], allGifts = [], sessions = [], isMaster = true, canDo = () => true, confirmBooking, todayStr, adminSecret = '', onBookingsSync = null, onOpenCustomer = null, onOpenChat = null, onViewMedia = null, onSetReceipt = null, onRefresh = null, onClose, lang }) {
+const { showAlert, toast } = useTwixUI();
 const [facing, setFacing] = useState('environment'), [torch, setTorch] = useState(false), [canTorch, setCanTorch] = useState(false);
 const [camErr, setCamErr] = useState(''), [manualCode, setManualCode] = useState(''), [matchedBk, setMatchedBk] = useState(null), [matchedCust, setMatchedCust] = useState(null), [nfcScanning, setNfcScanning] = useState(false), [busy, setBusy] = useState(false);
 const [autoAct, setAutoAct] = useState(true), [autoMsg, setAutoMsg] = useState('');
-const [chargeAmt, setChargeAmt] = useState(''), [deductAmt, setDeductAmt] = useState(''), [deductReason, setDeductReason] = useState('حساب لعب وكافتيريا');
 const videoRef = useRef(null), canvasRef = useRef(null), streamRef = useRef(null), timerRef = useRef(null), lockedRef = useRef(false), nfcAbortRef = useRef(null);
 const stopCam = () => { clearTimeout(timerRef.current); try { streamRef.current?.getTracks().forEach(t => t.stop()); } catch (e) {} streamRef.current = null; try { nfcAbortRef.current?.abort(); } catch (e) {} nfcAbortRef.current = null; setNfcScanning(false); };
 const extractRef = (raw) => {
@@ -911,25 +1029,29 @@ setNfcScanning(true);
 toast('📡 قرّب كارت الـ VIP لظهر الموبايل الآن...');
 ndef.onreading = (ev) => {
 for (const rec of (ev.message?.records || [])) {
-try { const dec = new TextDecoder(rec.encoding || 'utf-8').decode(rec.data); if (dec) { handleDecoded(dec); break; } } catch (e) {}
+const dec = extractNdefText(rec);
+if (dec) { handleDecoded(dec); break; }
 }
 };
 } catch (er) { setNfcScanning(false); showAlert(er?.message || 'تأكد من تفعيل NFC في إعدادات هاتف الكاشير.'); }
 };
 const handleDecoded = async (raw) => {
 if (!raw || lockedRef.current) return;
-const sRaw = String(raw || '').trim(), vipM = sRaw.match(/[?&]vip=([^&#]+)/i), vipKey = vipM ? decodeURIComponent(vipM[1]).trim().toUpperCase() : sRaw.toUpperCase();
-const foundCust = (allCustomers || []).find(c => {
-const vc = getCustomerVipCode(c).toUpperCase(), pc = String(c.public_id || '').toUpperCase(), rc = String(c.my_referral_code || '').toUpperCase();
-return (vipM && (vc === vipKey || pc === vipKey || rc === vipKey)) || (!vipM && (vc === vipKey || c.phone === cleanPhone(sRaw)));
-});
+let foundCust = findCustomerByVipInput(raw, allCustomers, vipCardOrders);
 if (foundCust) {
-lockedRef.current = true; stopCam(); setAutoMsg(''); setMatchedBk(null); setMatchedCust(foundCust); setChargeAmt(''); setDeductAmt(''); playNotificationSound('cash'); return;
+lockedRef.current = true; stopCam(); setAutoMsg(''); setMatchedBk(null); setMatchedCust(foundCust); playNotificationSound('cash'); return;
 }
 const refKey = extractRef(raw); if (!refKey) return;
 let found = findBk(allBookings, refKey);
 if (!found) {
-try { const d = await twixApi('/admin', { action: 'dashboard' }, { adminSecret }); if (Array.isArray(d?.bookings)) { onBookingsSync?.(d.bookings); found = findBk(d.bookings, refKey); } } catch (e) {}
+try {
+const d = await twixApi('/admin', { action: 'dashboard' }, { adminSecret });
+if (Array.isArray(d?.customers)) {
+foundCust = findCustomerByVipInput(raw, d.customers, d.vipCardOrders || vipCardOrders);
+if (foundCust) { onRefresh?.(); lockedRef.current = true; stopCam(); setAutoMsg(''); setMatchedBk(null); setMatchedCust(foundCust); playNotificationSound('cash'); return; }
+}
+if (Array.isArray(d?.bookings)) { onBookingsSync?.(d.bookings); found = findBk(d.bookings, refKey); }
+} catch (e) {}
 }
 if (!found) return toast('كود غير مطابق لأي حجز أو عميل: ' + refKey.slice(0, 20), 'err');
 lockedRef.current = true; stopCam(); setAutoMsg(''); setMatchedCust(null); setMatchedBk(found); playNotificationSound('cash');
@@ -940,6 +1062,11 @@ try { const r = await confirmBooking(found, { checkInNow: true }); setAutoMsg(r?
 catch (e) { showAlert(e?.message || 'Error'); } finally { setBusy(false); }
 }
 };
+useEffect(() => {
+if (!matchedCust) return;
+const fresh = (allCustomers || []).find(c => c.phone === matchedCust.phone);
+if (fresh) setMatchedCust(fresh);
+}, [allCustomers]);
 useEffect(() => {
 if (matchedBk || matchedCust) return;
 let alive = true, wl = null; reqWakeLock().then(w => wl = w); lockedRef.current = false;
@@ -978,68 +1105,11 @@ catch (e) { showAlert(e?.message || 'Error'); } finally { setBusy(false); }
 };
 const isBad = matchedBk && ['rejected', 'cancelled_auto', 'cancelled_emergency'].includes(matchedBk.status);
 const isDone = matchedBk && (matchedBk.checked_in || matchedBk.timer_status === 'finished');
-const custTodayBk = matchedCust && (allBookings || []).find(b => b.phone === matchedCust.phone && b.date === todayStr && ['awaiting_admin_approval', 'confirmed'].includes(b.status) && !b.checked_in && b.timer_status !== 'finished');
-const handleQuickCharge = async (e) => {
-e.preventDefault(); const amt = Number(chargeAmt || 0);
-if (amt <= 0 || !matchedCust || busy) return;
-setBusy(true);
-try {
-await twixApi('/admin', { action: 'cash_topup', phone: matchedCust.phone, amount: amt }, { adminSecret });
-setMatchedCust(p => p ? { ...p, wallet_balance: Number(p.wallet_balance || 0) + amt } : p);
-onRefresh?.(); setChargeAmt(''); playNotificationSound('cash'); toast('✅ تم شحن ' + amt + 'ج في كارت العميل كاش!');
-} catch (er) { showAlert(er?.message || 'تعذر الشحن'); } finally { setBusy(false); }
-};
-const handleQuickDeduct = async (e) => {
-e.preventDefault(); const amt = Number(deductAmt || 0);
-if (amt <= 0 || !matchedCust || busy) return;
-if (matchedCust.status === 'banned') return showAlert('🚫 حساب العميل محظور!');
-const cardCheck = await twixApi('/admin', { action: 'vip_card_op', op: 'pos_lookup', query: matchedCust.phone }, { adminSecret }).catch(() => null);
-if (cardCheck?.card && cardCheck.card.status !== 'active') return showAlert('❄️ هذا الكارت مجمّد أو ملغي لا يمكن الخصم منه!');
-const curBal = Number(matchedCust.wallet_balance || 0);
-if (curBal < amt) return showAlert('⚠️ رصيد الكارت الحالي (' + curBal + 'ج) لا يكفي لخصم ' + amt + 'ج!');
-if (!(await showConfirm('تأكيد خصم ' + amt + 'ج من كارت ' + matchedCust.name + '؟', 'خصم من كارت VIP', true))) return;
-setBusy(true);
-try {
-const reason = deductReason.trim() || 'دفع حساب عبر كارت TWIX VIP';
-await twixApi('/admin', { action: 'dossier_edit', phone: matchedCust.phone, walDelta: -amt, reason }, { adminSecret });
-const newBal = curBal - amt;
-setMatchedCust(p => p ? { ...p, wallet_balance: newBal } : p);
-onRefresh?.(); setDeductAmt(''); playNotificationSound('cash'); toast('💳 تم سحب ' + amt + 'ج من كارت العميل بنجاح!');
-if (onSetReceipt) {
-onSetReceipt({
-ref: 'VIP-' + Date.now().toString(36).toUpperCase().slice(-5),
-devName: '💳 دفع عبر كارت TWIX VIP',
-customerName: matchedCust.name,
-durationMins: 0,
-totalCost: amt,
-date: todayStr,
-time: getCairoTimeStr(),
-snacksSummary: reason + ' (المتبقي في الكارت: ' + newBal + ' ج.م)'
-});
-}
-} catch (er) { showAlert(er?.message || 'تعذر الخصم'); } finally { setBusy(false); }
-};
 return (
-<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4 text-xs"><div className="bg-neutral-900 border-2 border-purple-500 rounded-3xl p-5 max-w-sm w-full space-y-3 text-center max-h-[92vh] overflow-y-auto no-scrollbar">
-<div className="flex justify-between items-center"><strong className="text-purple-300 text-sm">💳 ماكينة TWIX POS (حجوزات + فيزا VIP)</strong><button onClick={() => { stopCam(); onClose(); }}>✕</button></div>
+<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4 text-xs"><div className="bg-neutral-900 border-2 border-purple-500 rounded-3xl p-5 max-w-md w-full space-y-3 text-center max-h-[92vh] overflow-y-auto no-scrollbar">
+<div className="flex justify-between items-center"><strong className="text-purple-300 text-sm">💳 ماكينة TWIX POS (حجوزات + كروت VIP)</strong><button onClick={() => { stopCam(); onClose(); }}>✕</button></div>
 {matchedCust ? (
-<div className="p-3.5 bg-neutral-950 rounded-2xl border-2 border-amber-500 space-y-2.5 text-right">
-<div className="flex items-center gap-2.5">{(matchedCust.avatar_url || matchedCust.avatarUrl) && <img src={matchedCust.avatar_url || matchedCust.avatarUrl} className="w-12 h-12 rounded-full object-cover border-2 border-amber-500" />}<div><strong className="text-amber-400 text-sm block">💳 {matchedCust.name}</strong><span className="font-mono text-[10px] text-cyan-300">{getCustomerVipCode(matchedCust)}</span></div></div>
-<div className="p-3 bg-gradient-to-r from-neutral-900 to-black rounded-xl border border-amber-500/50 flex justify-between items-center"><div><span className="text-neutral-400 block text-[9px]">رصيد الفيزا الحالي:</span><strong className="text-emerald-400 font-mono text-xl font-black">{matchedCust.wallet_balance || 0} ج.م</strong></div><div className="text-left font-mono text-[10px] text-purple-300"><div>PS5: {matchedCust.prepaid_ps5_hours || 0}س</div><div>PS4: {matchedCust.prepaid_ps4_hours || 0}س</div></div></div>
-<form onSubmit={handleQuickDeduct} className="p-2.5 bg-rose-950/20 border border-rose-500/50 rounded-xl space-y-1.5">
-<strong className="text-rose-300 text-[10px] block">➖ خصم / سحب حساب من الكارت (POS):</strong>
-<div className="flex gap-1.5"><input required type="number" min={1} max={matchedCust.wallet_balance || 1} value={deductAmt} onChange={e => setDeductAmt(e.target.value)} placeholder="المبلغ (ج)" className="w-24 bg-neutral-900 p-1.5 rounded-lg text-rose-300 font-mono font-bold text-center" /><input value={deductReason} onChange={e => setDeductReason(e.target.value)} placeholder="البيان..." className="flex-1 bg-neutral-900 p-1.5 rounded-lg text-white text-[10px]" /><button disabled={busy || !deductAmt || Number(matchedCust.wallet_balance || 0) < Number(deductAmt)} className="px-3 bg-rose-600 hover:bg-rose-500 text-white font-black rounded-lg text-[10px] shrink-0">{busy ? '⏳' : 'خصم وبون 🖨️'}</button></div>
-</form>
-<form onSubmit={handleQuickCharge} className="p-2.5 bg-emerald-950/20 border border-emerald-500/50 rounded-xl space-y-1.5">
-<strong className="text-emerald-300 text-[10px] block">➕ شحن رصيد كاش في الكارت (يدخل الدرج):</strong>
-<div className="flex gap-1.5"><input required type="number" min={5} value={chargeAmt} onChange={e => setChargeAmt(e.target.value)} placeholder="المبلغ (ج)" className="flex-1 bg-neutral-900 p-1.5 rounded-lg text-emerald-400 font-mono font-bold text-center" /><button disabled={busy || !chargeAmt} className="px-4 bg-emerald-500 text-black font-black rounded-lg text-[10px] shrink-0">{busy ? '⏳' : 'شحن كاش 💰'}</button></div>
-</form>
-{custTodayBk && <div className="p-2 bg-emerald-500/15 border border-emerald-500/40 rounded-xl space-y-1.5"><span className="text-emerald-300 font-bold block">📅 حجز اليوم: {custTodayBk.ref} ({formatTime12(custTodayBk.time, 'ar')})</span>{autoMsg ? <div className="text-emerald-200 font-black">✅ {autoMsg}</div> : <button disabled={busy} onClick={async () => { setBusy(true); try { const r = await confirmBooking(custTodayBk, { checkInNow: true }); setAutoMsg(r?.msg || 'تم التفعيل ✅'); toast('✅ تم تفعيل الحجز!'); } catch (e) { showAlert(e.message); } finally { setBusy(false); } }} className="w-full py-2 bg-emerald-500 text-black font-black rounded-xl">{busy ? '⏳' : '✅ تفعيل وبدء الحجز الآن'}</button>}</div>}
-<div className="flex gap-1.5 pt-1">
-{onOpenCustomer && <button onClick={() => { stopCam(); onClose(); onOpenCustomer(matchedCust); }} className="flex-1 py-2 bg-neutral-800 text-amber-300 font-bold rounded-xl text-[10px]">📁 الملف الكامل</button>}
-<button onClick={() => { setMatchedCust(null); setAutoMsg(''); }} className="flex-1 py-2 bg-neutral-800 text-white rounded-xl font-bold text-[10px]">📷 مسح كارت آخر</button>
-</div>
-</div>
+<CashierCustomerCard cust={matchedCust} allBookings={allBookings} vipCardOrders={vipCardOrders} debts={debts} allGifts={allGifts} sessions={sessions} todayStr={todayStr} adminSecret={adminSecret} isMaster={isMaster} canDo={canDo} confirmBooking={confirmBooking} onUpdateCust={setMatchedCust} onRefresh={onRefresh} onOpenDossier={c => { stopCam(); onClose(); onOpenCustomer?.(c); }} onOpenChat={ph => { stopCam(); onClose(); onOpenChat?.(ph); }} onViewMedia={onViewMedia} onSetReceipt={onSetReceipt} onRescan={() => { setMatchedCust(null); setAutoMsg(''); }} />
 ) : matchedBk ? (
 <div className="p-3.5 bg-neutral-950 rounded-2xl border border-amber-500/40 space-y-2 text-right">
 <div className="flex justify-between items-center"><strong className="text-amber-400 font-mono text-base">{matchedBk.ref}</strong><span className="px-2 py-0.5 bg-neutral-900 rounded text-[10px] font-bold text-cyan-300">{trStatus(matchedBk.status, 'ar')}</span></div>
