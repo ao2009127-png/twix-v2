@@ -698,16 +698,16 @@ return "https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=" + encode
 function QRImg({ text, size = 140, className = '' }) {
 return <div className="twix-qr-scanner relative block w-fit mx-auto rounded-2xl overflow-hidden"><img src={generateQRDataUrl(text)} width={size} height={size} alt="QR" className={"bg-white p-2 rounded-2xl mx-auto border-2 border-amber-500/40 " + className} /></div>;
 }
-function renderQRCardCanvas({ qrUrl, title, subtitle, config }) {
+function renderQRCardCanvas({ qrUrl, title, subtitle, config, footer }) {
 return new Promise((resolve) => {
 const c = document.createElement('canvas'); c.width = 600; c.height = 800; const ctx = c.getContext('2d');
 ctx.fillStyle = '#0a0a0a'; ctx.fillRect(0, 0, 600, 800); ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 10; ctx.strokeRect(18, 18, 564, 764);
-ctx.fillStyle = '#f59e0b'; ctx.font = '900 30px Cairo, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(config.loungeName || 'TWIX Gaming Lounge', 300, 105);
-ctx.fillStyle = '#a3a3a3'; ctx.font = 'bold 18px Cairo, sans-serif'; ctx.fillText(config.cityLocation || 'مدينة الشروق', 300, 138);
+ctx.fillStyle = '#f59e0b'; ctx.font = '900 30px Cairo, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(config.loungeName || 'TWIX Gaming Lounge', 300, 105, 530);
+ctx.fillStyle = '#a3a3a3'; ctx.font = 'bold 18px Cairo, sans-serif'; ctx.fillText(config.cityLocation || 'مدينة الشروق', 300, 138, 530);
 ctx.fillStyle = '#ffffff'; ctx.fillRect(115, 170, 370, 370);
-ctx.fillStyle = '#ffffff'; ctx.font = '900 26px Cairo, sans-serif'; ctx.fillText(title, 300, 605);
-ctx.fillStyle = '#fbbf24'; ctx.font = 'bold 19px Cairo, sans-serif'; ctx.fillText(subtitle, 300, 650);
-ctx.fillStyle = '#737373'; ctx.font = 'bold 15px Cairo, sans-serif'; ctx.fillText('امسح الكود بكاميرا الموبايل للطلب والحجز 📱', 300, 730);
+ctx.fillStyle = '#ffffff'; ctx.font = '900 26px Cairo, sans-serif'; ctx.fillText(title, 300, 605, 530);
+ctx.fillStyle = '#fbbf24'; ctx.font = 'bold 19px Cairo, sans-serif'; ctx.fillText(subtitle, 300, 650, 530);
+ctx.fillStyle = '#737373'; ctx.font = 'bold 15px Cairo, sans-serif'; ctx.fillText(footer || 'امسح الكود بكاميرا الموبايل للطلب والحجز 📱', 300, 730, 530);
 const qi = new Image(); qi.crossOrigin = 'anonymous';
 qi.onload = () => {
 ctx.drawImage(qi, 135, 190, 330, 330);
