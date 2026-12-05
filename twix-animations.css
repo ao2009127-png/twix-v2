@@ -1,51 +1,73 @@
 :root {
 color-scheme: dark;
---tw-glass-void: rgba(3, 4, 8, 0.45);
---tw-glass-deep: rgba(2, 3, 6, 0.62);
---tw-glass-card: rgba(6, 8, 14, 0.38);
---tw-glass-border-rgb: 255, 255, 255;
---tw-ease-3d: cubic-bezier(0.16, 1, 0.3, 1);
---tw-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+--twix-glass-card: rgba(11, 13, 20, 0.62);
+--twix-glass-deep: rgba(5, 6, 10, 0.72);
+--twix-glass-btn: rgba(17, 20, 30, 0.7);
+--twix-ease-3d: cubic-bezier(0.22, 1, 0.36, 1);
+--twix-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 :is(html.twix-app, html.twix-admin-app) body {
-background-color: #020204 !important;
-background-image:
-radial-gradient(circle at 50% -10%, rgba(34, 211, 238, 0.12), transparent 48%),
-radial-gradient(circle at 10% 20%, rgba(245, 158, 11, 0.12), transparent 42%),
-radial-gradient(circle at 90% 80%, rgba(168, 85, 247, 0.14), transparent 46%),
-radial-gradient(circle at 50% 110%, rgba(16, 185, 129, 0.1), transparent 50%) !important;
-background-attachment: fixed !important;
+background-color: #040508 !important;
 position: relative;
 overflow-x: hidden;
-}
-:is(html.twix-app, html.twix-admin-app) body::before {
-content: "";
-position: fixed;
-inset: 0;
-pointer-events: none;
-z-index: 0;
-background:
-radial-gradient(ellipse 80% 50% at 50% 100%, rgba(34, 211, 238, 0.06), transparent 70%),
-repeating-radial-gradient(circle at 50% 100%, transparent 0, transparent 40px, rgba(255, 255, 255, 0.015) 41px, transparent 42px);
-opacity: 0.8;
 }
 :is(html.twix-app, html.twix-admin-app) #root {
 position: relative;
 z-index: 1;
 }
-html.twix-app #root > div.bg-\[\#080808\],
-html.twix-app #root > div.bg-\[\#060c18\],
-html.twix-app #root > div.bg-black {
+html.twix-app #root > div.bg-\[\#080808\] {
 background-color: transparent !important;
 }
-#twix-fx-caustics {
+html.twix-app #root > div.bg-\[\#060c18\] {
+background-color: rgba(4, 10, 26, 0.56) !important;
+}
+html.twix-app #root > div.bg-black {
+background-color: rgba(0, 0, 0, 0.78) !important;
+}
+#twix-fx-backdrop {
 position: fixed;
 inset: 0;
-width: 100%;
-height: 100%;
 pointer-events: none;
 z-index: 0;
-opacity: 0.65;
+overflow: hidden;
+}
+.twix-fx-orb {
+position: absolute;
+border-radius: 9999px;
+pointer-events: none;
+will-change: transform;
+}
+.twix-fx-orb-1 {
+width: 520px;
+height: 520px;
+top: -160px;
+left: -120px;
+background: radial-gradient(circle, rgba(245, 158, 11, 0.24) 0%, rgba(245, 158, 11, 0.06) 42%, transparent 70%);
+animation: twixOrbDriftA 16s ease-in-out infinite alternate;
+}
+.twix-fx-orb-2 {
+width: 480px;
+height: 480px;
+top: 8%;
+right: -140px;
+background: radial-gradient(circle, rgba(34, 211, 238, 0.2) 0%, rgba(34, 211, 238, 0.05) 42%, transparent 70%);
+animation: twixOrbDriftB 19s ease-in-out infinite alternate;
+}
+.twix-fx-orb-3 {
+width: 520px;
+height: 520px;
+bottom: -180px;
+right: 10%;
+background: radial-gradient(circle, rgba(168, 85, 247, 0.2) 0%, rgba(168, 85, 247, 0.05) 42%, transparent 70%);
+animation: twixOrbDriftA 22s ease-in-out infinite alternate-reverse;
+}
+.twix-fx-orb-4 {
+width: 420px;
+height: 420px;
+bottom: 6%;
+left: -100px;
+background: radial-gradient(circle, rgba(16, 185, 129, 0.16) 0%, rgba(16, 185, 129, 0.04) 42%, transparent 70%);
+animation: twixOrbDriftB 18s ease-in-out infinite alternate-reverse;
 }
 #twix-fx-overlay {
 position: fixed;
@@ -56,67 +78,96 @@ overflow: hidden;
 }
 .twix-fx-ripple {
 position: fixed;
-width: 18px;
-height: 18px;
-margin-left: -9px;
-margin-top: -9px;
+width: 14px;
+height: 14px;
+margin-left: -7px;
+margin-top: -7px;
 border-radius: 9999px;
-border: 2px solid rgba(255, 255, 255, 0.95);
-background: radial-gradient(circle, rgba(255, 255, 255, 0.8) 0%, rgba(34, 211, 238, 0.4) 40%, rgba(245, 158, 11, 0.2) 70%, transparent 100%);
-box-shadow: 0 0 20px rgba(34, 211, 238, 0.8), 0 0 35px rgba(245, 158, 11, 0.6);
-animation: twixRipplePrism 0.52s var(--tw-ease-3d) forwards;
+border: 1.5px solid rgba(254, 240, 138, 0.9);
+background: radial-gradient(circle, rgba(251, 191, 36, 0.35), rgba(34, 211, 238, 0.16) 55%, transparent);
+box-shadow: 0 0 18px rgba(251, 191, 36, 0.55);
+animation: twixRippleOut 0.45s var(--twix-ease-3d) forwards;
+}
+.twix-boot-screen {
+background: radial-gradient(circle at 50% 35%, rgba(245, 158, 11, 0.18), #040508 68%) !important;
+perspective: 1200px;
+}
+.twix-boot-card {
+background: rgba(10, 12, 18, 0.68) !important;
+background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, transparent 28%) !important;
+backdrop-filter: blur(18px) saturate(160%) !important;
+-webkit-backdrop-filter: blur(18px) saturate(160%) !important;
+border: 1px solid rgba(255, 255, 255, 0.22) !important;
+box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 28px 65px rgba(0, 0, 0, 0.9), 0 0 42px rgba(245, 158, 11, 0.22) !important;
+animation: twixCardFloat3D 4.2s ease-in-out infinite;
+transform-style: preserve-3d;
+}
+.twix-boot-emblem {
+transform-style: preserve-3d;
+}
+.twix-boot-ring-outer {
+animation: twixRingSpin3DA 4.8s linear infinite;
+box-shadow: 0 0 20px rgba(251, 191, 36, 0.5);
+}
+.twix-boot-ring-inner {
+animation: twixRingSpin3DB 3s linear infinite;
+box-shadow: 0 0 16px rgba(34, 211, 238, 0.45);
+}
+.twix-gold-text {
+background: linear-gradient(110deg, #f59e0b 0%, #fef08a 35%, #fbbf24 55%, #ffffff 72%, #d97706 100%);
+background-size: 220% auto;
+-webkit-background-clip: text;
+background-clip: text;
+-webkit-text-fill-color: transparent;
+animation: twixGoldShine 3s linear infinite;
+}
+.twix-boot-bar {
+background-size: 200% 100%;
+animation: twixBootSweep 1.3s ease-in-out infinite;
+box-shadow: 0 0 16px rgba(251, 191, 36, 0.8);
 }
 :is(html.twix-app, html.twix-admin-app) header {
-background-color: rgba(3, 4, 8, 0.5) !important;
-backdrop-filter: blur(8px) saturate(190%) contrast(115%) !important;
--webkit-backdrop-filter: blur(8px) saturate(190%) contrast(115%) !important;
-border-bottom: 1px solid rgba(255, 255, 255, 0.28) !important;
-box-shadow:
-inset 0 1.5px 0 rgba(255, 255, 255, 0.65),
-inset 0 -1.5px 0 rgba(34, 211, 238, 0.4),
-inset 0 0 18px rgba(255, 255, 255, 0.05),
-0 16px 36px -10px rgba(0, 0, 0, 0.95) !important;
+background-color: rgba(6, 8, 13, 0.68) !important;
+background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, transparent 45%) !important;
+backdrop-filter: blur(16px) saturate(165%) !important;
+-webkit-backdrop-filter: blur(16px) saturate(165%) !important;
+border-bottom: 1px solid rgba(255, 255, 255, 0.16) !important;
+box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.12), 0 12px 32px -10px rgba(0, 0, 0, 0.88) !important;
+}
+:is(html.twix-app, html.twix-admin-app) header .w-10.h-10 {
+transition: transform 0.3s var(--twix-spring), box-shadow 0.3s ease;
+box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 8px 20px -4px rgba(245, 158, 11, 0.48);
+}
+:is(html.twix-app, html.twix-admin-app) header .w-10.h-10:hover {
+transform: perspective(600px) rotateY(-12deg) scale(1.08);
 }
 :is(html.twix-app, html.twix-admin-app) footer {
-background-color: rgba(3, 4, 8, 0.55) !important;
-backdrop-filter: blur(8px) saturate(180%) !important;
--webkit-backdrop-filter: blur(8px) saturate(180%) !important;
-border-top: 1px solid rgba(255, 255, 255, 0.26) !important;
-box-shadow:
-inset 0 1.5px 0 rgba(255, 255, 255, 0.5),
-inset 0 -1px 0 rgba(245, 158, 11, 0.3),
-0 -14px 36px rgba(0, 0, 0, 0.85) !important;
+background-color: rgba(6, 8, 13, 0.72) !important;
+backdrop-filter: blur(14px) saturate(155%) !important;
+-webkit-backdrop-filter: blur(14px) saturate(155%) !important;
+border-top: 1px solid rgba(255, 255, 255, 0.15) !important;
+box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 -10px 30px rgba(0, 0, 0, 0.72) !important;
 }
 :is(html.twix-app, html.twix-admin-app) .bg-neutral-900,
 :is(html.twix-app, html.twix-admin-app) .bg-neutral-900\/95,
-:is(html.twix-app, html.twix-admin-app) .bg-neutral-900\/90,
+:is(html.twix-app, html.twix-admin-app) .bg-neutral-900\/90 {
+background-color: var(--twix-glass-card);
+background-image: radial-gradient(240px circle at var(--mx, 50%) var(--my, -40%), rgba(255, 255, 255, 0.08), transparent 65%), linear-gradient(180deg, rgba(255, 255, 255, 0.055) 0%, transparent 22%);
+backdrop-filter: blur(12px) saturate(155%);
+-webkit-backdrop-filter: blur(12px) saturate(155%);
+box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 rgba(255, 255, 255, 0.06), var(--sx, 0px) calc(var(--sy, 0px) + 16px) 38px -12px rgba(0, 0, 0, 0.88);
+}
 :is(html.twix-app, html.twix-admin-app) .bg-neutral-950,
 :is(html.twix-app, html.twix-admin-app) .bg-neutral-950\/95,
 :is(html.twix-app, html.twix-admin-app) .bg-neutral-950\/90,
 :is(html.twix-app, html.twix-admin-app) .bg-neutral-950\/80,
 :is(html.twix-app, html.twix-admin-app) .bg-neutral-950\/60,
-:is(html.twix-app, html.twix-admin-app) .bg-neutral-900\/60,
-:is(html.twix-app, html.twix-admin-app) .bg-gradient-to-r,
-:is(html.twix-app, html.twix-admin-app) .bg-gradient-to-b,
-:is(html.twix-app, html.twix-admin-app) .bg-gradient-to-br,
-:is(html.twix-app, html.twix-admin-app) .bg-gradient-to-tr {
-background-color: var(--tw-glass-card) !important;
-background-image:
-radial-gradient(380px circle at var(--mx, 50%) var(--my, 10%), rgba(255, 255, 255, 0.16), transparent 60%),
-radial-gradient(280px circle at 85% 90%, rgba(34, 211, 238, 0.08), transparent 70%),
-radial-gradient(280px circle at 15% 90%, rgba(245, 158, 11, 0.08), transparent 70%),
-linear-gradient(145deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.02) 40%, rgba(0, 0, 0, 0.35) 100%) !important;
-backdrop-filter: blur(8px) saturate(200%) contrast(112%);
--webkit-backdrop-filter: blur(8px) saturate(200%) contrast(112%);
-border: 1px solid rgba(255, 255, 255, 0.22) !important;
-box-shadow:
-inset 0 1.5px 0.5px rgba(255, 255, 255, 0.65),
-inset 0 -1.5px 0.5px rgba(255, 255, 255, 0.2),
-inset 1.5px 0 1px rgba(34, 211, 238, 0.35),
-inset -1.5px 0 1px rgba(245, 158, 11, 0.35),
-inset 0 0 25px rgba(255, 255, 255, 0.03),
-var(--sx, 0px) calc(var(--sy, 0px) + 20px) 46px -12px rgba(0, 0, 0, 0.95),
-0 0 30px -10px rgba(34, 211, 238, 0.15);
+:is(html.twix-app, html.twix-admin-app) .bg-neutral-900\/60 {
+background-color: var(--twix-glass-deep);
+background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, transparent 28%);
+backdrop-filter: none;
+-webkit-backdrop-filter: none;
+box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -1px 0 rgba(0, 0, 0, 0.45), 0 8px 20px -8px rgba(0, 0, 0, 0.78);
 }
 :is(html.twix-app, html.twix-admin-app) .bg-black\/60,
 :is(html.twix-app, html.twix-admin-app) .bg-black\/40,
@@ -124,264 +175,241 @@ var(--sx, 0px) calc(var(--sy, 0px) + 20px) 46px -12px rgba(0, 0, 0, 0.95),
 :is(html.twix-app, html.twix-admin-app) .bg-black\/25,
 :is(html.twix-app, html.twix-admin-app) .bg-black\/20,
 :is(html.twix-app, html.twix-admin-app) .bg-black\/15 {
-background-color: var(--tw-glass-deep) !important;
-backdrop-filter: blur(6px) saturate(180%);
--webkit-backdrop-filter: blur(6px) saturate(180%);
-border: 1px solid rgba(255, 255, 255, 0.2) !important;
-box-shadow:
-inset 0 1px 0 rgba(255, 255, 255, 0.45),
-inset 0 -1px 0 rgba(255, 255, 255, 0.1),
-0 8px 24px -6px rgba(0, 0, 0, 0.85);
+backdrop-filter: none;
+-webkit-backdrop-filter: none;
+box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 6px 16px -6px rgba(0, 0, 0, 0.65);
 }
-:is(html.twix-app, html.twix-admin-app) .overflow-y-auto .bg-neutral-900,
-:is(html.twix-app, html.twix-admin-app) .overflow-y-auto .bg-neutral-950,
-:is(html.twix-app, html.twix-admin-app) .overflow-y-auto .bg-black\/25,
-:is(html.twix-app, html.twix-admin-app) .overflow-y-auto .bg-black\/20,
-:is(html.twix-app, html.twix-admin-app) .overflow-y-auto .bg-black\/15 {
+:is(html.twix-app, html.twix-admin-app) .bg-gradient-to-r,
+:is(html.twix-app, html.twix-admin-app) .bg-gradient-to-b,
+:is(html.twix-app, html.twix-admin-app) .bg-gradient-to-br,
+:is(html.twix-app, html.twix-admin-app) .bg-gradient-to-tr {
+backdrop-filter: blur(12px) saturate(165%);
+-webkit-backdrop-filter: blur(12px) saturate(165%);
+box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), inset 0 -1px 0 rgba(255, 255, 255, 0.08), var(--sx, 0px) calc(var(--sy, 0px) + 18px) 40px -12px rgba(0, 0, 0, 0.88);
+}
+:is(html.twix-app, html.twix-admin-app) .bg-amber-500\/10,
+:is(html.twix-app, html.twix-admin-app) .bg-amber-500\/15,
+:is(html.twix-app, html.twix-admin-app) .bg-amber-500\/20,
+:is(html.twix-app, html.twix-admin-app) .bg-amber-500\/25,
+:is(html.twix-app, html.twix-admin-app) .bg-emerald-500\/10,
+:is(html.twix-app, html.twix-admin-app) .bg-emerald-500\/15,
+:is(html.twix-app, html.twix-admin-app) .bg-emerald-500\/20,
+:is(html.twix-app, html.twix-admin-app) .bg-emerald-600\/20,
+:is(html.twix-app, html.twix-admin-app) .bg-emerald-600\/30,
+:is(html.twix-app, html.twix-admin-app) .bg-emerald-950\/90,
+:is(html.twix-app, html.twix-admin-app) .bg-emerald-950\/20,
+:is(html.twix-app, html.twix-admin-app) .bg-cyan-500\/10,
+:is(html.twix-app, html.twix-admin-app) .bg-cyan-500\/15,
+:is(html.twix-app, html.twix-admin-app) .bg-cyan-500\/20,
+:is(html.twix-app, html.twix-admin-app) .bg-cyan-600\/30,
+:is(html.twix-app, html.twix-admin-app) .bg-purple-500\/10,
+:is(html.twix-app, html.twix-admin-app) .bg-purple-500\/15,
+:is(html.twix-app, html.twix-admin-app) .bg-purple-500\/20,
+:is(html.twix-app, html.twix-admin-app) .bg-purple-600\/20,
+:is(html.twix-app, html.twix-admin-app) .bg-purple-600\/30,
+:is(html.twix-app, html.twix-admin-app) .bg-pink-500\/15,
+:is(html.twix-app, html.twix-admin-app) .bg-pink-500\/20,
+:is(html.twix-app, html.twix-admin-app) .bg-rose-500\/10,
+:is(html.twix-app, html.twix-admin-app) .bg-rose-500\/15,
+:is(html.twix-app, html.twix-admin-app) .bg-rose-600\/20,
+:is(html.twix-app, html.twix-admin-app) .bg-rose-600\/25,
+:is(html.twix-app, html.twix-admin-app) .bg-rose-600\/30,
+:is(html.twix-app, html.twix-admin-app) .bg-rose-600\/40,
+:is(html.twix-app, html.twix-admin-app) .bg-rose-900\/50,
+:is(html.twix-app, html.twix-admin-app) .bg-rose-900\/70,
+:is(html.twix-app, html.twix-admin-app) .bg-rose-950\/30,
+:is(html.twix-app, html.twix-admin-app) .bg-rose-950\/40,
+:is(html.twix-app, html.twix-admin-app) .bg-rose-950\/50,
+:is(html.twix-app, html.twix-admin-app) .bg-rose-950\/60,
+:is(html.twix-app, html.twix-admin-app) .bg-rose-950\/90,
+:is(html.twix-app, html.twix-admin-app) .bg-rose-950\/95 {
+backdrop-filter: none;
+-webkit-backdrop-filter: none;
+box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 0 -1px 0 rgba(0, 0, 0, 0.28), 0 8px 22px -8px rgba(0, 0, 0, 0.7);
+}
+:is(html.twix-app, html.twix-admin-app) .bg-neutral-900:has(.fixed),
+:is(html.twix-app, html.twix-admin-app) .bg-neutral-950:has(.fixed),
+:is(html.twix-app, html.twix-admin-app) .bg-gradient-to-r:has(.fixed),
+:is(html.twix-app, html.twix-admin-app) .bg-gradient-to-b:has(.fixed) {
+transform: none !important;
+filter: none !important;
 backdrop-filter: none !important;
 -webkit-backdrop-filter: none !important;
+perspective: none !important;
+}
+:is(html.twix-app, html.twix-admin-app) .border-neutral-800 {
+border-color: rgba(255, 255, 255, 0.14);
 }
 :is(html.twix-app, html.twix-admin-app) .border-amber-500,
 :is(html.twix-app, html.twix-admin-app) .border-amber-500\/60,
 :is(html.twix-app, html.twix-admin-app) .border-amber-500\/50,
 :is(html.twix-app, html.twix-admin-app) .border-amber-500\/40,
 :is(html.twix-app, html.twix-admin-app) .border-amber-500\/30 {
-border: 1px solid rgba(254, 240, 138, 0.65) !important;
-box-shadow:
-inset 0 1.5px 0 rgba(255, 255, 255, 0.8),
-inset 0 -1.5px 0 rgba(217, 119, 6, 0.5),
-inset 1.5px 0 1px rgba(251, 191, 36, 0.6),
-inset -1.5px 0 1px rgba(34, 211, 238, 0.4),
-0 0 35px -6px rgba(245, 158, 11, 0.45),
-var(--sx, 0px) calc(var(--sy, 0px) + 20px) 44px -10px rgba(0, 0, 0, 0.95) !important;
-}
-:is(html.twix-app, html.twix-admin-app) .border-cyan-500,
-:is(html.twix-app, html.twix-admin-app) .border-cyan-500\/50,
-:is(html.twix-app, html.twix-admin-app) .border-cyan-500\/40,
-:is(html.twix-app, html.twix-admin-app) .border-cyan-500\/30 {
-border: 1px solid rgba(165, 243, 252, 0.65) !important;
-box-shadow:
-inset 0 1.5px 0 rgba(255, 255, 255, 0.8),
-inset 0 -1.5px 0 rgba(14, 116, 144, 0.5),
-inset 1.5px 0 1px rgba(34, 211, 238, 0.6),
-inset -1.5px 0 1px rgba(233, 213, 255, 0.4),
-0 0 35px -6px rgba(34, 211, 238, 0.45),
-var(--sx, 0px) calc(var(--sy, 0px) + 20px) 44px -10px rgba(0, 0, 0, 0.95) !important;
+box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), var(--sx, 0px) calc(var(--sy, 0px) + 16px) 36px -12px rgba(0, 0, 0, 0.88), 0 0 22px -6px rgba(245, 158, 11, 0.34);
 }
 :is(html.twix-app, html.twix-admin-app) .border-emerald-500,
 :is(html.twix-app, html.twix-admin-app) .border-emerald-500\/60,
 :is(html.twix-app, html.twix-admin-app) .border-emerald-500\/50,
 :is(html.twix-app, html.twix-admin-app) .border-emerald-500\/40,
 :is(html.twix-app, html.twix-admin-app) .border-emerald-500\/30 {
-border: 1px solid rgba(167, 243, 208, 0.65) !important;
-box-shadow:
-inset 0 1.5px 0 rgba(255, 255, 255, 0.8),
-inset 0 -1.5px 0 rgba(6, 78, 59, 0.5),
-inset 1.5px 0 1px rgba(16, 185, 129, 0.6),
-inset -1.5px 0 1px rgba(34, 211, 238, 0.4),
-0 0 35px -6px rgba(16, 185, 129, 0.45),
-var(--sx, 0px) calc(var(--sy, 0px) + 20px) 44px -10px rgba(0, 0, 0, 0.95) !important;
+box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), var(--sx, 0px) calc(var(--sy, 0px) + 16px) 36px -12px rgba(0, 0, 0, 0.88), 0 0 22px -6px rgba(16, 185, 129, 0.32);
+}
+:is(html.twix-app, html.twix-admin-app) .border-cyan-500,
+:is(html.twix-app, html.twix-admin-app) .border-cyan-500\/50,
+:is(html.twix-app, html.twix-admin-app) .border-cyan-500\/40,
+:is(html.twix-app, html.twix-admin-app) .border-cyan-500\/30 {
+box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), var(--sx, 0px) calc(var(--sy, 0px) + 16px) 36px -12px rgba(0, 0, 0, 0.88), 0 0 22px -6px rgba(34, 211, 238, 0.3);
 }
 :is(html.twix-app, html.twix-admin-app) .border-purple-500,
 :is(html.twix-app, html.twix-admin-app) .border-purple-500\/50,
 :is(html.twix-app, html.twix-admin-app) .border-purple-500\/40,
 :is(html.twix-app, html.twix-admin-app) .border-purple-500\/30 {
-border: 1px solid rgba(233, 213, 255, 0.65) !important;
-box-shadow:
-inset 0 1.5px 0 rgba(255, 255, 255, 0.8),
-inset 0 -1.5px 0 rgba(88, 28, 135, 0.5),
-inset 1.5px 0 1px rgba(168, 85, 247, 0.6),
-inset -1.5px 0 1px rgba(34, 211, 238, 0.4),
-0 0 35px -6px rgba(168, 85, 247, 0.45),
-var(--sx, 0px) calc(var(--sy, 0px) + 20px) 44px -10px rgba(0, 0, 0, 0.95) !important;
+box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), var(--sx, 0px) calc(var(--sy, 0px) + 16px) 36px -12px rgba(0, 0, 0, 0.88), 0 0 22px -6px rgba(168, 85, 247, 0.32);
 }
 :is(html.twix-app, html.twix-admin-app) .border-rose-500,
 :is(html.twix-app, html.twix-admin-app) .border-rose-500\/50,
 :is(html.twix-app, html.twix-admin-app) .border-rose-500\/40,
 :is(html.twix-app, html.twix-admin-app) .border-pink-500\/40,
 :is(html.twix-app, html.twix-admin-app) .border-pink-500\/30 {
-border: 1px solid rgba(254, 205, 211, 0.65) !important;
-box-shadow:
-inset 0 1.5px 0 rgba(255, 255, 255, 0.8),
-inset 0 -1.5px 0 rgba(136, 19, 55, 0.5),
-inset 1.5px 0 1px rgba(244, 63, 94, 0.6),
-inset -1.5px 0 1px rgba(251, 191, 36, 0.4),
-0 0 35px -6px rgba(244, 63, 94, 0.45),
-var(--sx, 0px) calc(var(--sy, 0px) + 20px) 44px -10px rgba(0, 0, 0, 0.95) !important;
+box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), var(--sx, 0px) calc(var(--sy, 0px) + 16px) 36px -12px rgba(0, 0, 0, 0.88), 0 0 22px -6px rgba(244, 63, 94, 0.32);
 }
 :is(html.twix-app, html.twix-admin-app) main .rounded-3xl:not(.fixed):not([data-twix-ai]):not([data-twix-call-active]):not(.bg-white):not(.overflow-y-auto):not(:has(.fixed)),
 :is(html.twix-app, html.twix-admin-app) main .rounded-2xl:not(.fixed):not([data-twix-ai]):not([data-twix-call-active]):not(.bg-white):not(.overflow-y-auto):not(:has(.fixed)) {
-transition: transform 0.22s var(--tw-ease-3d), box-shadow 0.22s var(--tw-ease-3d), border-color 0.22s ease;
-transform-style: preserve-3d;
-will-change: transform;
+transition: transform 0.24s var(--twix-ease-3d), box-shadow 0.24s var(--twix-ease-3d), border-color 0.24s ease;
 }
 :is(html.twix-app, html.twix-admin-app) .twix-3d-tilt:not(.fixed):not(:has(.fixed)) {
 transform: perspective(1050px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translate3d(0, var(--ty, 0px), var(--tz, 0px)) scale(var(--sc, 1)) !important;
 }
-:is(html.twix-app, html.twix-admin-app) .twix-3d-tilt:not(:has(.fixed)) > :is(h1, h2, h3, strong, p, form) {
+:is(html.twix-app, html.twix-admin-app) .twix-3d-tilt:not(:has(.fixed)) > :is(h1, h2, h3, strong, p) {
 transform: translate3d(var(--lx, 0px), var(--ly, 0px), 0);
-transition: transform 0.18s var(--tw-ease-3d);
+transition: transform 0.2s var(--twix-ease-3d);
 }
 @media (hover: hover) {
 :is(html.twix-app, html.twix-admin-app) main .rounded-3xl:not(.twix-3d-tilt):not(.fixed):not([data-twix-ai]):not([data-twix-call-active]):not(.bg-white):not(.overflow-y-auto):not(:has(.fixed)):hover {
-transform: perspective(1050px) translate3d(0, -4px, 10px) scale(1.008);
-border-color: rgba(255, 255, 255, 0.45) !important;
+transform: perspective(1050px) translate3d(0, -3px, 6px) scale(1.005);
+border-color: rgba(251, 191, 36, 0.36);
 }
+}
+:is(html.twix-app, html.twix-admin-app) .twix-card-pop {
+animation: twixCardPop3D 0.44s var(--twix-spring);
 }
 :is(html.twix-app, html.twix-admin-app) button:not(:disabled),
 :is(html.twix-app, html.twix-admin-app) a[class*="rounded-"] {
-transition: transform 0.22s var(--tw-spring), box-shadow 0.22s ease, filter 0.2s ease, border-color 0.2s ease;
-transform-style: preserve-3d;
+transition: transform 0.2s var(--twix-spring), box-shadow 0.2s ease, filter 0.2s ease, border-color 0.2s ease;
 }
-:is(html.twix-app, html.twix-admin-app) :is(button, a[class*="rounded-"])[class*="rounded-"]:not([class*="bg-"]):not(.underline):not(:disabled),
+:is(html.twix-app, html.twix-admin-app) :is(button, a[class*="rounded-"])[class*="rounded-"]:not([class*="bg-"]):not(.underline):not(:disabled) {
+background-color: rgba(16, 19, 28, 0.56);
+background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, transparent 45%);
+border: 1px solid rgba(255, 255, 255, 0.16);
+box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 6px 14px -6px rgba(0, 0, 0, 0.65);
+}
 :is(html.twix-app, html.twix-admin-app) :is(button, a).bg-neutral-800,
 :is(html.twix-app, html.twix-admin-app) :is(button, a).bg-neutral-900,
 :is(html.twix-app, html.twix-admin-app) :is(button, a).bg-neutral-950,
 :is(html.twix-app, html.twix-admin-app) :is(button, a).bg-neutral-700 {
-background-color: rgba(8, 11, 18, 0.45) !important;
-background-image:
-radial-gradient(150px circle at var(--mx, 50%) var(--my, 0%), rgba(255, 255, 255, 0.22), transparent 70%),
-linear-gradient(160deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.03) 50%, rgba(0, 0, 0, 0.4) 100%) !important;
-backdrop-filter: blur(8px) saturate(200%) !important;
--webkit-backdrop-filter: blur(8px) saturate(200%) !important;
-border: 1px solid rgba(255, 255, 255, 0.32) !important;
-box-shadow:
-inset 0 1.5px 0 rgba(255, 255, 255, 0.7),
-inset 0 -1.5px 0 rgba(0, 0, 0, 0.5),
-inset 1px 0 0.5px rgba(34, 211, 238, 0.4),
-inset -1px 0 0.5px rgba(245, 158, 11, 0.4),
-0 8px 24px -6px rgba(0, 0, 0, 0.85);
+background-color: var(--twix-glass-btn);
+background-image: radial-gradient(110px circle at var(--mx, 50%) var(--my, -50%), rgba(255, 255, 255, 0.14), transparent 70%), linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, transparent 42%, rgba(0, 0, 0, 0.22) 100%);
+backdrop-filter: none;
+-webkit-backdrop-filter: none;
+border: 1px solid rgba(255, 255, 255, 0.16);
+box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), inset 0 -1.5px 3px rgba(0, 0, 0, 0.45), 0 6px 16px -6px rgba(0, 0, 0, 0.72);
 }
 :is(html.twix-app, html.twix-admin-app) :is(button, a).bg-amber-500 {
-background-color: rgba(245, 158, 11, 0.85) !important;
-background-image:
-radial-gradient(160px circle at var(--mx, 50%) var(--my, 0%), rgba(255, 255, 255, 0.4), transparent 60%),
-linear-gradient(175deg, rgba(254, 240, 138, 0.45) 0%, rgba(245, 158, 11, 0.1) 40%, rgba(180, 83, 9, 0.4) 100%) !important;
-border: 1px solid rgba(254, 240, 138, 0.85) !important;
-box-shadow:
-inset 0 1.5px 0.5px rgba(255, 255, 255, 0.95),
-inset 0 -2.5px 4px rgba(146, 64, 14, 0.55),
-inset 1.5px 0 1px rgba(255, 255, 255, 0.5),
-inset -1.5px 0 1px rgba(34, 211, 238, 0.45),
-0 12px 32px -6px rgba(245, 158, 11, 0.65);
+background-color: rgba(245, 158, 11, 0.92);
+background-image: linear-gradient(180deg, rgba(254, 240, 138, 0.34) 0%, rgba(245, 158, 11, 0.05) 36%, rgba(180, 83, 9, 0.32) 100%);
+border: 1px solid rgba(253, 224, 71, 0.75);
+box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.65), inset 0 -2.5px 4px rgba(146, 64, 14, 0.48), 0 8px 24px -6px rgba(245, 158, 11, 0.55);
 }
 :is(html.twix-app, html.twix-admin-app) :is(button, a).bg-emerald-500,
 :is(html.twix-app, html.twix-admin-app) :is(button, a).bg-emerald-600 {
-background-color: rgba(16, 185, 129, 0.85) !important;
-background-image:
-radial-gradient(160px circle at var(--mx, 50%) var(--my, 0%), rgba(255, 255, 255, 0.38), transparent 60%),
-linear-gradient(175deg, rgba(167, 243, 208, 0.45) 0%, rgba(16, 185, 129, 0.1) 40%, rgba(6, 78, 59, 0.4) 100%) !important;
-border: 1px solid rgba(167, 243, 208, 0.85) !important;
-box-shadow:
-inset 0 1.5px 0.5px rgba(255, 255, 255, 0.92),
-inset 0 -2.5px 4px rgba(6, 78, 59, 0.55),
-inset 1.5px 0 1px rgba(255, 255, 255, 0.5),
-inset -1.5px 0 1px rgba(34, 211, 238, 0.45),
-0 12px 32px -6px rgba(16, 185, 129, 0.6);
+background-color: rgba(16, 185, 129, 0.9);
+background-image: linear-gradient(180deg, rgba(167, 243, 208, 0.3) 0%, transparent 38%, rgba(6, 78, 59, 0.32) 100%);
+border: 1px solid rgba(110, 231, 183, 0.65);
+box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.58), inset 0 -2.5px 4px rgba(6, 78, 59, 0.48), 0 8px 24px -6px rgba(16, 185, 129, 0.5);
 }
 :is(html.twix-app, html.twix-admin-app) :is(button, a).bg-cyan-500,
 :is(html.twix-app, html.twix-admin-app) :is(button, a).bg-cyan-600 {
-background-color: rgba(6, 182, 212, 0.85) !important;
-background-image:
-radial-gradient(160px circle at var(--mx, 50%) var(--my, 0%), rgba(255, 255, 255, 0.4), transparent 60%),
-linear-gradient(175deg, rgba(165, 243, 252, 0.45) 0%, rgba(6, 182, 212, 0.1) 40%, rgba(14, 116, 144, 0.4) 100%) !important;
-border: 1px solid rgba(165, 243, 252, 0.85) !important;
-box-shadow:
-inset 0 1.5px 0.5px rgba(255, 255, 255, 0.92),
-inset 0 -2.5px 4px rgba(14, 116, 144, 0.55),
-inset 1.5px 0 1px rgba(255, 255, 255, 0.5),
-inset -1.5px 0 1px rgba(168, 85, 247, 0.4),
-0 12px 32px -6px rgba(34, 211, 238, 0.6);
+background-color: rgba(6, 182, 212, 0.9);
+background-image: linear-gradient(180deg, rgba(165, 243, 252, 0.32) 0%, transparent 38%, rgba(14, 116, 144, 0.32) 100%);
+border: 1px solid rgba(103, 232, 249, 0.68);
+box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.58), inset 0 -2.5px 4px rgba(14, 116, 144, 0.48), 0 8px 24px -6px rgba(34, 211, 238, 0.48);
 }
 :is(html.twix-app, html.twix-admin-app) :is(button, a).bg-purple-600,
 :is(html.twix-app, html.twix-admin-app) :is(button, a).bg-purple-500 {
-background-color: rgba(147, 51, 234, 0.8) !important;
-background-image:
-radial-gradient(160px circle at var(--mx, 50%) var(--my, 0%), rgba(255, 255, 255, 0.35), transparent 60%),
-linear-gradient(175deg, rgba(233, 213, 255, 0.4) 0%, rgba(147, 51, 234, 0.1) 40%, rgba(59, 7, 100, 0.45) 100%) !important;
-border: 1px solid rgba(233, 213, 255, 0.75) !important;
-box-shadow:
-inset 0 1.5px 0.5px rgba(255, 255, 255, 0.88),
-inset 0 -2.5px 4px rgba(59, 7, 100, 0.55),
-inset 1.5px 0 1px rgba(255, 255, 255, 0.5),
-inset -1.5px 0 1px rgba(34, 211, 238, 0.4),
-0 12px 32px -6px rgba(168, 85, 247, 0.6);
+background-color: rgba(147, 51, 234, 0.88);
+background-image: linear-gradient(180deg, rgba(233, 213, 255, 0.28) 0%, transparent 38%, rgba(59, 7, 100, 0.38) 100%);
+border: 1px solid rgba(216, 180, 254, 0.58);
+box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.48), inset 0 -2.5px 4px rgba(59, 7, 100, 0.48), 0 8px 24px -6px rgba(168, 85, 247, 0.5);
 }
 :is(html.twix-app, html.twix-admin-app) :is(button, a).bg-rose-600,
 :is(html.twix-app, html.twix-admin-app) :is(button, a).bg-rose-900 {
-background-color: rgba(225, 29, 72, 0.82) !important;
-background-image:
-radial-gradient(160px circle at var(--mx, 50%) var(--my, 0%), rgba(255, 255, 255, 0.35), transparent 60%),
-linear-gradient(175deg, rgba(254, 205, 211, 0.4) 0%, rgba(225, 29, 72, 0.1) 40%, rgba(136, 19, 55, 0.45) 100%) !important;
-border: 1px solid rgba(254, 205, 211, 0.75) !important;
-box-shadow:
-inset 0 1.5px 0.5px rgba(255, 255, 255, 0.88),
-inset 0 -2.5px 4px rgba(136, 19, 55, 0.55),
-inset 1.5px 0 1px rgba(255, 255, 255, 0.5),
-inset -1.5px 0 1px rgba(251, 191, 36, 0.4),
-0 12px 30px -6px rgba(244, 63, 94, 0.58);
+background-color: rgba(225, 29, 72, 0.88);
+background-image: linear-gradient(180deg, rgba(254, 205, 211, 0.26) 0%, transparent 38%, rgba(136, 19, 55, 0.38) 100%);
+border: 1px solid rgba(253, 164, 175, 0.56);
+box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.48), inset 0 -2.5px 4px rgba(136, 19, 55, 0.48), 0 8px 22px -6px rgba(244, 63, 94, 0.46);
 }
 :is(html.twix-app, html.twix-admin-app) :is(button, a).bg-blue-600,
 :is(html.twix-app, html.twix-admin-app) :is(button, a).bg-pink-600,
 :is(html.twix-app, html.twix-admin-app) :is(button, a).bg-orange-500,
 :is(html.twix-app, html.twix-admin-app) :is(button, a).bg-orange-600 {
-border: 1px solid rgba(255, 255, 255, 0.65) !important;
-box-shadow:
-inset 0 1.5px 0.5px rgba(255, 255, 255, 0.82),
-inset 0 -2.5px 4px rgba(0, 0, 0, 0.5),
-inset 1.5px 0 1px rgba(34, 211, 238, 0.35),
-inset -1.5px 0 1px rgba(245, 158, 11, 0.35),
-0 12px 28px -6px rgba(0, 0, 0, 0.8);
+background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, transparent 38%, rgba(0, 0, 0, 0.32) 100%);
+border: 1px solid rgba(255, 255, 255, 0.42);
+box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.52), inset 0 -2.5px 4px rgba(0, 0, 0, 0.42), 0 8px 22px -6px rgba(0, 0, 0, 0.65);
+}
+:is(html.twix-app, html.twix-admin-app) :is(button, a).bg-gradient-to-r,
+:is(html.twix-app, html.twix-admin-app) :is(button, a).bg-gradient-to-br {
+border: 1px solid rgba(255, 255, 255, 0.4);
+box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.52), inset 0 -2.5px 4px rgba(0, 0, 0, 0.35), 0 10px 26px -6px rgba(245, 158, 11, 0.42);
 }
 :is(html.twix-app, html.twix-admin-app) button:not(:disabled):not([class*="translate-"]):hover,
 :is(html.twix-app, html.twix-admin-app) a[class*="rounded-"]:not([class*="translate-"]):hover {
-transform: perspective(600px) translate3d(0, -3px, 10px) scale(1.035);
-filter: brightness(1.15);
+transform: perspective(600px) translate3d(0, -2.5px, 6px) scale(1.03);
+filter: brightness(1.1);
 }
 :is(html.twix-app, html.twix-admin-app) button:not(:disabled):not([class*="translate-"]):active,
 :is(html.twix-app, html.twix-admin-app) a[class*="rounded-"]:not([class*="translate-"]):active {
-transform: perspective(600px) translate3d(0, 1.5px, -6px) scale(0.94);
-filter: brightness(0.92);
+transform: perspective(600px) translate3d(0, 1.5px, -4px) scale(0.945);
+filter: brightness(0.95);
+}
+:is(html.twix-app, html.twix-admin-app) span[class*="rounded-full"],
+:is(html.twix-app, html.twix-admin-app) span[class*="rounded-xl"],
+:is(html.twix-app, html.twix-admin-app) span[class*="rounded-lg"] {
+backdrop-filter: none;
+-webkit-backdrop-filter: none;
+box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 4px 10px -4px rgba(0, 0, 0, 0.55);
 }
 :is(html.twix-app, html.twix-admin-app) input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]),
 :is(html.twix-app, html.twix-admin-app) select,
 :is(html.twix-app, html.twix-admin-app) textarea {
-background-color: rgba(2, 3, 6, 0.5) !important;
-background-image: none !important;
-backdrop-filter: blur(4px) !important;
--webkit-backdrop-filter: blur(4px) !important;
-border: 1px solid rgba(255, 255, 255, 0.25) !important;
-box-shadow:
-inset 0 2px 7px rgba(0, 0, 0, 0.85),
-inset 0 1px 0 rgba(255, 255, 255, 0.2),
-inset 0 -1px 0 rgba(255, 255, 255, 0.1);
+background-color: rgba(4, 5, 9, 0.72);
+background-image: none;
+backdrop-filter: none;
+-webkit-backdrop-filter: none;
+border: 1px solid rgba(255, 255, 255, 0.15);
+box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.75), inset 0 -1px 0 rgba(255, 255, 255, 0.08);
 transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
 }
 :is(html.twix-app, html.twix-admin-app) input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
 :is(html.twix-app, html.twix-admin-app) select:focus,
 :is(html.twix-app, html.twix-admin-app) textarea:focus {
-outline: none !important;
-background-color: rgba(4, 6, 12, 0.8) !important;
-border-color: rgba(254, 240, 138, 0.95) !important;
-box-shadow:
-inset 0 2px 6px rgba(0, 0, 0, 0.7),
-0 0 0 3px rgba(245, 158, 11, 0.35),
-0 0 25px rgba(34, 211, 238, 0.3),
-0 10px 24px -6px rgba(245, 158, 11, 0.45) !important;
+outline: none;
+background-color: rgba(8, 10, 16, 0.88);
+border-color: rgba(251, 191, 36, 0.85);
+box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.65), 0 0 0 3px rgba(245, 158, 11, 0.25), 0 8px 20px -6px rgba(245, 158, 11, 0.35);
 }
 .twix-page-enter {
-animation: twixPageEnter 0.36s var(--tw-ease-3d);
+animation: twixPageEnter 0.35s var(--twix-ease-3d);
 }
 :is(html.twix-app, html.twix-admin-app) div.fixed.inset-0 {
-backdrop-filter: blur(12px) saturate(180%);
--webkit-backdrop-filter: blur(12px) saturate(180%);
+backdrop-filter: blur(12px) saturate(145%);
+-webkit-backdrop-filter: blur(12px) saturate(145%);
 }
 :is(html.twix-app, html.twix-admin-app) div.fixed.inset-0 > div:not(.bg-white):not(#printable-receipt):not(#printable-qr-sheet),
 :is(html.twix-app, html.twix-admin-app) div.fixed.inset-0 > form {
-animation: twixModal3DIn 0.36s var(--tw-spring);
+animation: twixModal3DIn 0.34s var(--twix-spring);
 }
 .twix-qr-scanner {
-box-shadow: 0 0 40px rgba(245, 158, 11, 0.45), 0 0 20px rgba(34, 211, 238, 0.35);
+box-shadow: 0 0 32px rgba(245, 158, 11, 0.38), 0 0 16px rgba(34, 211, 238, 0.28);
 }
 .twix-qr-scanner::after {
 content: "";
@@ -391,33 +419,63 @@ right: 6%;
 height: 3px;
 top: 8%;
 border-radius: 9999px;
-background: linear-gradient(90deg, transparent, #22d3ee, #ffffff, #fbbf24, transparent);
-box-shadow: 0 0 16px #22d3ee, 0 0 28px #fbbf24;
+background: linear-gradient(90deg, transparent, #22d3ee, #fbbf24, #22d3ee, transparent);
+box-shadow: 0 0 14px #22d3ee, 0 0 24px #fbbf24;
 pointer-events: none;
-animation: twixLaserScan 2s ease-in-out infinite alternate;
+animation: twixLaserScan 2.2s ease-in-out infinite alternate;
 }
 .twix-wheel-container {
 perspective: 900px;
 }
 .twix-wheel-container svg {
-filter: drop-shadow(0 20px 40px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 32px rgba(245, 158, 11, 0.45));
+filter: drop-shadow(0 18px 36px rgba(0, 0, 0, 0.88)) drop-shadow(0 0 26px rgba(245, 158, 11, 0.38));
 }
 .twix-wheel-container[data-spinning="1"] svg {
-filter: drop-shadow(0 26px 52px rgba(0, 0, 0, 0.95)) drop-shadow(0 0 52px rgba(251, 191, 36, 0.9));
+filter: drop-shadow(0 24px 48px rgba(0, 0, 0, 0.92)) drop-shadow(0 0 44px rgba(251, 191, 36, 0.82));
 }
 .twix-call-ring {
-animation: twixCallPulse 1.3s ease-in-out infinite;
+animation: twixCallPulse 1.35s ease-in-out infinite;
 }
 .twix-call-active {
-box-shadow: 0 0 40px rgba(16, 185, 129, 0.5), inset 0 1.5px 0 rgba(255, 255, 255, 0.7) !important;
+box-shadow: 0 0 34px rgba(16, 185, 129, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.38) !important;
 }
-@keyframes twixRipplePrism {
+@media (hover: hover) {
+::-webkit-scrollbar {
+width: 7px;
+height: 7px;
+}
+::-webkit-scrollbar-track {
+background: rgba(5, 6, 10, 0.6);
+}
+::-webkit-scrollbar-thumb {
+background: linear-gradient(180deg, rgba(245, 158, 11, 0.65), rgba(34, 211, 238, 0.5));
+border-radius: 9999px;
+border: 1px solid rgba(255, 255, 255, 0.16);
+}
+}
+@keyframes twixOrbDriftA {
 0% {
-transform: scale(0.3);
-opacity: 1;
+transform: translate3d(0, 0, 0) scale(1);
 }
 100% {
-transform: scale(7.5);
+transform: translate3d(48px, 36px, 0) scale(1.1);
+}
+}
+@keyframes twixOrbDriftB {
+0% {
+transform: translate3d(0, 0, 0) scale(1.04);
+}
+100% {
+transform: translate3d(-44px, 38px, 0) scale(0.94);
+}
+}
+@keyframes twixRippleOut {
+0% {
+transform: scale(0.35);
+opacity: 0.96;
+}
+100% {
+transform: scale(6.4);
 opacity: 0;
 }
 }
@@ -426,7 +484,7 @@ opacity: 0;
 transform: perspective(1000px) translate3d(0, 0, 0) rotateX(0deg);
 }
 50% {
-transform: perspective(1000px) translate3d(0, -7px, 14px) rotateX(3deg);
+transform: perspective(1000px) translate3d(0, -6px, 12px) rotateX(2.6deg);
 }
 }
 @keyframes twixRingSpin3DA {
@@ -464,7 +522,7 @@ transform: translateX(185%);
 @keyframes twixPageEnter {
 0% {
 opacity: 0;
-transform: perspective(1100px) translate3d(0, 16px, -36px) rotateX(3deg) scale(0.98);
+transform: perspective(1100px) translate3d(0, 14px, -30px) rotateX(2.5deg) scale(0.985);
 }
 100% {
 opacity: 1;
@@ -474,10 +532,18 @@ transform: none;
 @keyframes twixModal3DIn {
 0% {
 opacity: 0;
-transform: perspective(1000px) translate3d(0, 20px, -50px) rotateX(7deg) scale(0.92);
+transform: perspective(1000px) translate3d(0, 18px, -44px) rotateX(6deg) scale(0.92);
 }
 100% {
 opacity: 1;
+transform: perspective(1000px) translate3d(0, 0, 0) rotateX(0deg) scale(1);
+}
+}
+@keyframes twixCardPop3D {
+0% {
+transform: perspective(1000px) translate3d(0, 12px, -18px) rotateX(2.5deg) scale(0.985);
+}
+100% {
 transform: perspective(1000px) translate3d(0, 0, 0) rotateX(0deg) scale(1);
 }
 }
@@ -491,10 +557,10 @@ top: 88%;
 }
 @keyframes twixCallPulse {
 0%, 100% {
-box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65), 0 18px 36px rgba(0, 0, 0, 0.85);
+box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.6), 0 18px 36px rgba(0, 0, 0, 0.85);
 }
 50% {
-box-shadow: 0 0 0 14px rgba(16, 185, 129, 0), 0 22px 46px rgba(16, 185, 129, 0.55);
+box-shadow: 0 0 0 12px rgba(16, 185, 129, 0), 0 22px 44px rgba(16, 185, 129, 0.5);
 }
 }
 html.twix-reduce-motion *,
@@ -503,17 +569,26 @@ html.twix-reduce-motion *::after {
 animation: none !important;
 transition-duration: 0.01ms !important;
 }
-html.twix-reduce-motion #twix-fx-caustics,
+html.twix-reduce-motion #twix-fx-backdrop,
 html.twix-reduce-motion #twix-fx-overlay {
 display: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+.twix-fx-orb,
+.twix-boot-card,
+.twix-boot-ring-outer,
+.twix-boot-ring-inner,
+.twix-page-enter,
+.twix-card-pop {
+animation: none !important;
+}
 }
 @media print {
 :root {
 color-scheme: light;
 }
-#twix-fx-caustics,
-#twix-fx-overlay,
-body::before {
+#twix-fx-backdrop,
+#twix-fx-overlay {
 display: none !important;
 }
 body,
