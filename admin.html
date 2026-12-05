@@ -1301,7 +1301,7 @@ return (
 </form>
 {(() => {
 const vipCode = getCustomerVipCode(cust), refC = String(cust.my_referral_code || cust.public_id || ('TX-' + (cust.phone || '').slice(-4))).toUpperCase();
-const vipUrl = window.location.origin + window.location.pathname + "?vip=" + encodeURIComponent(vipCode) + "&ref=" + encodeURIComponent(refC);
+const vipUrl = getPublicBaseUrl() + "?vip=" + encodeURIComponent(vipCode) + "&ref=" + encodeURIComponent(refC);
 return (
 <div className="p-3 bg-neutral-950 rounded-2xl border border-amber-500/40 space-y-2 text-center">
 <strong className="text-amber-400 block text-[11px]">💳 كارت الـ VIP والـ QR الفريد للعميل ({vipCode}):</strong>
