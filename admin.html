@@ -2329,6 +2329,8 @@ await ndef.scan({ signal: ac.signal });
 setNfcBgOn(true);
 if (!silent) toast('📡 قارئ الكاشير NFC جاهز! قرّب أي كارت عميل في أي وقت.');
 ndef.onreading = (ev) => {
+if (Date.now() - (window.__twixLastNfcMs || 0) < 1800) return;
+window.__twixLastNfcMs = Date.now();
 if (window.__twixNfcWriting || nfcLiveStateRef.current.showQRScanner) return;
 for (const rec of (ev.message?.records || [])) {
 const txt = extractNdefText(rec);
