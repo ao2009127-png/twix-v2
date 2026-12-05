@@ -2308,6 +2308,72 @@ const [tournaments, setTournaments] = useState([]), [matches, setMatches] = useS
 const [shiftLogs, setShiftLogs] = useState({ activeShifts: {}, history: [] }), [openingFloats, setOpeningFloats] = useState({ shift_1: 0, shift_2: 0 }), [globalFrozen, setGlobalFrozen] = useState(false), [screensFrozen, setScreensFrozen] = useState(false), [aiPilotMode, setAiPilotMode] = useState(false), [tvFeed, setTvFeed] = useState([]), [predLeague, setPredLeague] = useState(null), [ceoBrief, setCeoBrief] = useState(null);
 const [aiPilotPerms, setAiPilotPerms] = useState({ autoExpireOffers: true, autoBirthdayGift: true, autoWaitlistNotify: true, autoLowStockAlert: true });
 const [showWalkIn, setShowWalkIn] = useState(false), [showCashTopup, setShowCashTopup] = useState(false), [showCreateCust, setShowCreateCust] = useState(false), [dossierCust, setDossierCust] = useState(null), [showNewOffer, setShowNewOffer] = useState(false), [showEditBooking, setShowEditBooking] = useState(null), [showQRScanner, setShowQRScanner] = useState(false), [showQRPrint, setShowQRPrint] = useState(false), [showExpense, setShowExpense] = useState(false), [showDebt, setShowDebt] = useState(false), [showReport, setShowReport] = useState(false), [showAIChat, setShowAIChat] = useState(false), [aiChatPhone, setAiChatPhone] = useState(''), [viewDoc, setViewDoc] = useState(null), [receipt, setReceipt] = useState(null), [zReport, setZReport] = useState(null);
+const [urlMeta] = useState(() => { const p = new URLSearchParams(window.location.search); return { role: p.get('role') || '', tab: p.get('tab') || '', vip: p.get('vip') || '' }; });
+const [nfcBgOn, setNfcBgOn] = useState(false), [nfcCustModal, setNfcCustModal] = useState(null);
+const nfcBgAbortRef = useRef(null), nfcLiveStateRef = useRef({});
+nfcLiveStateRef.current = { allCustomers, vipCardOrders, allBookings, adminShift, showQRScanner };
+const stopBgNfc = () => { try { nfcBgAbortRef.current?.abort(); } catch (e) {} nfcBgAbortRef.current = null; setNfcBgOn(false); };
+const startBgNfc = async (silent = false) => {
+if (!('NDEFReader' in window)) { if (!silent) showAlert('قراءة كروت NFC باللمس متاحة على متصفح Chrome في الأندرويد.'); return; }
+try {
+stopBgNfc();
+const ac = new AbortController(); nfcBgAbortRef.current = ac;
+const ndef = new window.NDEFReader();
+await ndef.scan({ signal: ac.signal });
+setNfcBgOn(true);
+if (!silent) toast('📡 قارئ الكاشير NFC جاهز! قرّب أي كارت عميل في أي وقت.');
+ndef.onreading = (ev) => {
+if (window.__twixNfcWriting || nfcLiveStateRef.current.showQRScanner) return;
+for (const rec of (ev.message?.records || [])) {
+const txt = extractNdefText(rec);
+if (!txt) continue;
+const st = nfcLiveStateRef.current;
+const fc = findCustomerByVipInput(txt, st.allCustomers, st.vipCardOrders);
+if (fc) { setNfcCustModal(fc); playNotificationSound('cash'); return; }
+const qm = txt.match(/[?&]ticket=([^&#]+)/i) || txt.match(/(?:TX|PARTY|PTY|PK|BK)-[A-Z0-9-]+/i);
+if (qm) {
+const rk = decodeURIComponent(qm[1] || qm[0]).toUpperCase();
+const fb = (st.allBookings || []).find(b => String(b.ref || '').toUpperCase() === rk || String(b.id || '').toUpperCase() === rk);
+if (fb) { setAdminTab('bookings'); playNotificationSound('cash'); toast('📅 تم التقاط الحجز: ' + fb.ref); return; }
+}
+}
+};
+} catch (e) { setNfcBgOn(false); if (!silent) showAlert(e?.message || 'اسمح بإذن NFC من إعدادات المتصفح.'); }
+};
+const doAdminLogout = () => {
+stopBgNfc(); setAdminShift(null); setAdmTok(''); setAdminSecret(''); setNfcCustModal(null);
+try { sessionStorage.removeItem('twix_admin_ai_secret'); } catch (e) {}
+osSyncLogout();
+};
+useEffect(() => {
+window.__twixPauseBgNfc = stopBgNfc;
+window.__twixResumeBgNfc = () => { if (nfcLiveStateRef.current.adminShift && !nfcLiveStateRef.current.showQRScanner) startBgNfc(true); };
+return () => { window.__twixPauseBgNfc = null; window.__twixResumeBgNfc = null; };
+}, []);
+useEffect(() => {
+if (!adminShift || showQRScanner) { stopBgNfc(); return; }
+if ('NDEFReader' in window && navigator.permissions?.query) {
+navigator.permissions.query({ name: 'nfc' }).then(p => { if (p?.state === 'granted') startBgNfc(true); }).catch(() => {});
+}
+return () => stopBgNfc();
+}, [adminShift, showQRScanner]);
+useEffect(() => {
+if (!nfcCustModal) return;
+const fresh = allCustomers.find(c => c.phone === nfcCustModal.phone);
+if (fresh) setNfcCustModal(fresh);
+}, [allCustomers]);
+useEffect(() => {
+if (!adminShift || !urlMeta.tab) return;
+const master = adminShift === 'master', perms = shiftSession?.permissions || adminShifts.find(s => s.id === adminShift)?.permissions || {};
+const allow = (k) => master || perms[k] !== false, t = urlMeta.tab;
+const ok = t === 'overview' || (t === 'floor' && allow('floor')) || (t === 'bookings' && allow('bookings')) || (t === 'table' && allow('table')) || (t === 'vip_cards' && allow('vip_pos')) || (t === 'complaints' && allow('complaints')) || (t === 'chats' && allow('chats')) || (t === 'crm' && allow('crm_view')) || (t === 'finance' && (allow('wallet_review') || allow('gifts_review') || allow('shift_close'))) || (master && ['owner', 'arena', 'channel', 'ai_mod', 'settings'].includes(t));
+if (ok) setAdminTab(t);
+}, [adminShift, shiftSession]);
+useEffect(() => {
+if (!adminShift || !urlMeta.vip || !allCustomers.length) return;
+const fc = findCustomerByVipInput('?vip=' + encodeURIComponent(urlMeta.vip), allCustomers, vipCardOrders);
+if (fc) { setNfcCustModal(fc); playNotificationSound('cash'); window.history.replaceState({}, '', window.location.pathname); }
+}, [adminShift, allCustomers.length]);
 const isMaster = adminShift === 'master', activeShiftKey = adminShift || 'shift_1', todayStr = getCairoDateStr();
 useEffect(() => { const t = setInterval(() => { if (!document.hidden) setNow(Date.now()); }, 15000); return () => clearInterval(t); }, []);
 useEffect(() => {
