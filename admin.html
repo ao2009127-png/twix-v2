@@ -135,7 +135,7 @@ return data;
 }
 const getPublicBaseUrl = () => {
 const p = window.location.pathname || '/';
-return window.location.origin + p.replace(/\/admin(?:\.html)?\/?$/i, '/').replace(/\/?$/, '/');
+return window.location.origin + p.replace(/\/[^/]+\.html?$/i, '/').replace(/\/admin\/?$/i, '/').replace(/\/?$/, '/');
 };
 const getAdminBaseUrl = () => window.location.origin + (window.location.pathname || '/admin.html');
 const findCustomerByVipInput = (raw, allCustomers = [], vipCardOrders = []) => {
