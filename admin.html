@@ -52,9 +52,14 @@ input, select, textarea { font-size: 16px !important; }
 @page { margin: 2mm; }
 body * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 header, nav, .no-print, button { display: none !important; }
-.fixed { position: static !important; max-height: none !important; overflow: visible !important; background: #fff !important; }
-body:not(.printing-qr) #printable-receipt { position: static !important; width: 78mm !important; direction: rtl; color: #000 !important; background: #fff !important; padding: 3mm !important; font-family: 'Cairo', monospace !important; font-size: 11px !important; }
+#root .max-w-7xl > *:not(.fixed) { display: none !important; }
+.fixed:not(:has(#printable-receipt)):not(:has(#printable-qr-sheet)) { display: none !important; }
+.fixed { position: static !important; max-height: none !important; overflow: visible !important; background: #fff !important; padding: 0 !important; }
+.fixed > div { max-height: none !important; max-width: none !important; overflow: visible !important; border: 0 !important; background: #fff !important; padding: 0 !important; box-shadow: none !important; }
+body.printing-qr .fixed > div > *:not(#printable-qr-sheet) { display: none !important; }
+body:not(.printing-qr) #printable-receipt { position: static !important; width: 78mm !important; margin: 0 auto !important; direction: rtl; color: #000 !important; background: #fff !important; padding: 3mm !important; font-family: 'Cairo', monospace !important; font-size: 11px !important; }
 body.printing-qr #printable-qr-sheet { position: static !important; width: 100% !important; background: #fff !important; color: #000 !important; padding: 6mm !important; display: grid !important; grid-template-columns: repeat(2, 1fr) !important; gap: 10px !important; }
+body.printing-qr #printable-qr-sheet * { color: #000 !important; background: #fff !important; border-color: #d4d4d4 !important; }
 }
 </style>
 <link rel="stylesheet" href="/twix-animations.css">
