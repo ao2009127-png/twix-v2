@@ -1125,11 +1125,11 @@ return (
 </div></div>
 );
 }
-function AdminQRPrintModal({ devices, offers = [], tournaments = [], allCustomers = [], config, adminSecret = '', isMaster = true, onRefresh = null, onClose, lang }) {
-const { showAlert, toast } = useTwixUI(); const base = window.location.origin + window.location.pathname, customQRs = config.customQRs || [];
+function AdminQRPrintModal({ devices, offers = [], tournaments = [], allCustomers = [], adminShifts = [], config, adminSecret = '', isMaster = true, onRefresh = null, onClose, lang }) {
+const { showAlert, toast } = useTwixUI(); const pubBase = getPublicBaseUrl(), admBase = getAdminBaseUrl(), customQRs = config.customQRs || [];
 const [qKind, setQKind] = useState('info'), [qTitle, setQTitle] = useState(''), [qSub, setQSub] = useState(''), [qBody, setQBody] = useState(''), [qLink, setQLink] = useState(''), [qEditId, setQEditId] = useState('');
 const [aiPrompt, setAiPrompt] = useState(''), [aiBusy, setAiBusy] = useState(false), [qrCat, setQrCat] = useState('all'), [vipPh, setVipPh] = useState('');
-const dlCard = async (qrTxt, title, sub, fname) => { const cv = await renderQRCardCanvas({ qrUrl: generateQRDataUrl(qrTxt), title, subtitle: sub, config }); saveImageUrl(cv.toDataURL('image/png'), fname + ".png"); };
+const dlCard = async (qrTxt, title, sub, fname, footer = '') => { const cv = await renderQRCardCanvas({ qrUrl: generateQRDataUrl(qrTxt), title, subtitle: sub, config, footer }); saveImageUrl(cv.toDataURL('image/png'), fname + ".png"); };
 const saveCustomQRs = async (nxt) => { await twixApi('/admin', { action: 'crud', table: 'site_settings', op: 'upsert', data: { key: 'config', data: { ...config, customQRs: nxt }, updated_at: new Date().toISOString() } }, { adminSecret }); onRefresh?.(); toast('✓ تم حفظ قائمة الـ QR!'); };
 const askAIForQR = async () => {
 if (!aiPrompt.trim() || aiBusy) return; setAiBusy(true);
@@ -1143,9 +1143,10 @@ const submitCustomQR = async (e) => {
 e.preventDefault(); if (!isMaster) return showAlert('🔒 إضافة وتعديل الـ QR المخصص للمالك فقط!');
 const id = qEditId || ("cqr-" + Date.now()), ttl = qTitle.trim(); if (!ttl) return;
 let qrText = qBody.trim(), item = { id, kind: qKind, title: ttl, subtitle: qSub.trim() || 'TWIX VIP' };
-if (qKind === 'wifi') { qrText = "WIFI:T:WPA;S:" + ttl + ";P:" + qBody.trim() + ";;"; item = { ...item, title: "📶 Wi-Fi: " + ttl, subtitle: L('امسح للاتصال تلقائياً', 'Scan to Connect', lang), body: L('الشبكة: ', 'SSID: ', lang) + ttl, url: qrText }; }
-else if (qKind === 'info') { qrText = base + "?qr=" + id; item = { ...item, body: qBody.trim(), linkUrl: qLink.trim(), url: qrText }; }
-else if (qKind === 'page') { qrText = base + "?page=" + (qBody || 'booking'); item = { ...item, url: qrText }; }
+if (qKind === 'wifi') { qrText = "WIFI:T:WPA;S:" + ttl + ";P:" + qBody.trim() + ";;"; item = { ...item, title: "📶 Wi-Fi: " + ttl, subtitle: L('امسح للاتصال تلقائياً', 'Scan to Connect', lang), body: L('الشبكة: ', 'SSID: ', lang) + ttl, url: qrText, footer: '📶 امسح الكود للاتصال بالواي فاي مباشرة' }; }
+else if (qKind === 'info') { qrText = pubBase + "?qr=" + id; item = { ...item, body: qBody.trim(), linkUrl: qLink.trim(), url: qrText }; }
+else if (qKind === 'page') { qrText = pubBase + "?page=" + (qBody || 'booking'); item = { ...item, url: qrText }; }
+else if (qKind === 'admin_page') { qrText = admBase + (qBody ? ("?" + qBody) : ''); item = { ...item, url: qrText, footer: '🔐 مخصص لإدارة الصالة والموظفين فقط' }; }
 else { qrText = qBody.trim(); item = { ...item, url: qrText }; }
 const nxt = qEditId ? customQRs.map(x => x.id === qEditId ? item : x) : [...customQRs, item];
 await saveCustomQRs(nxt); setQTitle(''); setQSub(''); setQBody(''); setQLink(''); setQEditId('');
@@ -1153,84 +1154,62 @@ await saveCustomQRs(nxt); setQTitle(''); setQSub(''); setQBody(''); setQLink('')
 const activeOffers = (offers || []).filter(o => o.active !== false && (!(o.expires_at || o.expiresAt) || Number(o.expires_at || o.expiresAt) > Date.now()));
 const openTours = (tournaments || []).filter(t => t.status !== 'closed');
 const mainCards = [
-['TWIX-General', config.loungeName, base, 'امسح لزيارة التطبيق والأسعار 🎮'],
-['TWIX-BookNow', '🎮 استاند الحجز الفوري', base + '?page=booking', 'احجز شاشتك وأكلك أونلاين 🎮'],
-['TWIX-Signup', '👤 تسجيل حساب / حسابي', base + '?page=account', 'افتح حسابك واكسب نقط ومكافآت 👤'],
-['TWIX-Bundles', '🎁 الباقات الشهرية والتوفيرية', base + '?page=bundles', 'وفّر لـ 20% مع باقات TWIX 🎁'],
-['TWIX-Parties', '🎉 حجز الحفلات والمناسبات', base + '?page=parties', 'احجز الصالة كاملة لحفلتك 🎉'],
-['TWIX-InLounge', '🍔 منيو الكافتيريا والطاولة', base + '?page=in_lounge', 'اطلب لكرسيك أو نادي الكابتن 🛎️'],
-['TWIX-Wheel', '🎡 استاند المدخل (عجلة الحظ)', base + '?page=wheel', 'امسح للفوز بجائزة يومية 🎡'],
-['TWIX-Reviews', '⭐ قيّم تجربتك في TWIX', base + '?page=reviews', 'شاركنا تقييمك بضغطة واحدة ⭐'],
-['TWIX-TV', '📺 شاشة الصالة المباشرة (TV)', base + '?page=tv', 'افتح البث المباشر على Smart TV 📺'],
-['TWIX-Guide', '📜 الدليل والشروط والأحكام', base + '?page=guide', 'قوانين وشروط الصالة 📜']
+['TWIX-General', config.loungeName, pubBase, 'امسح لزيارة التطبيق والأسعار 🎮'],
+['TWIX-BookNow', '🎮 استاند الحجز الفوري', pubBase + '?page=booking', 'احجز شاشتك وأكلك أونلاين 🎮'],
+['TWIX-Signup', '👤 تسجيل حساب / حسابي', pubBase + '?page=account', 'افتح حسابك واكسب نقط ومكافآت 👤'],
+['TWIX-Bundles', '🎁 الباقات الشهرية والتوفيرية', pubBase + '?page=bundles', 'وفّر لـ 20% مع باقات TWIX 🎁'],
+['TWIX-Parties', '🎉 حجز الحفلات والمناسبات', pubBase + '?page=parties', 'احجز الصالة كاملة لحفلتك 🎉'],
+['TWIX-InLounge', '🍔 منيو الكافتيريا والطاولة', pubBase + '?page=in_lounge', 'اطلب لكرسيك أو نادي الكابتن 🛎️'],
+['TWIX-Wheel', '🎡 استاند المدخل (عجلة الحظ)', pubBase + '?page=wheel', 'امسح للفوز بجائزة يومية 🎡'],
+['TWIX-Reviews', '⭐ قيّم تجربتك في TWIX', pubBase + '?page=reviews', 'شاركنا تقييمك بضغطة واحدة ⭐'],
+['TWIX-TV', '📺 شاشة الصالة المباشرة (TV)', pubBase + '?page=tv', 'افتح البث المباشر على Smart TV 📺'],
+['TWIX-Guide', '📜 الدليل والشروط والأحكام', pubBase + '?page=guide', 'قوانين وشروط الصالة 📜']
 ];
 const promoCards = [
-['TWIX-LatestOffer', '🔥 استاند الكاشير (أحدث عرض)', base + '?offer=latest#booking', 'امسح لاقتناص أحدث عرض 🔥'],
-['TWIX-Predict', '⚽ استاند الماتشات (توقعات)', base + '?page=predictions', 'توقع النتيجة واربح الجائزة ⚽'],
-['TWIX-Arena', '⚔️ ساحة التحديات والزعيم', base + '?page=challenges', 'تحدى الزعيم وسجل في البطولات ⚔️'],
-['TWIX-HallOfFame', '🌟 لوحة الأرقام القياسية', base + '?page=hall_of_fame', 'أبطال الصالة وأرقامهم القياسية 🏆'],
-['TWIX-Memories', '📸 نادي الذكريات', base + '?page=memories', 'أجمل صور ولحظات الصالة 📸']
+['TWIX-LatestOffer', '🔥 استاند الكاشير (أحدث عرض)', pubBase + '?offer=latest#booking', 'امسح لاقتناص أحدث عرض 🔥'],
+['TWIX-Predict', '⚽ استاند الماتشات (توقعات)', pubBase + '?page=predictions', 'توقع النتيجة واربح الجائزة ⚽'],
+['TWIX-Arena', '⚔️ ساحة التحديات والزعيم', pubBase + '?page=challenges', 'تحدى الزعيم وسجل في البطولات ⚔️'],
+['TWIX-HallOfFame', '🌟 لوحة الأرقام القياسية', pubBase + '?page=hall_of_fame', 'أبطال الصالة وأرقامهم القياسية 🏆'],
+['TWIX-Memories', '📸 نادي الذكريات', pubBase + '?page=memories', 'أجمل صور ولحظات الصالة 📸']
 ];
+const soc = config.socialLinks || {};
 const connectCards = [
-['TWIX-Channel', '📢 القناة الرسمية لـ TWIX', base + '?page=channel', 'تابع أحدث الأخبار والاستطلاعات 📢'],
-['TWIX-SquadHub', '👥 مركز الشلة والشات', base + '?page=squad_hub', 'اجمع شلتك وقسم الفاتورة 👥'],
+['TWIX-Channel', '📢 القناة الرسمية لـ TWIX', pubBase + '?page=channel', 'تابع أحدث الأخبار والاستطلاعات 📢'],
+['TWIX-SquadHub', '👥 مركز الشلة والشات', pubBase + '?page=squad_hub', 'اجمع شلتك وقسم الفاتورة 👥'],
 ...(config.mapsUrl ? [['TWIX-Maps', '📍 موقع الصالة GPS', config.mapsUrl, 'افتح الموقع على خرائط جوجل 📍']] : []),
-...(config.whatsappNumber ? [['TWIX-WhatsApp', '💬 واتساب الصالة السريع', getWhatsAppUrl(config.whatsappNumber, 'general', {}, 'ar'), 'تواصل مباشرة عبر الواتساب 💬']] : [])
+...(config.whatsappNumber ? [['TWIX-WhatsApp', '💬 واتساب الصالة السريع', getWhatsAppUrl(config.whatsappNumber, 'general', {}, 'ar'), 'تواصل مباشرة عبر الواتساب 💬']] : []),
+...(soc.facebook && soc.facebook !== 'https://facebook.com' ? [['TWIX-Facebook', '📘 صفحة فيسبوك الرسمية', safeUrl(soc.facebook), 'تابعنا على فيسبوك 📘']] : []),
+...(soc.instagram && soc.instagram !== 'https://instagram.com' ? [['TWIX-Instagram', '📸 حساب إنستجرام', safeUrl(soc.instagram), 'تابعنا على إنستجرام 📸']] : []),
+...(soc.tiktok && soc.tiktok !== 'https://tiktok.com' ? [['TWIX-TikTok', '🎵 حساب تيك توك', safeUrl(soc.tiktok), 'شاهد فيديوهات الصالة على تيك توك 🎵']] : [])
+];
+const shiftsList = adminShifts?.length ? adminShifts : [{ id: 'shift_1', name: 'شِفت 1 (صباحي)' }, { id: 'shift_2', name: 'شِفت 2 (مسائي)' }];
+const adminCards = [
+['TWIX-Admin-Panel', '🔐 لوحة الإدارة الرئيسية', admBase, 'دخول لوحة تحكم الإدارة والموظفين'],
+...(isMaster ? [['TWIX-Admin-Master', '👑 دخول المدير / المالك', admBase + '?role=master', 'دخول بصلاحيات المالك الكاملة (يتطلب PIN)']] : []),
+...shiftsList.map(sh => ['TWIX-Admin-' + sh.id, '👤 دخول ' + (sh.name || sh.id), admBase + '?role=' + encodeURIComponent(sh.id), 'دخول مباشر لـ ' + (sh.name || sh.id) + ' (يتطلب PIN)']),
+['TWIX-Admin-Floor', '🎮 إدارة الصالة (POS)', admBase + '?tab=floor', 'فتح قسم الصالة المباشرة والكاشير'],
+['TWIX-Admin-Bookings', '📅 إدارة الحجوزات', admBase + '?tab=bookings', 'مراجعة وتأكيد الحجوزات'],
+['TWIX-Admin-Table', '🛎️ طلبات الطاولات', admBase + '?tab=table', 'متابعة طلبات الكافتيريا والأجهزة'],
+['TWIX-Admin-VIP', '💳 استوديو وكروت VIP', admBase + '?tab=vip_cards', 'تصميم وطلبات كروت الـ VIP']
 ];
 const selVipCust = (allCustomers || []).find(c => c.phone === vipPh);
 const selVipCode = selVipCust ? getCustomerVipCode(selVipCust) : '';
 const selVipRef = selVipCust ? String(selVipCust.my_referral_code || selVipCust.public_id || ('TX-' + (selVipCust.phone || '').slice(-4))).toUpperCase() : '';
-const selVipUrl = selVipCust ? (base + '?vip=' + encodeURIComponent(selVipCode) + '&ref=' + encodeURIComponent(selVipRef)) : '';
-const renderCard = (fn, ttl, u, sub, borderCls = 'border-neutral-800', titleCls = 'text-amber-400') => (
+const selVipUrl = selVipCust ? (pubBase + '?vip=' + encodeURIComponent(selVipCode) + '&ref=' + encodeURIComponent(selVipRef)) : '';
+const renderCard = (fn, ttl, u, sub, borderCls = 'border-neutral-800', titleCls = 'text-amber-400', footer = '') => (
 <div key={fn} className={"p-3 bg-neutral-950 rounded-2xl border text-center space-y-1.5 " + borderCls}>
 <strong className={"block truncate text-[11px] " + titleCls}>{ttl}</strong>
 <span className="text-[9px] text-neutral-400 block truncate">{sub}</span>
 <QRImg text={u} size={115} />
 <div className="flex gap-1">
-<button type="button" onClick={() => dlCard(u, ttl, sub, fn)} className="flex-1 py-1.5 bg-neutral-800 text-amber-300 rounded-xl font-bold text-[10px]">⬇️ PNG</button>
+<button type="button" onClick={() => dlCard(u, ttl, sub, fn, footer)} className="flex-1 py-1.5 bg-neutral-800 text-amber-300 rounded-xl font-bold text-[10px]">⬇️ PNG</button>
 <button type="button" onClick={() => { navigator.clipboard?.writeText(u); toast('📋 تم نسخ الرابط'); }} className="px-2 py-1.5 bg-neutral-800 text-cyan-300 rounded-xl font-bold text-[10px]">📋</button>
-<button type="button" onClick={() => { toast('📡 قرّب الستيكر لظهر الموبايل الآن...'); writeNfcUrl(u).then(() => { playNotificationSound('cash'); toast('✅ تمت البرمجة!'); }).catch(er => showAlert(er.message)); }} className="px-2 py-1.5 bg-amber-500 text-black rounded-xl font-black text-[10px]">📲 NFC</button>
+<button type="button" onClick={() => { toast('📡 قرّب الستيكر أو الكارت لظهر الموبايل الآن...'); writeNfcUrl(u).then(() => { playNotificationSound('cash'); toast('✅ تمت البرمجة بنجاح!'); }).catch(er => showAlert(er.message)); }} className="px-2 py-1.5 bg-amber-500 text-black rounded-xl font-black text-[10px]">📲 NFC</button>
 </div>
 </div>
 );
 return (
-<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-3 sm:p-4 text-xs"><div className="bg-neutral-900 border border-cyan-500/50 rounded-3xl p-4 sm:p-5 max-w-2xl w-full space-y-3 max-h-[90vh] overflow-y-auto no-scrollbar">
-<div className="flex justify-between items-center border-b border-neutral-800 pb-2"><strong className="text-cyan-300 text-sm">📱 {L('مركز الـ QR الشامل لكل الصالة', 'Complete Lounge QR Hub', lang)}</strong><button type="button" onClick={onClose} className="px-2 py-1 bg-neutral-800 rounded-lg">✕</button></div>
-<div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">{[['all', '📋 الكل'], ['main', '🏠 الاستقبال والحجز'], ['devices', '📺 الشاشات (' + devices.length + ')'], ['promos', '🔥 العروض والبطولات'], ['connect', '📶 التواصل'], ['custom', '✨ المخصصة (' + customQRs.length + ')']].map(([k, l]) => <button key={k} type="button" onClick={() => setQrCat(k)} className={"px-2.5 py-1.5 rounded-xl font-black text-[10px] shrink-0 border " + (qrCat === k ? 'bg-amber-500 text-black border-amber-400' : 'bg-neutral-950 border-neutral-800 text-neutral-300')}>{l}</button>)}</div>
-{isMaster && <div className="bg-neutral-950 p-3 rounded-2xl border border-neutral-800 space-y-2">
-<div className="flex flex-wrap gap-1.5"><input value={aiPrompt} onChange={e => setAiPrompt(e.target.value)} placeholder="🤖 اطلب من الـ AI يجهزلك كارت QR..." className="flex-1 min-w-[140px] bg-neutral-900 p-1.5 rounded-xl text-white" /><button type="button" disabled={aiBusy} onClick={askAIForQR} className="px-3 py-1.5 bg-purple-600 text-white font-black rounded-xl shrink-0">{aiBusy ? '⏳' : '🤖 جهز بالـ AI'}</button></div>
-<form onSubmit={submitCustomQR} className="space-y-1.5">
-<div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5"><select value={qKind} onChange={e => { setQKind(e.target.value); setQBody(''); }} className="bg-neutral-900 p-1.5 rounded-xl text-amber-300 font-bold"><option value="info">📄 بطاقة معلومات للعميل</option><option value="wifi">📶 شبكة واي فاي</option><option value="page">📍 قسم جاهز في التطبيق</option><option value="url">🔗 رابط خارجي مباشر</option></select><input required value={qTitle} onChange={e => setQTitle(e.target.value)} placeholder={qKind === 'wifi' ? 'اسم شبكة الواي فاي (SSID)' : 'عنوان الكود'} className="bg-neutral-900 p-1.5 rounded-xl text-white" /><input value={qSub} onChange={e => setQSub(e.target.value)} placeholder="وصف صغير تحت العنوان" className="bg-neutral-900 p-1.5 rounded-xl text-white" /></div>
-{qKind === 'page' ? <select value={qBody} onChange={e => setQBody(e.target.value)} className="w-full bg-neutral-900 p-1.5 rounded-xl text-cyan-300"><option value="booking">🎮 الحجز</option><option value="bundles">🎁 الباقات</option><option value="parties">🎉 الحفلات</option><option value="channel">📢 القناة</option><option value="challenges">⚔️ التحديات</option><option value="predictions">⚽ التوقعات</option><option value="wheel">🎡 عجلة الحظ</option><option value="in_lounge">🛎️ خدمات الطاولة</option><option value="reviews">⭐ التقييمات</option><option value="account">👤 حسابي</option></select> : <textarea required rows={2} value={qBody} onChange={e => setQBody(e.target.value)} placeholder={qKind === 'wifi' ? 'باسورد الواي فاي...' : (qKind === 'info' ? 'اكتب المعلومات اللي عايز العميل يشوفها...' : 'https://...')} className="w-full bg-neutral-900 p-1.5 rounded-xl text-white" />}
-{qKind === 'info' && <input value={qLink} onChange={e => setQLink(e.target.value)} placeholder="رابط إضافي مع الكارت (اختياري)" className="w-full bg-neutral-900 p-1.5 rounded-xl text-cyan-300 font-mono" />}
-<div className="flex gap-1.5"><button className="flex-1 py-1.5 bg-amber-500 text-black font-black rounded-xl">{qEditId ? 'حفظ التعديل ✓' : '⚡ توليد وإضافة للقائمة'}</button>{qEditId && <button type="button" onClick={() => { setQEditId(''); setQTitle(''); setQSub(''); setQBody(''); setQLink(''); }} className="px-3 bg-neutral-800 rounded-xl">إلغاء</button>}</div>
-</form></div>}
-{(allCustomers || []).length > 0 && (qrCat === 'all' || qrCat === 'custom') && <div className="p-3 bg-neutral-950 rounded-2xl border border-amber-500/30 space-y-2"><div className="flex flex-wrap gap-1.5 items-center"><strong className="text-amber-300 text-[11px]">💳 استخراج QR كارت VIP لعميل:</strong><select value={vipPh} onChange={e => setVipPh(e.target.value)} className="flex-1 min-w-[160px] bg-neutral-900 p-1.5 rounded-xl text-cyan-300 font-bold"><option value="">-- اختر عميل مفعّل --</option>{allCustomers.filter(c => c.status === 'active').map(c => <option key={c.phone} value={c.phone}>{c.name} ({c.phone})</option>)}</select></div>{selVipCust && renderCard('VIP-' + selVipCode, '💳 ' + selVipCust.name, selVipUrl, 'كود: ' + selVipCode, 'border-amber-500/50', 'text-amber-300')}</div>}
-<div id="printable-qr-sheet" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-{(qrCat === 'all' || qrCat === 'main') && mainCards.map(([fn, ttl, u, sub]) => renderCard(fn, ttl, u, sub))}
-{(qrCat === 'all' || qrCat === 'devices') && [...devices].sort((a, b) => Number(a.sort_order ?? a.sortOrder ?? 99) - Number(b.sort_order ?? b.sortOrder ?? 99)).map(d => renderCard('TWIX-' + d.id, '📺 ' + d.name, base + '?page=in_lounge&device=' + d.id, L('اطلب الكافتيريا لكرسيك 🍔', 'Order Snacks to Seat 🍔', lang), 'border-cyan-500/30', 'text-white'))}
-{(qrCat === 'all' || qrCat === 'promos') && <>
-{promoCards.map(([fn, ttl, u, sub]) => renderCard(fn, ttl, u, sub, 'border-amber-500/30', 'text-amber-300'))}
-{activeOffers.map(o => renderCard('TWIX-OFF-' + o.id, '🔥 ' + o.title + ' (' + o.price + 'ج)', base + '?offer=' + o.id + '#booking', o.detail || (o.price + ' EGP — TWIX'), 'border-pink-500/40', 'text-pink-300'))}
-{openTours.map(t => renderCard('TWIX-TR-' + t.id, '🏆 ' + t.title, base + '?page=challenges', (t.game || '') + ' | الجائزة: ' + (t.prize_text || ''), 'border-purple-500/40', 'text-purple-300'))}
-</>}
-{(qrCat === 'all' || qrCat === 'connect') && connectCards.map(([fn, ttl, u, sub]) => renderCard(fn, ttl, u, sub, 'border-emerald-500/30', 'text-emerald-300'))}
-{(qrCat === 'all' || qrCat === 'custom') && customQRs.map(q => (
-<div key={q.id} className="p-3 bg-neutral-950 rounded-2xl border border-purple-500/40 text-center space-y-1.5">
-<div className="flex justify-between items-center gap-1"><strong className="text-purple-300 truncate">{q.title}</strong>{isMaster && <div className="flex gap-1 shrink-0"><button type="button" onClick={() => { setQEditId(q.id); setQKind(q.kind || 'info'); setQTitle(q.title); setQSub(q.subtitle || ''); setQBody(q.body || q.url || ''); setQLink(q.linkUrl || ''); }} className="text-amber-300 font-bold">✏️</button><button type="button" onClick={() => saveCustomQRs(customQRs.filter(x => x.id !== q.id))} className="text-rose-400 font-bold">✕</button></div>}</div>
-<QRImg text={q.url} size={115} />
-<div className="flex gap-1">
-<button type="button" onClick={() => dlCard(q.url, q.title, q.subtitle, "TWIX-" + q.id)} className="flex-1 py-1.5 bg-neutral-800 text-purple-300 rounded-xl font-bold text-[10px]">⬇️ PNG</button>
-<button type="button" onClick={() => { navigator.clipboard?.writeText(q.url); toast('📋'); }} className="px-2 py-1.5 bg-neutral-800 text-cyan-300 rounded-xl font-bold text-[10px]">📋</button>
-<button type="button" onClick={() => { toast('📡 قرّب الستيكر لظهر الموبايل الآن...'); writeNfcUrl(q.url).then(() => { playNotificationSound('cash'); toast('✅ تمت البرمجة!'); }).catch(er => showAlert(er.message)); }} className="px-2 py-1.5 bg-amber-500 text-black rounded-xl font-black text-[10px]">📲 NFC</button>
-</div>
-</div>
-))}
-</div>
-<div className="flex gap-2 pt-2 border-t border-neutral-800"><button type="button" onClick={() => { document.body.classList.add('printing-qr'); window.print(); setTimeout(() => document.body.classList.remove('printing-qr'), 1500); }} className="flex-1 py-2.5 bg-cyan-500 text-black font-black rounded-xl">🖨️ {L('طباعة الكروت المعروضة / PDF', 'Print Visible QRs / PDF', lang)}</button><button type="button" onClick={onClose} className="px-4 py-2.5 bg-neutral-800 text-white rounded-xl font-bold">{L('إغلاق', 'Close', lang)}</button></div>
-</div></div>
-);
-}
+<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-3 sm:p-4 text-xs"><div className="bg-neutral-900 border border-cyan-50
 function AdminDossierModal({ cust, allBookings, todayStr, isMaster, config, adminSecret, onRefresh, onViewMedia, onClose }) {
 const { showAlert, toast } = useTwixUI();
 const [walOp, setWalOp] = useState('add'), [walAmt, setWalAmt] = useState(''), [walReason, setWalReason] = useState(''), [deductDrawer, setDeductDrawer] = useState(false);
