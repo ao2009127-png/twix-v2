@@ -2061,7 +2061,7 @@ const eList = cur ? expenses.filter(e => (e.shift_id || 'shift_1') === sh && e.d
 const sesR = sList.filter(s => ['session', 'extend', 'overtime'].includes(s.category || 'session')).reduce((a, x) => a + Number(x.total_cost || 0), 0);
 const cafR = sList.filter(s => s.category === 'cafeteria').reduce((a, x) => a + Number(x.total_cost || 0), 0);
 const othR = sList.filter(s => !['session', 'extend', 'overtime', 'cafeteria'].includes(s.category || 'session')).reduce((a, x) => a + Number(x.total_cost || 0), 0);
-const extSh = externalIncomes.filter(x => (x.shift_id || 'shift_1') === sh && x.date >= cur.date && x.add_to_drawer).reduce((a, x) => a + Number(x.amount || 0), 0);
+const extSh = cur ? externalIncomes.filter(x => (x.shift_id || 'shift_1') === sh && x.date >= cur.date && x.add_to_drawer).reduce((a, x) => a + Number(x.amount || 0), 0) : 0;
 const expAll = eList.reduce((a, x) => a + Number(x.amount || 0), 0);
 const flA = Number(openingFloats?.[sh] || 0);
 return (
