@@ -1633,7 +1633,7 @@ return (
 <div className="p-3 bg-neutral-950 rounded-2xl border border-purple-500/40 space-y-2">
 <strong className="text-purple-400 block">🔑 تغيير أرقام الشفتات والمالك (تشفير فوري):</strong>
 <form onSubmit={async e => {
-e.preventDefault(); const fd = e.target, target = fd.tShift.value, op = fd.oP.value.trim(), np = fd.nP.value.trim();
+e.preventDefault(); const fd = e.target, target = fd.tShift.value, op = normalizeDigits(fd.oP.value).trim(), np = normalizeDigits(fd.nP.value).trim();
 if (np.length < 4) return showAlert('الرقم الجديد لا يقل عن 4 أرقام.');
 const oldHash = await sha256Hex(op), newHash = await sha256Hex(np);
 const res = await twixApi('/admin', { action: 'pin_update', oldHash, target, newHash }, { adminSecret });
