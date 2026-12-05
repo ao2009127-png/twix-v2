@@ -2488,6 +2488,7 @@ if (!adminShift) return (
 <div className="max-w-sm mx-auto py-16 px-4 space-y-4 text-xs text-center">
 <div className="w-16 h-16 bg-amber-500/10 border-2 border-amber-500/40 rounded-3xl flex items-center justify-center mx-auto text-3xl">🔐</div>
 <h1 className="text-xl font-black text-white">لوحة تحكم TWIX الإدارية</h1>
+{urlMeta.role && <div className="p-2 bg-amber-500/15 border border-amber-500/40 rounded-xl text-amber-300 font-bold">{urlMeta.role === 'master' ? '👑 دخول المدير / المالك' : ('👤 دخول الشِفت: ' + urlMeta.role)}</div>}
 {pinError && <div className="p-2.5 bg-rose-500/10 border border-rose-500/40 text-rose-300 rounded-xl font-bold text-[11px]">{pinErrMsg || '⚠️ الرمز غير صحيح!'}</div>}
 <form onSubmit={async e => {
 e.preventDefault(); const h = await sha256Hex(normalizeDigits(inputPin).trim());
