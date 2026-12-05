@@ -133,11 +133,53 @@ const data = await res.json().catch(() => ({}));
 if (!res.ok) { const e = new Error(data?.error || ('HTTP ' + res.status)); e.status = res.status; e.data = data; throw e; }
 return data;
 }
+const getPublicBaseUrl = () => {
+const p = window.location.pathname || '/';
+return window.location.origin + p.replace(/\/admin(?:\.html)?\/?$/i, '/').replace(/\/?$/, '/');
+};
+const getAdminBaseUrl = () => window.location.origin + (window.location.pathname || '/admin.html');
+const findCustomerByVipInput = (raw, allCustomers = [], vipCardOrders = []) => {
+const sRaw = String(raw || '').trim();
+if (!sRaw) return null;
+let vipKey = '', refKey = '';
+const vm = sRaw.match(/[?&]vip=([^&#]+)/i);
+if (vm) vipKey = decodeURIComponent(vm[1]).trim().toUpperCase();
+const rm = sRaw.match(/[?&]ref=([^&#]+)/i);
+if (rm) refKey = decodeURIComponent(rm[1]).trim().toUpperCase();
+const rawUp = sRaw.toUpperCase(), rawPh = cleanPhone(sRaw);
+const ordMatch = (vipCardOrders || []).find(o => {
+const oc = String(o.card_code || '').trim().toUpperCase();
+return oc && ((vipKey && oc === vipKey) || (!vm && oc === rawUp));
+});
+if (ordMatch) {
+const byOrd = (allCustomers || []).find(c => c.phone === ordMatch.customer_phone);
+if (byOrd) return byOrd;
+}
+return (allCustomers || []).find(c => {
+const vc = getCustomerVipCode(c).toUpperCase(), pc = String(c.public_id || '').toUpperCase(), rc = String(c.my_referral_code || '').toUpperCase();
+if (vm) return (vipKey && (vc === vipKey || pc === vipKey || rc === vipKey)) || (refKey && (rc === refKey || pc === refKey));
+return vc === rawUp || pc === rawUp || rc === rawUp || (validateEgyptianPhone(rawPh) && c.phone === rawPh);
+}) || null;
+};
+const extractNdefText = (rec) => {
+try {
+if (!rec) return '';
+if (typeof rec.data === 'string') return rec.data;
+const dec = new TextDecoder(rec.encoding || 'utf-8').decode(rec.data);
+return String(dec || '').replace(/^[\x00-\x1f]+/, '').trim();
+} catch (e) { return ''; }
+};
 const writeNfcUrl = async (url) => {
 if (!('NDEFReader' in window)) throw new Error('البرمجة المباشرة تحتاج متصفح Chrome على أندرويد (أو انسخ الرابط واكتبه بتطبيق NFC Tools).');
+window.__twixNfcWriting = true;
+window.__twixPauseBgNfc?.();
+try {
 const ndef = new window.NDEFReader();
 await ndef.write({ records: [{ recordType: 'url', data: url }] }, { overwrite: true });
 return true;
+} finally {
+setTimeout(() => { window.__twixNfcWriting = false; window.__twixResumeBgNfc?.(); }, 1000);
+}
 };
 const reqWakeLock = async () => { try { return await navigator.wakeLock?.request?.('screen'); } catch (e) { return null; } };
 const osSyncLogin = (alias) => {
