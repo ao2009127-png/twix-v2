@@ -171,13 +171,21 @@ return String(dec || '').replace(/^[\x00-\x1f]+/, '').trim();
 };
 const writeNfcUrl = async (url) => {
 if (!('NDEFReader' in window)) throw new Error('البرمجة المباشرة تحتاج متصفح Chrome على أندرويد (أو انسخ الرابط واكتبه بتطبيق NFC Tools).');
+try { window.__twixNfcWriteAbort?.abort(); } catch (e) {}
+const ac = new AbortController(); window.__twixNfcWriteAbort = ac;
+const tid = setTimeout(() => { try { ac.abort(); } catch (e) {} }, 20000);
 window.__twixNfcWriting = true;
 window.__twixPauseBgNfc?.();
 try {
 const ndef = new window.NDEFReader();
-await ndef.write({ records: [{ recordType: 'url', data: url }] }, { overwrite: true });
+await ndef.write({ records: [{ recordType: 'url', data: url }] }, { overwrite: true, signal: ac.signal });
 return true;
+} catch (er) {
+if (er?.name === 'AbortError') throw new Error('انتهت مهلة الانتظار — اضغط 📲 NFC وقرب الكارت أو الستيكر فوراً.');
+throw er;
 } finally {
+clearTimeout(tid);
+if (window.__twixNfcWriteAbort === ac) window.__twixNfcWriteAbort = null;
 setTimeout(() => { window.__twixNfcWriting = false; window.__twixResumeBgNfc?.(); }, 1000);
 }
 };
