@@ -731,49 +731,48 @@ return (r < 7 && c < 7) || (r < 7 && c >= cnt - 7) || (r >= cnt - 7 && c < 7);
 function generateQRDataUrl(text) {
 try {
 if (window.qrcode) {
-const qr = window.qrcode(0, 'H'); qr.addData(String(text || 'TWIX')); qr.make();
-const cnt = qr.getModuleCount(), S = 560, pad = 32, inner = S - pad * 2, cell = inner / cnt;
+const qr = window.qrcode(0, 'Q'); qr.addData(String(text || 'TWIX')); qr.make();
+const cnt = qr.getModuleCount(), S = 720, pad = 44, inner = S - pad * 2, cell = inner / cnt;
 const cv = document.createElement('canvas'); cv.width = S; cv.height = S; const ctx = cv.getContext('2d');
 ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, S, S);
-const medR = Math.round(inner * 0.115), clearR = medR + Math.max(5, Math.round(cell * 0.72));
+const medR = Math.round(inner * 0.105), clearR = medR + Math.max(6, Math.round(cell * 0.75));
 const isOn = (r, c) => {
 if (r < 0 || c < 0 || r >= cnt || c >= cnt || isFinderCell(r, c, cnt) || !qr.isDark(r, c)) return false;
 const cx = pad + (c + 0.5) * cell, cy = pad + (r + 0.5) * cell;
 return Math.hypot(cx - S / 2, cy - S / 2) >= clearR;
 };
 const mGrad = ctx.createLinearGradient(pad, pad, S - pad, S - pad);
-mGrad.addColorStop(0, '#09090b'); mGrad.addColorStop(0.55, '#1c1206'); mGrad.addColorStop(1, '#5c2d06');
+mGrad.addColorStop(0, '#050507'); mGrad.addColorStop(0.6, '#140d05'); mGrad.addColorStop(1, '#271808');
 ctx.fillStyle = mGrad;
-const g = cell * 0.06, ov = 0.45;
+const g = cell * 0.07, ov = 0.45;
 for (let r = 0; r < cnt; r++) {
 for (let c = 0; c < cnt; c++) {
 if (!isOn(r, c)) continue;
 const up = isOn(r - 1, c), dn = isOn(r + 1, c), lf = isOn(r, c - 1), rt = isOn(r, c + 1);
 const x0 = pad + c * cell + (lf ? -ov : g), y0 = pad + r * cell + (up ? -ov : g);
 const x1 = pad + (c + 1) * cell + (rt ? ov : -g), y1 = pad + (r + 1) * cell + (dn ? ov : -g);
-const w = x1 - x0, h = y1 - y0, rad = Math.min(cell * 0.46, w / 2, h / 2);
+const w = x1 - x0, h = y1 - y0, rad = Math.min(cell * 0.34, w / 2, h / 2);
 drawCustomRect(ctx, x0, y0, w, h, (!up && !lf) ? rad : 0, (!up && !rt) ? rad : 0, (!dn && !rt) ? rad : 0, (!dn && !lf) ? rad : 0);
 ctx.fill();
 }
 }
 [[0, 0], [0, cnt - 7], [cnt - 7, 0]].forEach(([fr, fc]) => {
 const ex = pad + fc * cell, ey = pad + fr * cell, es = 7 * cell;
-ctx.fillStyle = '#09090b'; drawRoundRect(ctx, ex, ey, es, es, cell * 1.9); ctx.fill();
-ctx.fillStyle = '#ffffff'; drawRoundRect(ctx, ex + cell, ey + cell, es - cell * 2, es - cell * 2, cell * 1.2); ctx.fill();
-ctx.fillStyle = '#09090b'; drawRoundRect(ctx, ex + cell * 2, ey + cell * 2, es - cell * 4, es - cell * 4, cell * 0.85); ctx.fill();
-ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.arc(ex + es / 2, ey + es / 2, cell * 0.42, 0, Math.PI * 2); ctx.fill();
+ctx.fillStyle = '#000000'; drawRoundRect(ctx, ex, ey, es, es, cell * 1.1); ctx.fill();
+ctx.fillStyle = '#ffffff'; drawRoundRect(ctx, ex + cell, ey + cell, es - cell * 2, es - cell * 2, cell * 0.7); ctx.fill();
+ctx.fillStyle = '#000000'; drawRoundRect(ctx, ex + cell * 2, ey + cell * 2, es - cell * 4, es - cell * 4, cell * 0.45); ctx.fill();
 });
 ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(S / 2, S / 2, clearR, 0, Math.PI * 2); ctx.fill();
 ctx.fillStyle = '#000000'; ctx.beginPath(); ctx.arc(S / 2, S / 2, medR, 0, Math.PI * 2); ctx.fill();
 const gRim = ctx.createLinearGradient(S / 2 - medR, S / 2 - medR, S / 2 + medR, S / 2 + medR);
 gRim.addColorStop(0, '#d97706'); gRim.addColorStop(0.5, '#fde047'); gRim.addColorStop(1, '#b45309');
-ctx.strokeStyle = gRim; ctx.lineWidth = 4.5; ctx.beginPath(); ctx.arc(S / 2, S / 2, medR - 1, 0, Math.PI * 2); ctx.stroke();
+ctx.strokeStyle = gRim; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(S / 2, S / 2, medR - 1, 0, Math.PI * 2); ctx.stroke();
 ctx.fillStyle = '#fbbf24'; ctx.font = '900 ' + Math.round(medR * 0.85) + 'px Cairo, Arial Black, sans-serif';
 ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('TX', S / 2, S / 2 + 2);
 return cv.toDataURL('image/png');
 }
 } catch (e) {}
-return "https://api.qrserver.com/v1/create-qr-code/?size=240x240&ecc=H&data=" + encodeURIComponent(String(text || 'TWIX'));
+return "https://api.qrserver.com/v1/create-qr-code/?size=240x240&ecc=Q&data=" + encodeURIComponent(String(text || 'TWIX'));
 }
 const QRImg = React.memo(function QRImg({ text, size = 140, className = '', logoUrl = '' }) {
 const src = React.useMemo(() => generateQRDataUrl(text), [text]);
@@ -781,7 +780,7 @@ const effLogo = logoUrl || window.__twixLogoUrl || '';
 return (
 <div className="relative block w-fit mx-auto rounded-2xl overflow-hidden">
 <img src={src} width={size} height={size} alt="QR" className={"bg-white p-1.5 rounded-2xl mx-auto border-2 border-amber-500/50 " + className} />
-{effLogo && <div style={{ width: '21%', height: '21%' }} className="absolute inset-0 m-auto bg-black rounded-full border-2 border-amber-400 overflow-hidden flex items-center justify-center shadow-lg pointer-events-none"><img src={effLogo} alt="" style={{ transform: 'scale(1.16)' }} className="w-full h-full object-contain" /></div>}
+{effLogo && <div style={{ width: '19.5%', height: '19.5%' }} className="absolute inset-0 m-auto bg-black rounded-full border-2 border-amber-400 overflow-hidden flex items-center justify-center shadow-lg pointer-events-none"><img src={effLogo} alt="" style={{ transform: 'scale(1.16)' }} className="w-full h-full object-contain" /></div>}
 </div>
 );
 });
@@ -795,7 +794,7 @@ ctx.drawImage(qi, pad, pad, S - pad * 2, S - pad * 2);
 if (config?.logoUrl) {
 const li = new Image(); if (!config.logoUrl.startsWith('data:')) li.crossOrigin = 'anonymous';
 li.onload = () => {
-const medR = 91, clearR = 100, imgS = 200;
+const medR = 82, clearR = 92, imgS = 180;
 ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(S / 2, S / 2, clearR, 0, Math.PI * 2); ctx.fill();
 ctx.fillStyle = '#000000'; ctx.beginPath(); ctx.arc(S / 2, S / 2, medR, 0, Math.PI * 2); ctx.fill();
 ctx.save(); ctx.beginPath(); ctx.arc(S / 2, S / 2, medR - 4, 0, Math.PI * 2); ctx.clip();
@@ -833,7 +832,7 @@ ctx.drawImage(qi, boxX + 30, boxY + 30, boxS - 60, boxS - 60);
 if (config.logoUrl) {
 const li = new Image(); if (!config.logoUrl.startsWith('data:')) li.crossOrigin = 'anonymous';
 li.onload = () => {
-const cy = boxY + boxS / 2, medR = 67, clearR = 74, imgS = 148;
+const cy = boxY + boxS / 2, medR = 61, clearR = 69, imgS = 134;
 ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(W / 2, cy, clearR, 0, Math.PI * 2); ctx.fill();
 ctx.fillStyle = '#000000'; ctx.beginPath(); ctx.arc(W / 2, cy, medR, 0, Math.PI * 2); ctx.fill();
 ctx.save(); ctx.beginPath(); ctx.arc(W / 2, cy, medR - 3, 0, Math.PI * 2); ctx.clip();
