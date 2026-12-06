@@ -1366,6 +1366,7 @@ return (
 <QRImg text={qUrl} size={115} />
 <div className="flex gap-1">
 <button type="button" onClick={() => dlCard(qUrl, q.title, q.subtitle, "TWIX-" + q.id, q.footer || '')} className="flex-1 py-1.5 bg-neutral-800 text-purple-300 rounded-xl font-bold text-[10px]">⬇️ PNG</button>
+<button type="button" onClick={() => dlPureQR(qUrl, "TWIX-" + q.id)} className="px-2 py-1.5 bg-emerald-500 text-black rounded-xl font-black text-[10px]">⬇️ QR</button>
 <button type="button" onClick={() => { navigator.clipboard?.writeText(qUrl); toast('📋'); }} className="px-2 py-1.5 bg-neutral-800 text-cyan-300 rounded-xl font-bold text-[10px]">📋</button>
 <button type="button" onClick={() => { toast('📡 قرّب الستيكر أو الكارت لظهر الموبايل الآن...'); writeNfcUrl(qUrl).then(() => { playNotificationSound('cash'); toast('✅ تمت البرمجة!'); }).catch(er => showAlert(er.message)); }} className="px-2 py-1.5 bg-amber-500 text-black rounded-xl font-black text-[10px]">📲 NFC</button>
 </div>
