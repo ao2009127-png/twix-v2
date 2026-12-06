@@ -675,29 +675,144 @@ else if (type === 'otp') msg = lang === 'en' ? `Hello TWIX Admin, please confirm
 else msg = data.text || (lang === 'en' ? "Hello TWIX Lounge!" : "السلام عليكم صالة TWIX!");
 return "https://wa.me/" + num + "?text=" + encodeURIComponent(msg);
 }
-function generateQRDataUrl(text) {
-try { if (window.qrcode) { const qr = window.qrcode(0, 'M'); qr.addData(String(text || 'TWIX')); qr.make(); return qr.createDataURL(6, 3); } } catch (e) {}
-return "https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=" + encodeURIComponent(String(text || 'TWIX'));
+function drawRoundRect(ctx, x, y, w, h, r) {
+const rr = Math.min(r, w / 2, h / 2);
+ctx.beginPath(); ctx.moveTo(x + rr, y);
+ctx.arcTo(x + w, y, x + w, y + h, rr); ctx.arcTo(x + w, y + h, x, y + h, rr);
+ctx.arcTo(x, y + h, x, y, rr); ctx.arcTo(x, y, x + w, y, rr);
+ctx.closePath();
 }
-const QRImg = React.memo(function QRImg({ text, size = 140, className = '' }) {
-const src = React.useMemo(() => generateQRDataUrl(text), [text]);
-return <div className="relative block w-fit mx-auto rounded-2xl overflow-hidden"><img src={src} width={size} height={size} alt="QR" className={"bg-white p-2 rounded-2xl mx-auto border-2 border-amber-500/40 " + className} /></div>;
+function drawCustomRect(ctx, x, y, w, h, rtl, rtr, rbr, rbl) {
+ctx.beginPath(); ctx.moveTo(x + rtl, y); ctx.lineTo(x + w - rtr, y);
+if (rtr > 0) ctx.quadraticCurveTo(x + w, y, x + w, y + rtr); else ctx.lineTo(x + w, y);
+ctx.lineTo(x + w, y + h - rbr);
+if (rbr > 0) ctx.quadraticCurveTo(x + w, y + h, x + w - rbr, y + h); else ctx.lineTo(x + w, y + h);
+ctx.lineTo(x + rbl, y + h);
+if (rbl > 0) ctx.quadraticCurveTo(x, y + h, x, y + h - rbl); else ctx.lineTo(x, y + h);
+ctx.lineTo(x, y + rtl);
+if (rtl > 0) ctx.quadraticCurveTo(x, y, x + rtl, y); else ctx.lineTo(x, y);
+ctx.closePath();
+}
+function isFinderCell(r, c, cnt) {
+return (r < 7 && c < 7) || (r < 7 && c >= cnt - 7) || (r >= cnt - 7 && c < 7);
+}
+function generateQRDataUrl(text) {
+try {
+if (window.qrcode) {
+const qr = window.qrcode(0, 'H'); qr.addData(String(text || 'TWIX')); qr.make();
+const cnt = qr.getModuleCount(), S = 560, pad = 32, inner = S - pad * 2, cell = inner / cnt;
+const cv = document.createElement('canvas'); cv.width = S; cv.height = S; const ctx = cv.getContext('2d');
+ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, S, S);
+const medR = Math.round(inner * 0.115), clearR = medR + Math.max(5, Math.round(cell * 0.72));
+const isOn = (r, c) => {
+if (r < 0 || c < 0 || r >= cnt || c >= cnt || isFinderCell(r, c, cnt) || !qr.isDark(r, c)) return false;
+const cx = pad + (c + 0.5) * cell, cy = pad + (r + 0.5) * cell;
+return Math.hypot(cx - S / 2, cy - S / 2) >= clearR;
+};
+const mGrad = ctx.createLinearGradient(pad, pad, S - pad, S - pad);
+mGrad.addColorStop(0, '#09090b'); mGrad.addColorStop(0.55, '#1c1206'); mGrad.addColorStop(1, '#5c2d06');
+ctx.fillStyle = mGrad;
+const g = cell * 0.06, ov = 0.45;
+for (let r = 0; r < cnt; r++) {
+for (let c = 0; c < cnt; c++) {
+if (!isOn(r, c)) continue;
+const up = isOn(r - 1, c), dn = isOn(r + 1, c), lf = isOn(r, c - 1), rt = isOn(r, c + 1);
+const x0 = pad + c * cell + (lf ? -ov : g), y0 = pad + r * cell + (up ? -ov : g);
+const x1 = pad + (c + 1) * cell + (rt ? ov : -g), y1 = pad + (r + 1) * cell + (dn ? ov : -g);
+const w = x1 - x0, h = y1 - y0, rad = Math.min(cell * 0.46, w / 2, h / 2);
+drawCustomRect(ctx, x0, y0, w, h, (!up && !lf) ? rad : 0, (!up && !rt) ? rad : 0, (!dn && !rt) ? rad : 0, (!dn && !lf) ? rad : 0);
+ctx.fill();
+}
+}
+[[0, 0], [0, cnt - 7], [cnt - 7, 0]].forEach(([fr, fc]) => {
+const ex = pad + fc * cell, ey = pad + fr * cell, es = 7 * cell;
+ctx.fillStyle = '#09090b'; drawRoundRect(ctx, ex, ey, es, es, cell * 1.9); ctx.fill();
+ctx.fillStyle = '#ffffff'; drawRoundRect(ctx, ex + cell, ey + cell, es - cell * 2, es - cell * 2, cell * 1.2); ctx.fill();
+ctx.fillStyle = '#09090b'; drawRoundRect(ctx, ex + cell * 2, ey + cell * 2, es - cell * 4, es - cell * 4, cell * 0.85); ctx.fill();
+ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.arc(ex + es / 2, ey + es / 2, cell * 0.42, 0, Math.PI * 2); ctx.fill();
 });
-function renderQRCardCanvas({ qrUrl, title, subtitle, config }) {
+ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(S / 2, S / 2, clearR, 0, Math.PI * 2); ctx.fill();
+ctx.fillStyle = '#000000'; ctx.beginPath(); ctx.arc(S / 2, S / 2, medR, 0, Math.PI * 2); ctx.fill();
+const gRim = ctx.createLinearGradient(S / 2 - medR, S / 2 - medR, S / 2 + medR, S / 2 + medR);
+gRim.addColorStop(0, '#d97706'); gRim.addColorStop(0.5, '#fde047'); gRim.addColorStop(1, '#b45309');
+ctx.strokeStyle = gRim; ctx.lineWidth = 4.5; ctx.beginPath(); ctx.arc(S / 2, S / 2, medR - 1, 0, Math.PI * 2); ctx.stroke();
+ctx.fillStyle = '#fbbf24'; ctx.font = '900 ' + Math.round(medR * 0.85) + 'px Cairo, Arial Black, sans-serif';
+ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('TX', S / 2, S / 2 + 2);
+return cv.toDataURL('image/png');
+}
+} catch (e) {}
+return "https://api.qrserver.com/v1/create-qr-code/?size=240x240&ecc=H&data=" + encodeURIComponent(String(text || 'TWIX'));
+}
+const QRImg = React.memo(function QRImg({ text, size = 140, className = '', logoUrl = '' }) {
+const src = React.useMemo(() => generateQRDataUrl(text), [text]);
+const effLogo = logoUrl || window.__twixLogoUrl || '';
+return (
+<div className="relative block w-fit mx-auto rounded-2xl overflow-hidden">
+<img src={src} width={size} height={size} alt="QR" className={"bg-white p-1.5 rounded-2xl mx-auto border-2 border-amber-500/50 " + className} />
+{effLogo && <div style={{ width: '21%', height: '21%' }} className="absolute inset-0 m-auto bg-black rounded-full border-2 border-amber-400 overflow-hidden flex items-center justify-center shadow-lg pointer-events-none"><img src={effLogo} alt="" style={{ transform: 'scale(1.16)' }} className="w-full h-full object-contain" /></div>}
+</div>
+);
+});
+function renderPureQRCanvas(qrUrl, config) {
 return new Promise((resolve) => {
-const c = document.createElement('canvas'); c.width = 600; c.height = 800; const ctx = c.getContext('2d');
-ctx.fillStyle = '#0a0a0a'; ctx.fillRect(0, 0, 600, 800); ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 10; ctx.strokeRect(18, 18, 564, 764);
-ctx.fillStyle = '#f59e0b'; ctx.font = '900 30px Cairo, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(config.loungeName || 'TWIX Gaming Lounge', 300, 105);
-ctx.fillStyle = '#a3a3a3'; ctx.font = 'bold 18px Cairo, sans-serif'; ctx.fillText(config.cityLocation || 'مدينة الشروق', 300, 138);
-ctx.fillStyle = '#ffffff'; ctx.fillRect(115, 170, 370, 370);
-ctx.fillStyle = '#ffffff'; ctx.font = '900 26px Cairo, sans-serif'; ctx.fillText(title, 300, 605);
-ctx.fillStyle = '#fbbf24'; ctx.font = 'bold 19px Cairo, sans-serif'; ctx.fillText(subtitle, 300, 650);
-ctx.fillStyle = '#737373'; ctx.font = 'bold 15px Cairo, sans-serif'; ctx.fillText('امسح الكود بكاميرا الموبايل للطلب والحجز 📱', 300, 730);
+const S = 1000, pad = 55, c = document.createElement('canvas'); c.width = S; c.height = S; const ctx = c.getContext('2d');
+ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, S, S);
 const qi = new Image(); qi.crossOrigin = 'anonymous';
 qi.onload = () => {
-ctx.drawImage(qi, 135, 190, 330, 330);
-if (config.logoUrl) { const li = new Image(); if (!config.logoUrl.startsWith('data:')) li.crossOrigin = 'anonymous'; li.onload = () => { ctx.drawImage(li, 272, 26, 56, 56); resolve(c); }; li.onerror = () => resolve(c); li.src = config.logoUrl; }
-else resolve(c);
+ctx.drawImage(qi, pad, pad, S - pad * 2, S - pad * 2);
+if (config?.logoUrl) {
+const li = new Image(); if (!config.logoUrl.startsWith('data:')) li.crossOrigin = 'anonymous';
+li.onload = () => {
+const medR = 91, clearR = 100, imgS = 200;
+ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(S / 2, S / 2, clearR, 0, Math.PI * 2); ctx.fill();
+ctx.fillStyle = '#000000'; ctx.beginPath(); ctx.arc(S / 2, S / 2, medR, 0, Math.PI * 2); ctx.fill();
+ctx.save(); ctx.beginPath(); ctx.arc(S / 2, S / 2, medR - 4, 0, Math.PI * 2); ctx.clip();
+ctx.drawImage(li, S / 2 - imgS / 2, S / 2 - imgS / 2, imgS, imgS); ctx.restore();
+const gRim = ctx.createLinearGradient(S / 2 - medR, S / 2 - medR, S / 2 + medR, S / 2 + medR);
+gRim.addColorStop(0, '#d97706'); gRim.addColorStop(0.5, '#fde047'); gRim.addColorStop(1, '#b45309');
+ctx.strokeStyle = gRim; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(S / 2, S / 2, medR - 1, 0, Math.PI * 2); ctx.stroke();
+resolve(c);
+};
+li.onerror = () => resolve(c); li.src = config.logoUrl;
+} else resolve(c);
+};
+qi.onerror = () => resolve(c); qi.src = qrUrl;
+});
+}
+function renderQRCardCanvas({ qrUrl, title, subtitle, config, footer }) {
+return new Promise((resolve) => {
+const W = 1050, H = 1480, c = document.createElement('canvas'); c.width = W; c.height = H; const ctx = c.getContext('2d');
+ctx.fillStyle = '#09090b'; ctx.fillRect(0, 0, W, H);
+ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 10; drawRoundRect(ctx, 26, 26, W - 52, H - 52, 34); ctx.stroke();
+ctx.strokeStyle = 'rgba(245, 158, 11, 0.35)'; ctx.lineWidth = 2; drawRoundRect(ctx, 46, 46, W - 92, H - 92, 24); ctx.stroke();
+ctx.textAlign = 'center';
+ctx.fillStyle = '#fbbf24'; ctx.font = '900 46px Cairo, sans-serif'; ctx.fillText(config.loungeName || 'TWIX Gaming Lounge', W / 2, 145, W - 120);
+ctx.fillStyle = '#a3a3a3'; ctx.font = 'bold 26px Cairo, sans-serif'; ctx.fillText(config.cityLocation || 'مدينة الشروق', W / 2, 198, W - 120);
+ctx.strokeStyle = 'rgba(245, 158, 11, 0.3)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(160, 235); ctx.lineTo(W - 160, 235); ctx.stroke();
+const boxS = 720, boxX = (W - boxS) / 2, boxY = 275;
+ctx.fillStyle = '#ffffff'; drawRoundRect(ctx, boxX, boxY, boxS, boxS, 44); ctx.fill();
+ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 6; drawRoundRect(ctx, boxX, boxY, boxS, boxS, 44); ctx.stroke();
+ctx.fillStyle = '#ffffff'; ctx.font = '900 44px Cairo, sans-serif'; ctx.fillText(title, W / 2, 1090, W - 120);
+ctx.fillStyle = '#fbbf24'; ctx.font = 'bold 31px Cairo, sans-serif'; ctx.fillText(subtitle, W / 2, 1165, W - 120);
+ctx.fillStyle = '#a3a3a3'; ctx.font = 'bold 24px Cairo, sans-serif'; ctx.fillText(footer || 'امسح الكود بكاميرا الموبايل للطلب والحجز 📱', W / 2, 1340, W - 120);
+const qi = new Image(); qi.crossOrigin = 'anonymous';
+qi.onload = () => {
+ctx.drawImage(qi, boxX + 30, boxY + 30, boxS - 60, boxS - 60);
+if (config.logoUrl) {
+const li = new Image(); if (!config.logoUrl.startsWith('data:')) li.crossOrigin = 'anonymous';
+li.onload = () => {
+const cy = boxY + boxS / 2, medR = 67, clearR = 74, imgS = 148;
+ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(W / 2, cy, clearR, 0, Math.PI * 2); ctx.fill();
+ctx.fillStyle = '#000000'; ctx.beginPath(); ctx.arc(W / 2, cy, medR, 0, Math.PI * 2); ctx.fill();
+ctx.save(); ctx.beginPath(); ctx.arc(W / 2, cy, medR - 3, 0, Math.PI * 2); ctx.clip();
+ctx.drawImage(li, W / 2 - imgS / 2, cy - imgS / 2, imgS, imgS); ctx.restore();
+const gRim = ctx.createLinearGradient(W / 2 - medR, cy - medR, W / 2 + medR, cy + medR);
+gRim.addColorStop(0, '#d97706'); gRim.addColorStop(0.5, '#fde047'); gRim.addColorStop(1, '#b45309');
+ctx.strokeStyle = gRim; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(W / 2, cy, medR - 1, 0, Math.PI * 2); ctx.stroke();
+resolve(c);
+};
+li.onerror = () => resolve(c); li.src = config.logoUrl;
+} else resolve(c);
 };
 qi.onerror = () => resolve(c); qi.src = qrUrl;
 });
