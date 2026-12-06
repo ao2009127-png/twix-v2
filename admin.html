@@ -862,7 +862,7 @@ saveImageUrl(c.toDataURL('image/png'), 'TWIX-VS-' + Date.now() + '.png'); playNo
 } catch (e) {}
 }
 const renderVipCardCanvases = async ({ name = 'TWIX VIP', refCode = 'TX-VIP', vipCode = 'TX-VIP', vipUrl = '', config = {} }) => {
-const qrIm = await new Promise((res) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => res(im); im.onerror = () => res(null); im.src = generateQRDataUrl(vipUrl || window.location.origin); });
+const qrIm = await renderPureQRCanvas(generateQRDataUrl(vipUrl || window.location.origin), config);
 const drawFrame = (ctx, W, H) => {
 const bg = ctx.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#141414'); bg.addColorStop(0.5, '#070707'); bg.addColorStop(1, '#161005');
 ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H); ctx.strokeStyle = 'rgba(245, 158, 11, 0.08)'; ctx.lineWidth = 2;
