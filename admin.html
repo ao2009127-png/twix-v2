@@ -907,7 +907,7 @@ return { frontUrl: cf.toDataURL('image/png'), backUrl: cb.toDataURL('image/png')
 };
 function VipCardPreviewBox({ name, refCode, vipCode, vipUrl, config, showDownloadAll = true, lang = 'ar' }) {
 const [imgs, setImgs] = useState(null);
-useEffect(() => { let alive = true; renderVipCardCanvases({ name, refCode, vipCode, vipUrl, config }).then(r => { if (alive) setImgs(r); }); return () => { alive = false; }; }, [name, refCode, vipCode, vipUrl, config?.loungeName, config?.phone]);
+useEffect(() => { let alive = true; renderVipCardCanvases({ name, refCode, vipCode, vipUrl, config }).then(r => { if (alive) setImgs(r); }); return () => { alive = false; }; }, [name, refCode, vipCode, vipUrl, config?.loungeName, config?.phone, config?.logoUrl]);
 if (!imgs) return <div className="p-6 text-center text-amber-400 text-xs">⏳ {L('جاري تجهيز المعاينة...', 'Rendering preview...', lang)}</div>;
 return (
 <div className="space-y-3">
