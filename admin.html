@@ -1254,6 +1254,7 @@ const { showAlert, toast } = useTwixUI(); const pubBase = getPublicBaseUrl(), ad
 const [qKind, setQKind] = useState('info'), [qTitle, setQTitle] = useState(''), [qSub, setQSub] = useState(''), [qBody, setQBody] = useState(''), [qLink, setQLink] = useState(''), [qEditId, setQEditId] = useState('');
 const [aiPrompt, setAiPrompt] = useState(''), [aiBusy, setAiBusy] = useState(false), [qrCat, setQrCat] = useState('all'), [vipPh, setVipPh] = useState('');
 const dlCard = async (qrTxt, title, sub, fname, footer = '') => { const cv = await renderQRCardCanvas({ qrUrl: generateQRDataUrl(qrTxt), title, subtitle: sub, config, footer }); saveImageUrl(cv.toDataURL('image/png'), fname + ".png"); };
+const dlPureQR = async (qrTxt, fname) => { const cv = await renderPureQRCanvas(generateQRDataUrl(qrTxt), config); saveImageUrl(cv.toDataURL('image/png'), fname + "-QR.png"); };
 const saveCustomQRs = async (nxt) => { await twixApi('/admin', { action: 'crud', table: 'site_settings', op: 'upsert', data: { key: 'config', data: { ...config, customQRs: nxt }, updated_at: new Date().toISOString() } }, { adminSecret }); onRefresh?.(); toast('✓ تم حفظ قائمة الـ QR!'); };
 const askAIForQR = async () => {
 if (!aiPrompt.trim() || aiBusy) return; setAiBusy(true);
@@ -1327,6 +1328,7 @@ const renderCard = (fn, ttl, u, sub, borderCls = 'border-neutral-800', titleCls 
 <QRImg text={u} size={115} />
 <div className="flex gap-1">
 <button type="button" onClick={() => dlCard(u, ttl, sub, fn, footer)} className="flex-1 py-1.5 bg-neutral-800 text-amber-300 rounded-xl font-bold text-[10px]">⬇️ PNG</button>
+<button type="button" onClick={() => dlPureQR(u, fn)} className="px-2 py-1.5 bg-emerald-500 text-black rounded-xl font-black text-[10px]">⬇️ QR</button>
 <button type="button" onClick={() => { navigator.clipboard?.writeText(u); toast('📋 تم نسخ الرابط'); }} className="px-2 py-1.5 bg-neutral-800 text-cyan-300 rounded-xl font-bold text-[10px]">📋</button>
 <button type="button" onClick={() => { toast('📡 قرّب الستيكر أو الكارت لظهر الموبايل الآن...'); writeNfcUrl(u).then(() => { playNotificationSound('cash'); toast('✅ تمت البرمجة بنجاح!'); }).catch(er => showAlert(er.message)); }} className="px-2 py-1.5 bg-amber-500 text-black rounded-xl font-black text-[10px]">📲 NFC</button>
 </div>
