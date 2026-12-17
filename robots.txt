@@ -1,4 +1,4 @@
 User-agent: *
-Disallow: /admin.html
-Disallow: /admin
 Allow: /
+
+Sitemap: https://twix-lounge.ao5533441100.workers.dev/sitemap.xml
